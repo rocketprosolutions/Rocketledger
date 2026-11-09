@@ -23,7 +23,7 @@ import {
 import { toast } from "sonner";
 import type { SavingsGoal } from "@/lib/finance/types";
 
-export const Route = createFileRoute("/savings")({
+export const Route = createFileRoute("/_authenticated/savings")({
   head: () => ({
     meta: [
       { title: "Savings & Goals — MyFinance Pro" },

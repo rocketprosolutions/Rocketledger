@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from "react";
-import { Link, useRouterState } from "@tanstack/react-router";
+import { Link, useRouter, useRouterState } from "@tanstack/react-router";
+import { supabase } from "@/integrations/supabase/client";
 import {
   LayoutDashboard,
   Wallet,
@@ -56,9 +57,15 @@ export function AppLayout({
   const [mobileOpen, setMobileOpen] = useState(false);
   const { state, updatePreferences } = useFinance();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
+  const router = useRouter();
 
   const toggleTheme = () => {
     updatePreferences({ theme: state.preferences.theme === "dark" ? "light" : "dark" });
+  };
+
+  const signOut = async () => {
+    await supabase.auth.signOut();
+    router.invalidate();
   };
 
   return (
@@ -148,6 +155,14 @@ export function AppLayout({
             ) : (
               <Moon className="h-5 w-5" />
             )}
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={signOut}
+            className="hidden sm:inline-flex"
+          >
+            Sign out
           </Button>
           {actions}
         </header>

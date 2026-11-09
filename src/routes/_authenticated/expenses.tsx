@@ -38,7 +38,7 @@ import {
 import { toast } from "sonner";
 import type { Expense } from "@/lib/finance/types";
 
-export const Route = createFileRoute("/expenses")({
+export const Route = createFileRoute("/_authenticated/expenses")({
   head: () => ({
     meta: [
       { title: "Expense Tracker — MyFinance Pro" },

@@ -4,6 +4,7 @@ import { Plus, TrendingUp, Pencil, Trash2, Check } from "lucide-react";
 import { useFinance } from "@/lib/finance/store";
 import { money, shortDate, todayISO, monthKey } from "@/lib/finance/money";
 import { monthIncome, incomeAverages, currentYearMonth } from "@/lib/finance/selectors";
+import { incomeScenarios } from "@/lib/finance/income-scenarios";
 import { AppLayout } from "@/components/finance/AppLayout";
 import { StatCard, SectionCard, EmptyState } from "@/components/finance/widgets";
 import { Button } from "@/components/ui/button";
@@ -28,7 +29,7 @@ import {
 import { toast } from "sonner";
 import type { IncomeRecord, IncomeStatus, Frequency } from "@/lib/finance/types";
 
-export const Route = createFileRoute("/income")({
+export const Route = createFileRoute("/_authenticated/income")({
   head: () => ({
     meta: [
       { title: "Income Manager — MyFinance Pro" },
@@ -80,6 +81,7 @@ function IncomePage() {
   const avg3 = incomeAverages(state, 3);
   const avg6 = incomeAverages(state, 6);
   const avg12 = incomeAverages(state, 12);
+  const scenarios = incomeScenarios(state, 12);
   const outstanding = state.income
     .filter((i) => i.status === "expected")
     .reduce((s, i) => s + (i.grossAmount - i.taxesWithheld - i.otherDeductions), 0);
@@ -156,6 +158,52 @@ function IncomePage() {
           </Button>
         ))}
       </div>
+
+      <SectionCard
+        title="Monthly Income Forecast Scenarios"
+        action={<Badge variant="secondary">Estimates</Badge>}
+      >
+        <div className="grid gap-3 sm:grid-cols-3">
+          {[
+            {
+              label: "Conservative",
+              value: scenarios.conservative,
+              tone: "text-muted-foreground",
+              desc: "Lower-quarter of recent months",
+            },
+            {
+              label: "Expected",
+              value: scenarios.expected,
+              tone: "text-info",
+              desc: "Recurring + realistic variable",
+            },
+            {
+              label: "Optimistic",
+              value: scenarios.optimistic,
+              tone: "text-success",
+              desc: "Upper-quarter of recent months",
+            },
+          ].map((s) => (
+            <div
+              key={s.label}
+              className="rounded-lg border border-border bg-muted/40 p-3"
+            >
+              <div className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+                {s.label}
+              </div>
+              <div className={`mt-1 text-xl font-bold tabular-nums ${s.tone}`}>
+                {money(s.value)}
+              </div>
+              <div className="mt-1 text-xs text-muted-foreground">{s.desc}</div>
+            </div>
+          ))}
+        </div>
+        <p className="mt-3 text-xs text-muted-foreground">
+          Based on {scenarios.basis.length} month
+          {scenarios.basis.length === 1 ? "" : "s"} of received income. These
+          are planning estimates, not guarantees.
+        </p>
+      </SectionCard>
 
       {byMonth.length ? (
         <div className="space-y-6">

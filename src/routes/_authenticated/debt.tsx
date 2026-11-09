@@ -40,7 +40,7 @@ import {
 import { toast } from "sonner";
 import type { Debt, DebtType } from "@/lib/finance/types";
 
-export const Route = createFileRoute("/debt")({
+export const Route = createFileRoute("/_authenticated/debt")({
   head: () => ({
     meta: [
       { title: "Debt Manager — MyFinance Pro" },

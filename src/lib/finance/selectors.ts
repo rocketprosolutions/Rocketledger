@@ -145,18 +145,23 @@ export function budgetLineStatus(
   return { spent, budgeted, remaining, utilization, status };
 }
 
+import { billStatus } from "./bill-status";
+export { billStatus };
 export function upcomingBills(state: FinanceState, withinDays = 30): Bill[] {
   const today = todayISO();
   const limit = addDays(today, withinDays);
   return state.bills
-    .filter((b) => b.status !== "paid" && b.status !== "skipped")
+    .filter((b) => {
+      const st = billStatus(b);
+      return st !== "paid" && st !== "skipped";
+    })
     .filter((b) => b.dueDate >= today && b.dueDate <= limit)
     .sort((a, b) => a.dueDate.localeCompare(b.dueDate));
 }
 
 export function overdueBills(state: FinanceState): Bill[] {
   return state.bills
-    .filter((b) => b.status === "overdue")
+    .filter((b) => billStatus(b) === "overdue")
     .sort((a, b) => a.dueDate.localeCompare(b.dueDate));
 }
 

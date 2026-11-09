@@ -12,7 +12,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 
-export const Route = createFileRoute("/forecast")({
+export const Route = createFileRoute("/_authenticated/forecast")({
   head: () => ({
     meta: [
       { title: "Cash Flow Forecast — MyFinance Pro" },

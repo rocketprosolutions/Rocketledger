@@ -1,4 +1,5 @@
 import { createContext, useContext, useEffect, useState, useCallback, type ReactNode } from "react";
+import { useCloudSync } from "./cloud-sync";
 import type {
   FinanceState,
   Account,
@@ -698,19 +699,19 @@ const FinanceContext = createContext<FinanceContextValue | null>(null);
 export function FinanceProvider({ children }: { children: ReactNode }) {
   const [state, setRawState] = useState<FinanceState>(() => load());
 
-  useEffect(() => {
-    save(state);
-  }, [state]);
+  const setState = useCallback((updater: (prev: FinanceState) => FinanceState) => {
+    setRawState((prev) => updater(prev));
+  }, []);
+
+  // Cloud sync: load remote per-user state on mount, persist changes (debounced).
+  const sync = useCloudSync(state, setState);
+  void sync;
 
   // Apply theme to document
   useEffect(() => {
     if (typeof document === "undefined") return;
     document.documentElement.classList.toggle("dark", state.preferences.theme === "dark");
   }, [state.preferences.theme]);
-
-  const setState = useCallback((updater: (prev: FinanceState) => FinanceState) => {
-    setRawState((prev) => updater(prev));
-  }, []);
 
   const stamp = () => nowISO();
 

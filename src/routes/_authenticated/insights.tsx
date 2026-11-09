@@ -16,7 +16,7 @@ import { AppLayout } from "@/components/finance/AppLayout";
 import { SectionCard, EmptyState } from "@/components/finance/widgets";
 import { Badge } from "@/components/ui/badge";
 
-export const Route = createFileRoute("/insights")({
+export const Route = createFileRoute("/_authenticated/insights")({
   head: () => ({
     meta: [
       { title: "Financial Insights — MyFinance Pro" },

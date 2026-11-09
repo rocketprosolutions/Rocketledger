@@ -44,7 +44,7 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { toast } from "sonner";
 import type { Bill, BillStatus } from "@/lib/finance/types";
 
-export const Route = createFileRoute("/bills")({
+export const Route = createFileRoute("/_authenticated/bills")({
   head: () => ({
     meta: [
       { title: "Bills & Subscriptions — MyFinance Pro" },

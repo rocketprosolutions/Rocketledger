@@ -10,11 +10,616 @@ export type Database = {
   // Allows to automatically instantiate createClient with right options
   // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
   __InternalSupabase: {
-    PostgrestVersion: "14.5"
+    PostgrestVersion: "14.18"
   }
   public: {
     Tables: {
-      [_ in never]: never
+      accounts: {
+        Row: {
+          active: boolean
+          balance_as_of: string
+          created_at: string
+          current_balance: number
+          id: string
+          include_in_net_worth: boolean
+          institution: string
+          name: string
+          opening_balance: number
+          type: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          active?: boolean
+          balance_as_of?: string
+          created_at?: string
+          current_balance?: number
+          id?: string
+          include_in_net_worth?: boolean
+          institution?: string
+          name: string
+          opening_balance?: number
+          type?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Update: {
+          active?: boolean
+          balance_as_of?: string
+          created_at?: string
+          current_balance?: number
+          id?: string
+          include_in_net_worth?: boolean
+          institution?: string
+          name?: string
+          opening_balance?: number
+          type?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      bill_payments: {
+        Row: {
+          amount: number
+          bill_id: string
+          created_at: string
+          date: string
+          expense_id: string | null
+          id: string
+          user_id: string
+        }
+        Insert: {
+          amount?: number
+          bill_id: string
+          created_at?: string
+          date?: string
+          expense_id?: string | null
+          id?: string
+          user_id?: string
+        }
+        Update: {
+          amount?: number
+          bill_id?: string
+          created_at?: string
+          date?: string
+          expense_id?: string | null
+          id?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      bills: {
+        Row: {
+          account_id: string | null
+          amount_due: number
+          autopay: boolean
+          category_id: string | null
+          created_at: string
+          due_date: string
+          frequency: string
+          id: string
+          minimum_payment: number
+          name: string
+          notes: string
+          payee: string
+          reminder_days: number
+          status: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          account_id?: string | null
+          amount_due?: number
+          autopay?: boolean
+          category_id?: string | null
+          created_at?: string
+          due_date?: string
+          frequency?: string
+          id?: string
+          minimum_payment?: number
+          name?: string
+          notes?: string
+          payee?: string
+          reminder_days?: number
+          status?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Update: {
+          account_id?: string | null
+          amount_due?: number
+          autopay?: boolean
+          category_id?: string | null
+          created_at?: string
+          due_date?: string
+          frequency?: string
+          id?: string
+          minimum_payment?: number
+          name?: string
+          notes?: string
+          payee?: string
+          reminder_days?: number
+          status?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      budgets: {
+        Row: {
+          created_at: string
+          id: string
+          lines: Json
+          method: string
+          month: number
+          rollover: boolean
+          updated_at: string
+          user_id: string
+          year: number
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          lines?: Json
+          method?: string
+          month: number
+          rollover?: boolean
+          updated_at?: string
+          user_id?: string
+          year: number
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          lines?: Json
+          method?: string
+          month?: number
+          rollover?: boolean
+          updated_at?: string
+          user_id?: string
+          year?: number
+        }
+        Relationships: []
+      }
+      debt_payments: {
+        Row: {
+          amount: number
+          created_at: string
+          date: string
+          debt_id: string
+          id: string
+          interest: number
+          principal: number
+          user_id: string
+        }
+        Insert: {
+          amount?: number
+          created_at?: string
+          date?: string
+          debt_id: string
+          id?: string
+          interest?: number
+          principal?: number
+          user_id?: string
+        }
+        Update: {
+          amount?: number
+          created_at?: string
+          date?: string
+          debt_id?: string
+          id?: string
+          interest?: number
+          principal?: number
+          user_id?: string
+        }
+        Relationships: []
+      }
+      debts: {
+        Row: {
+          apr: number
+          created_at: string
+          creditor: string
+          current_balance: number
+          due_date: string
+          frequency: string
+          id: string
+          minimum_payment: number
+          nickname: string
+          notes: string
+          original_balance: number
+          term_months: number
+          type: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          apr?: number
+          created_at?: string
+          creditor?: string
+          current_balance?: number
+          due_date?: string
+          frequency?: string
+          id?: string
+          minimum_payment?: number
+          nickname?: string
+          notes?: string
+          original_balance?: number
+          term_months?: number
+          type?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Update: {
+          apr?: number
+          created_at?: string
+          creditor?: string
+          current_balance?: number
+          due_date?: string
+          frequency?: string
+          id?: string
+          minimum_payment?: number
+          nickname?: string
+          notes?: string
+          original_balance?: number
+          term_months?: number
+          type?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      expense_categories: {
+        Row: {
+          color: string
+          created_at: string
+          custom: boolean
+          essential: boolean
+          group: string
+          id: string
+          name: string
+          user_id: string
+        }
+        Insert: {
+          color?: string
+          created_at?: string
+          custom?: boolean
+          essential?: boolean
+          group?: string
+          id: string
+          name: string
+          user_id?: string
+        }
+        Update: {
+          color?: string
+          created_at?: string
+          custom?: boolean
+          essential?: boolean
+          group?: string
+          id?: string
+          name?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      expenses: {
+        Row: {
+          account_id: string | null
+          amount: number
+          category_id: string
+          created_at: string
+          date: string
+          essential: boolean
+          id: string
+          merchant: string
+          name: string
+          notes: string
+          payment_method: string
+          recurring: boolean
+          subcategory: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          account_id?: string | null
+          amount?: number
+          category_id?: string
+          created_at?: string
+          date?: string
+          essential?: boolean
+          id?: string
+          merchant?: string
+          name?: string
+          notes?: string
+          payment_method?: string
+          recurring?: boolean
+          subcategory?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Update: {
+          account_id?: string | null
+          amount?: number
+          category_id?: string
+          created_at?: string
+          date?: string
+          essential?: boolean
+          id?: string
+          merchant?: string
+          name?: string
+          notes?: string
+          payment_method?: string
+          recurring?: boolean
+          subcategory?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      finance_state: {
+        Row: {
+          data: Json
+          id: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          data?: Json
+          id?: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          data?: Json
+          id?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      income_records: {
+        Row: {
+          account_id: string | null
+          actual_date: string | null
+          category: string
+          created_at: string
+          expected_date: string
+          frequency: string
+          gross_amount: number
+          id: string
+          notes: string
+          other_deductions: number
+          source: string
+          status: string
+          taxes_withheld: number
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          account_id?: string | null
+          actual_date?: string | null
+          category?: string
+          created_at?: string
+          expected_date?: string
+          frequency?: string
+          gross_amount?: number
+          id?: string
+          notes?: string
+          other_deductions?: number
+          source?: string
+          status?: string
+          taxes_withheld?: number
+          updated_at?: string
+          user_id?: string
+        }
+        Update: {
+          account_id?: string | null
+          actual_date?: string | null
+          category?: string
+          created_at?: string
+          expected_date?: string
+          frequency?: string
+          gross_amount?: number
+          id?: string
+          notes?: string
+          other_deductions?: number
+          source?: string
+          status?: string
+          taxes_withheld?: number
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      savings_contributions: {
+        Row: {
+          amount: number
+          created_at: string
+          date: string
+          goal_id: string
+          id: string
+          user_id: string
+        }
+        Insert: {
+          amount?: number
+          created_at?: string
+          date?: string
+          goal_id: string
+          id?: string
+          user_id?: string
+        }
+        Update: {
+          amount?: number
+          created_at?: string
+          date?: string
+          goal_id?: string
+          id?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      savings_goals: {
+        Row: {
+          account_id: string | null
+          created_at: string
+          current_amount: number
+          held_amount: number
+          id: string
+          monthly_contribution: number
+          name: string
+          notes: string
+          priority: number
+          target_amount: number
+          target_date: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          account_id?: string | null
+          created_at?: string
+          current_amount?: number
+          held_amount?: number
+          id?: string
+          monthly_contribution?: number
+          name?: string
+          notes?: string
+          priority?: number
+          target_amount?: number
+          target_date?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Update: {
+          account_id?: string | null
+          created_at?: string
+          current_amount?: number
+          held_amount?: number
+          id?: string
+          monthly_contribution?: number
+          name?: string
+          notes?: string
+          priority?: number
+          target_amount?: number
+          target_date?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      tax_payments: {
+        Row: {
+          amount: number
+          created_at: string
+          date: string
+          id: string
+          type: string
+          user_id: string
+          year: number
+        }
+        Insert: {
+          amount?: number
+          created_at?: string
+          date?: string
+          id?: string
+          type?: string
+          user_id?: string
+          year: number
+        }
+        Update: {
+          amount?: number
+          created_at?: string
+          date?: string
+          id?: string
+          type?: string
+          user_id?: string
+          year?: number
+        }
+        Relationships: []
+      }
+      transfers: {
+        Row: {
+          amount: number
+          created_at: string
+          date: string
+          from_account_id: string
+          id: string
+          notes: string
+          to_account_id: string
+          user_id: string
+        }
+        Insert: {
+          amount?: number
+          created_at?: string
+          date?: string
+          from_account_id: string
+          id?: string
+          notes?: string
+          to_account_id: string
+          user_id?: string
+        }
+        Update: {
+          amount?: number
+          created_at?: string
+          date?: string
+          from_account_id?: string
+          id?: string
+          notes?: string
+          to_account_id?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      user_preferences: {
+        Row: {
+          budget_method: string
+          cash_buffer_target: number
+          created_at: string
+          currency: string
+          emergency_fund_months: number
+          first_day_of_week: number
+          id: string
+          state_tax_reserve_percent: number
+          tax_reserve_percent: number
+          theme: string
+          timezone: string
+          updated_at: string
+          user_id: string
+          warning_threshold: number
+        }
+        Insert: {
+          budget_method?: string
+          cash_buffer_target?: number
+          created_at?: string
+          currency?: string
+          emergency_fund_months?: number
+          first_day_of_week?: number
+          id?: string
+          state_tax_reserve_percent?: number
+          tax_reserve_percent?: number
+          theme?: string
+          timezone?: string
+          updated_at?: string
+          user_id?: string
+          warning_threshold?: number
+        }
+        Update: {
+          budget_method?: string
+          cash_buffer_target?: number
+          created_at?: string
+          currency?: string
+          emergency_fund_months?: number
+          first_day_of_week?: number
+          id?: string
+          state_tax_reserve_percent?: number
+          tax_reserve_percent?: number
+          theme?: string
+          timezone?: string
+          updated_at?: string
+          user_id?: string
+          warning_threshold?: number
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never

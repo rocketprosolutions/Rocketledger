@@ -26,7 +26,7 @@ import {
 } from "@/components/ui/dialog";
 import { toast } from "sonner";
 
-export const Route = createFileRoute("/tax")({
+export const Route = createFileRoute("/_authenticated/tax")({
   head: () => ({
     meta: [
       { title: "Tax Planning — MyFinance Pro" },
