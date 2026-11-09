@@ -156,6 +156,7 @@ function AccountsPage() {
       </SectionCard>
 
       <AccountDialog
+        key={editing?.id ?? (editing ? "new" : "closed")}
         editing={editing}
         onClose={() => setEditing(null)}
         onSave={(data) => {
@@ -222,13 +223,13 @@ function AccountDialog({
     active: boolean;
   }) => void;
 }) {
-  const existing = editing?.id
-    ? useFinance().state.accounts.find((a) => a.id === editing.id)
-    : null;
+  const { state } = useFinance();
+  const existing = editing?.id ? state.accounts.find((a) => a.id === editing.id) : null;
   const [name, setName] = useState(existing?.name || "");
   const [institution, setInstitution] = useState(existing?.institution || "");
   const [type, setType] = useState<AccountType>(existing?.type || "checking");
   const [balance, setBalance] = useState(existing?.currentBalance || 0);
+  const [includeInNetWorth, setIncludeInNetWorth] = useState(existing?.includeInNetWorth ?? true);
 
   return (
     <Dialog open={!!editing} onOpenChange={(v) => !v && onClose()}>
@@ -286,8 +287,8 @@ function AccountDialog({
           <label className="flex items-center gap-2 text-sm">
             <input
               type="checkbox"
-              defaultChecked={existing?.includeInNetWorth ?? true}
-              id="inc-nw"
+              checked={includeInNetWorth}
+              onChange={(e) => setIncludeInNetWorth(e.target.checked)}
               className="size-4 rounded border-input"
             />
             Include in net worth
@@ -309,9 +310,8 @@ function AccountDialog({
                 type,
                 openingBalance: existing?.openingBalance ?? balance,
                 currentBalance: balance,
-                includeInNetWorth:
-                  (document.getElementById("inc-nw") as HTMLInputElement)?.checked ?? true,
-                active: true,
+                includeInNetWorth,
+                active: existing?.active ?? true,
               });
             }}
           >
