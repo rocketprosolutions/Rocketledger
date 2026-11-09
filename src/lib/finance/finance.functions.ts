@@ -11,10 +11,7 @@ export const getFinanceState = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     const ctx = context as any as AuthCtx;
-    const { data, error } = await ctx.supabase
-      .from("finance_state")
-      .select("data")
-      .maybeSingle();
+    const { data, error } = await ctx.supabase.from("finance_state").select("data").maybeSingle();
     if (error) throw error;
     return (data?.data ?? null) as any;
   });

@@ -35,8 +35,7 @@ function AuthPage() {
     }
     setLoading(true);
     try {
-      const appUrl =
-        typeof window !== "undefined" ? `${window.location.origin}/auth` : undefined;
+      const appUrl = typeof window !== "undefined" ? `${window.location.origin}/auth` : undefined;
       if (mode === "signup") {
         const { error } = await supabase.auth.signUp(
           appUrl ? { email, password, options: { emailRedirectTo: appUrl } } : { email, password },

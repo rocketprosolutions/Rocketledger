@@ -156,12 +156,7 @@ export function AppLayout({
               <Moon className="h-5 w-5" />
             )}
           </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={signOut}
-            className="hidden sm:inline-flex"
-          >
+          <Button variant="outline" size="sm" onClick={signOut} className="hidden sm:inline-flex">
             Sign out
           </Button>
           {actions}

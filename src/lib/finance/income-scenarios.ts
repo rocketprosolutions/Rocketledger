@@ -13,10 +13,7 @@ export interface IncomeScenarios {
   basis: number[]; // monthly received amounts used (for transparency)
 }
 
-export function incomeScenarios(
-  state: FinanceState,
-  lookbackMonths = 12,
-): IncomeScenarios {
+export function incomeScenarios(state: FinanceState, lookbackMonths = 12): IncomeScenarios {
   const { year, month } = currentYearMonth();
 
   const monthly: number[] = [];
@@ -27,18 +24,17 @@ export function incomeScenarios(
   }
   monthly.sort((a, b) => a - b);
 
-  const at = (p: number) =>
+  const at = (p: number): number =>
     monthly.length === 0
       ? 0
-      : monthly[Math.min(monthly.length - 1, Math.floor((p / 100) * monthly.length))];
+      : (monthly[Math.min(monthly.length - 1, Math.floor((p / 100) * monthly.length))] ?? 0);
 
   const p25 = at(25);
   const p75 = at(75);
-  const median =
-    monthly.length === 0 ? 0 : monthly[Math.floor(monthly.length / 2)];
+  const median: number = monthly.length === 0 ? 0 : (monthly[Math.floor(monthly.length / 2)] ?? 0);
 
   const currentExpected = monthIncome(state, year, month).expected;
-  const expected = currentExpected > 0 ? Math.max(currentExpected, median) : median;
+  const expected: number = currentExpected > 0 ? Math.max(currentExpected, median) : median;
 
   return { conservative: p25, expected, optimistic: p75, basis: monthly };
 }

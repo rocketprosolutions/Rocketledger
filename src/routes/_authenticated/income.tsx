@@ -184,10 +184,7 @@ function IncomePage() {
               desc: "Upper-quarter of recent months",
             },
           ].map((s) => (
-            <div
-              key={s.label}
-              className="rounded-lg border border-border bg-muted/40 p-3"
-            >
+            <div key={s.label} className="rounded-lg border border-border bg-muted/40 p-3">
               <div className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
                 {s.label}
               </div>
@@ -200,8 +197,8 @@ function IncomePage() {
         </div>
         <p className="mt-3 text-xs text-muted-foreground">
           Based on {scenarios.basis.length} month
-          {scenarios.basis.length === 1 ? "" : "s"} of received income. These
-          are planning estimates, not guarantees.
+          {scenarios.basis.length === 1 ? "" : "s"} of received income. These are planning
+          estimates, not guarantees.
         </p>
       </SectionCard>
 
