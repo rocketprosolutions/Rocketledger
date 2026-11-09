@@ -1,0 +1,327 @@
+import { createFileRoute } from "@tanstack/react-router";
+import { useState } from "react";
+import {
+  Settings as SettingsIcon,
+  Download,
+  Upload,
+  Trash2,
+  Sparkles,
+  Palette,
+  DollarSign,
+  Bell,
+} from "lucide-react";
+import { useFinance } from "@/lib/finance/store";
+import { AppLayout } from "@/components/finance/AppLayout";
+import { SectionCard } from "@/components/finance/widgets";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { toast } from "sonner";
+
+export const Route = createFileRoute("/settings")({
+  head: () => ({
+    meta: [
+      { title: "Settings — MyFinance Pro" },
+      {
+        name: "description",
+        content: "Configure currency, budget method, tax reserve, theme, and manage your data.",
+      },
+      { property: "og:title", content: "Settings — MyFinance Pro" },
+      { property: "og:description", content: "App settings and data management." },
+    ],
+  }),
+  component: SettingsPage,
+});
+
+function SettingsPage() {
+  const { state, updatePreferences, exportData, importData, loadDemo, clearAll } = useFinance();
+  const p = state.preferences;
+  const [confirmClear, setConfirmClear] = useState(false);
+
+  const handleExport = () => {
+    const data = exportData();
+    const blob = new Blob([data], { type: "application/json" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "myfinance-pro-export.json";
+    a.click();
+    toast.success("Data exported");
+  };
+
+  const handleImport = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      const ok = importData(reader.result as string);
+      toast[ok ? "success" : "error"](ok ? "Data imported" : "Import failed — invalid file");
+    };
+    reader.readAsText(file);
+  };
+
+  return (
+    <AppLayout title="Settings" description="Preferences & data management">
+      <div className="grid gap-4 lg:grid-cols-2">
+        <SectionCard
+          title="Preferences"
+          action={<SettingsIcon className="h-4 w-4 text-muted-foreground" />}
+        >
+          <div className="space-y-4">
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1.5">
+                <Label className="text-xs font-medium">Currency</Label>
+                <Select
+                  value={p.currency}
+                  onValueChange={(v) => updatePreferences({ currency: v })}
+                >
+                  <SelectTrigger>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {["USD", "EUR", "GBP", "CAD", "AUD"].map((c) => (
+                      <SelectItem key={c} value={c}>
+                        {c}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-1.5">
+                <Label className="text-xs font-medium">First day of week</Label>
+                <Select
+                  value={String(p.firstDayOfWeek)}
+                  onValueChange={(v) => updatePreferences({ firstDayOfWeek: Number(v) })}
+                >
+                  <SelectTrigger>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="0">Sunday</SelectItem>
+                    <SelectItem value="1">Monday</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+            <div className="space-y-1.5">
+              <Label className="text-xs font-medium">Budget method</Label>
+              <Select
+                value={p.budgetMethod}
+                onValueChange={(v) => updatePreferences({ budgetMethod: v as never })}
+              >
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="50-30-20">50/30/20</SelectItem>
+                  <SelectItem value="zero-based">Zero-Based</SelectItem>
+                  <SelectItem value="custom">Custom</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+        </SectionCard>
+
+        <SectionCard
+          title="Appearance"
+          action={<Palette className="h-4 w-4 text-muted-foreground" />}
+        >
+          <div className="space-y-3">
+            <div className="space-y-1.5">
+              <Label className="text-xs font-medium">Theme</Label>
+              <Select
+                value={p.theme}
+                onValueChange={(v) => updatePreferences({ theme: v as never })}
+              >
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="light">Light</SelectItem>
+                  <SelectItem value="dark">Dark</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+        </SectionCard>
+
+        <SectionCard
+          title="Financial Targets"
+          action={<DollarSign className="h-4 w-4 text-muted-foreground" />}
+        >
+          <div className="space-y-3">
+            <div className="space-y-1.5">
+              <Label className="text-xs font-medium">Cash buffer target ({p.currency})</Label>
+              <Input
+                type="number"
+                step="50"
+                value={p.cashBufferTarget ? p.cashBufferTarget / 100 : ""}
+                onChange={(e) =>
+                  updatePreferences({
+                    cashBufferTarget: Math.round((parseFloat(e.target.value) || 0) * 100),
+                  })
+                }
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label className="text-xs font-medium">Emergency fund target (months)</Label>
+              <Input
+                type="number"
+                min="1"
+                max="24"
+                value={p.emergencyFundMonths}
+                onChange={(e) =>
+                  updatePreferences({ emergencyFundMonths: Number(e.target.value) || 3 })
+                }
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label className="text-xs font-medium">Budget warning threshold (%)</Label>
+              <Input
+                type="number"
+                min="50"
+                max="100"
+                value={p.warningThreshold}
+                onChange={(e) =>
+                  updatePreferences({ warningThreshold: Number(e.target.value) || 80 })
+                }
+              />
+            </div>
+          </div>
+        </SectionCard>
+
+        <SectionCard title="Tax" action={<DollarSign className="h-4 w-4 text-muted-foreground" />}>
+          <div className="space-y-3">
+            <div className="space-y-1.5">
+              <Label className="text-xs font-medium">Federal reserve %</Label>
+              <Input
+                type="number"
+                min="0"
+                max="50"
+                value={p.taxReservePercent}
+                onChange={(e) =>
+                  updatePreferences({ taxReservePercent: Number(e.target.value) || 0 })
+                }
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label className="text-xs font-medium">State reserve %</Label>
+              <Input
+                type="number"
+                min="0"
+                max="50"
+                value={p.stateTaxReservePercent}
+                onChange={(e) =>
+                  updatePreferences({ stateTaxReservePercent: Number(e.target.value) || 0 })
+                }
+              />
+            </div>
+          </div>
+        </SectionCard>
+
+        <SectionCard
+          title="Data Management"
+          action={<Bell className="h-4 w-4 text-muted-foreground" />}
+        >
+          <div className="flex flex-wrap gap-2">
+            <Button variant="outline" onClick={handleExport}>
+              <Download className="h-4 w-4" /> Export Data
+            </Button>
+            <label>
+              <Button
+                variant="outline"
+                type="button"
+                onClick={() => document.getElementById("import-file")?.click()}
+              >
+                <Upload className="h-4 w-4" /> Import Data
+              </Button>
+              <input
+                id="import-file"
+                type="file"
+                accept="application/json"
+                className="hidden"
+                onChange={handleImport}
+              />
+            </label>
+            <Button
+              variant="outline"
+              onClick={() => {
+                loadDemo();
+                toast.success("Demo data loaded");
+              }}
+            >
+              <Sparkles className="h-4 w-4" /> Load Demo Data
+            </Button>
+            <Button variant="destructive" onClick={() => setConfirmClear(true)}>
+              <Trash2 className="h-4 w-4" /> Clear All Data
+            </Button>
+          </div>
+          <p className="mt-3 text-xs text-muted-foreground">
+            All data is stored locally in your browser. Export regularly to keep backups. No data
+            leaves your device.
+          </p>
+        </SectionCard>
+
+        <SectionCard title="About" action={<Sparkles className="h-4 w-4 text-muted-foreground" />}>
+          <div className="space-y-2 text-sm text-muted-foreground">
+            <p>
+              <strong className="text-foreground">MyFinance Pro</strong> — a private personal
+              finance platform.
+            </p>
+            <p>
+              Accounts: {state.accounts.length} · Income: {state.income.length} · Expenses:{" "}
+              {state.expenses.length}
+            </p>
+            <p>
+              Bills: {state.bills.length} · Debts: {state.debts.length} · Goals:{" "}
+              {state.goals.length}
+            </p>
+            <p className="text-xs">
+              Bank connectivity is not connected. Balances are manual. Never store online banking
+              passwords here.
+            </p>
+          </div>
+        </SectionCard>
+      </div>
+
+      {confirmClear && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4"
+          onClick={() => setConfirmClear(false)}
+        >
+          <div
+            className="w-full max-w-sm rounded-xl border border-border bg-card p-6 shadow-xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <h3 className="mb-2 font-display text-lg font-bold text-foreground">Clear all data?</h3>
+            <p className="mb-4 text-sm text-muted-foreground">
+              This permanently deletes all accounts, transactions, budgets, and goals from this
+              browser. Export first if you want a backup.
+            </p>
+            <div className="flex justify-end gap-2">
+              <Button variant="outline" onClick={() => setConfirmClear(false)}>
+                Cancel
+              </Button>
+              <Button
+                variant="destructive"
+                onClick={() => {
+                  clearAll();
+                  toast.success("All data cleared");
+                  setConfirmClear(false);
+                }}
+              >
+                Delete Everything
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
+    </AppLayout>
+  );
+}

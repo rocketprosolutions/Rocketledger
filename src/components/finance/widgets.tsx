@@ -1,0 +1,101 @@
+import { type ReactNode } from "react";
+import { cn } from "@/lib/utils";
+import { Card } from "@/components/ui/card";
+
+export function StatCard({
+  label,
+  value,
+  sub,
+  icon,
+  tone = "default",
+  className,
+}: {
+  label: string;
+  value: string;
+  sub?: ReactNode;
+  icon?: ReactNode;
+  tone?: "default" | "positive" | "negative" | "warning" | "info";
+  className?: string;
+}) {
+  const toneClass = {
+    default: "text-foreground",
+    positive: "text-success",
+    negative: "text-destructive",
+    warning: "text-warning",
+    info: "text-info",
+  }[tone];
+  return (
+    <Card className={cn("p-5", className)}>
+      <div className="flex items-start justify-between gap-2">
+        <div className="min-w-0">
+          <p className="truncate text-xs font-medium uppercase tracking-wide text-muted-foreground">
+            {label}
+          </p>
+          <p className={cn("mt-2 font-display text-2xl font-bold tabular-nums", toneClass)}>
+            {value}
+          </p>
+          {sub && <div className="mt-1 text-xs text-muted-foreground">{sub}</div>}
+        </div>
+        {icon && (
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground">
+            {icon}
+          </div>
+        )}
+      </div>
+    </Card>
+  );
+}
+
+export function EmptyState({
+  title,
+  description,
+  action,
+}: {
+  title: string;
+  description: string;
+  action?: ReactNode;
+}) {
+  return (
+    <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-border px-6 py-16 text-center">
+      <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-muted text-muted-foreground">
+        <svg
+          width="20"
+          height="20"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
+          <path d="M12 5v14M5 12h14" />
+        </svg>
+      </div>
+      <h3 className="font-display text-base font-semibold text-foreground">{title}</h3>
+      <p className="mt-1 max-w-sm text-sm text-muted-foreground">{description}</p>
+      {action && <div className="mt-4">{action}</div>}
+    </div>
+  );
+}
+
+export function SectionCard({
+  title,
+  action,
+  children,
+  className,
+}: {
+  title: string;
+  action?: ReactNode;
+  children: ReactNode;
+  className?: string;
+}) {
+  return (
+    <Card className={cn("p-5", className)}>
+      <div className="mb-4 flex items-center justify-between gap-2">
+        <h3 className="font-display text-sm font-semibold text-foreground">{title}</h3>
+        {action}
+      </div>
+      {children}
+    </Card>
+  );
+}

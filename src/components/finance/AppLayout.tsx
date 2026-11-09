@@ -1,0 +1,178 @@
+import { useState, type ReactNode } from "react";
+import { Link, useRouterState } from "@tanstack/react-router";
+import {
+  LayoutDashboard,
+  Wallet,
+  TrendingUp,
+  TrendingDown,
+  PiggyBank,
+  Receipt,
+  CreditCard,
+  Calendar,
+  LineChart,
+  Landmark,
+  FileBarChart,
+  Lightbulb,
+  Settings,
+  Menu,
+  X,
+  Moon,
+  Sun,
+  Sparkles,
+} from "lucide-react";
+import { cn } from "@/lib/utils";
+import { useFinance } from "@/lib/finance/store";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+
+const NAV = [
+  { to: "/", label: "Dashboard", icon: LayoutDashboard },
+  { to: "/accounts", label: "My Accounts", icon: Wallet },
+  { to: "/income", label: "Income Manager", icon: TrendingUp },
+  { to: "/expenses", label: "Expense Tracker", icon: TrendingDown },
+  { to: "/budget", label: "Monthly Budget", icon: PiggyBank },
+  { to: "/bills", label: "Bills & Subscriptions", icon: Receipt },
+  { to: "/debt", label: "Debt Manager", icon: CreditCard },
+  { to: "/savings", label: "Savings & Goals", icon: PiggyBank },
+  { to: "/calendar", label: "Financial Calendar", icon: Calendar },
+  { to: "/forecast", label: "Cash Flow Forecast", icon: LineChart },
+  { to: "/tax", label: "Tax Planning", icon: Landmark },
+  { to: "/reports", label: "Reports & Analytics", icon: FileBarChart },
+  { to: "/insights", label: "Financial Insights", icon: Lightbulb },
+  { to: "/settings", label: "Settings", icon: Settings },
+];
+
+export function AppLayout({
+  children,
+  title,
+  description,
+  actions,
+}: {
+  children: ReactNode;
+  title: string;
+  description?: string;
+  actions?: ReactNode;
+}) {
+  const [mobileOpen, setMobileOpen] = useState(false);
+  const { state, updatePreferences } = useFinance();
+  const pathname = useRouterState({ select: (s) => s.location.pathname });
+
+  const toggleTheme = () => {
+    updatePreferences({ theme: state.preferences.theme === "dark" ? "light" : "dark" });
+  };
+
+  return (
+    <div className="min-h-screen bg-background">
+      {/* Sidebar */}
+      <aside
+        className={cn(
+          "fixed inset-y-0 left-0 z-40 w-64 transform border-r border-sidebar-border bg-sidebar transition-transform duration-200 lg:translate-x-0",
+          mobileOpen ? "translate-x-0" : "-translate-x-full",
+        )}
+      >
+        <div className="flex h-16 items-center gap-2 border-b border-sidebar-border px-5">
+          <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary text-primary-foreground">
+            <Sparkles className="h-5 w-5" />
+          </div>
+          <div>
+            <div className="font-display text-base font-bold leading-tight text-sidebar-foreground">
+              MyFinance Pro
+            </div>
+            <div className="text-[10px] uppercase tracking-wider text-muted-foreground">
+              Personal Finance
+            </div>
+          </div>
+        </div>
+        <nav className="flex h-[calc(100vh-4rem)] flex-col gap-0.5 overflow-y-auto scrollbar-thin px-3 py-4">
+          {NAV.map((item) => {
+            const active = item.to === "/" ? pathname === "/" : pathname.startsWith(item.to);
+            const Icon = item.icon;
+            return (
+              <Link
+                key={item.to}
+                to={item.to}
+                onClick={() => setMobileOpen(false)}
+                className={cn(
+                  "flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors",
+                  active
+                    ? "bg-primary text-primary-foreground"
+                    : "text-sidebar-foreground/80 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
+                )}
+              >
+                <Icon className="h-4 w-4 shrink-0" />
+                <span className="truncate">{item.label}</span>
+              </Link>
+            );
+          })}
+        </nav>
+      </aside>
+
+      {/* Mobile overlay */}
+      {mobileOpen && (
+        <div
+          className="fixed inset-0 z-30 bg-black/50 lg:hidden"
+          onClick={() => setMobileOpen(false)}
+        />
+      )}
+
+      {/* Main */}
+      <div className="lg:pl-64">
+        <header className="sticky top-0 z-20 flex h-16 items-center gap-3 border-b border-border bg-background/80 px-4 backdrop-blur-md lg:px-8">
+          <Button
+            variant="ghost"
+            size="icon"
+            className="lg:hidden"
+            onClick={() => setMobileOpen(true)}
+          >
+            <Menu className="h-5 w-5" />
+          </Button>
+          <div className="flex-1">
+            <h1 className="font-display text-lg font-bold leading-tight text-foreground sm:text-xl">
+              {title}
+            </h1>
+            {description && (
+              <p className="hidden text-xs text-muted-foreground sm:block">{description}</p>
+            )}
+          </div>
+          {state.demoMode && (
+            <Badge
+              variant="secondary"
+              className="hidden bg-warning/20 text-warning-foreground sm:inline-flex"
+            >
+              Demo Mode
+            </Badge>
+          )}
+          <Button variant="ghost" size="icon" onClick={toggleTheme} aria-label="Toggle theme">
+            {state.preferences.theme === "dark" ? (
+              <Sun className="h-5 w-5" />
+            ) : (
+              <Moon className="h-5 w-5" />
+            )}
+          </Button>
+          {actions}
+        </header>
+        <main className="px-4 py-6 lg:px-8 lg:py-8">{children}</main>
+      </div>
+
+      {/* Mobile close button when open */}
+      {mobileOpen && (
+        <button
+          className="fixed right-4 top-4 z-50 rounded-md bg-background p-2 shadow-md lg:hidden"
+          onClick={() => setMobileOpen(false)}
+        >
+          <X className="h-5 w-5" />
+        </button>
+      )}
+    </div>
+  );
+}
+
+export function PageContainer({
+  children,
+  className,
+}: {
+  children: ReactNode;
+  className?: string;
+}) {
+  return <div className={cn("mx-auto max-w-7xl", className)}>{children}</div>;
+}

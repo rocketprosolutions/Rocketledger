@@ -1,0 +1,334 @@
+import { createFileRoute } from "@tanstack/react-router";
+import { useState, useMemo } from "react";
+import { Download, FileBarChart } from "lucide-react";
+import { useFinance } from "@/lib/finance/store";
+import { money, moneyShort, monthLabel, monthKey, isSameMonth } from "@/lib/finance/money";
+import {
+  monthIncome,
+  monthExpenses,
+  expensesByGroup,
+  annualSummary,
+  currentYearMonth,
+  netWorth,
+  totalDebt,
+  totalSavings,
+} from "@/lib/finance/selectors";
+import { AppLayout } from "@/components/finance/AppLayout";
+import { StatCard, SectionCard, EmptyState } from "@/components/finance/widgets";
+import { IncomeExpenseBar, CategoryDonut, useLastNMonths } from "@/components/finance/charts";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
+import { toast } from "sonner";
+
+export const Route = createFileRoute("/reports")({
+  head: () => ({
+    meta: [
+      { title: "Reports & Analytics — MyFinance Pro" },
+      {
+        name: "description",
+        content: "Interactive financial reports with charts, comparisons, and CSV export.",
+      },
+      { property: "og:title", content: "Reports & Analytics — MyFinance Pro" },
+      { property: "og:description", content: "Financial reports and analytics." },
+    ],
+  }),
+  component: ReportsPage,
+});
+
+function ReportsPage() {
+  const { state } = useFinance();
+  const [year, setYear] = useState(currentYearMonth().year);
+  const [reportType, setReportType] = useState("annual");
+  const months = useLastNMonths(12);
+  const annual = useMemo(() => annualSummary(state, year), [state, year]);
+
+  const ieData = months.map((m) => ({
+    label: m.label,
+    income: monthIncome(state, m.year, m.month).received,
+    expenses: monthExpenses(state, m.year, m.month),
+  }));
+
+  const groupData = useMemo(() => {
+    return expensesByGroup(state, currentYearMonth().year, currentYearMonth().month).map((g) => ({
+      name: g.group,
+      value: g.amount,
+      color: "#94a3b8",
+    }));
+  }, [state]);
+
+  const annualData = months.map((m) => ({
+    label: m.label,
+    value: monthExpenses(state, m.year, m.month),
+  }));
+
+  const exportAnnual = () => {
+    const rows = [["Month", "Income", "Expenses", "Net"]];
+    for (let i = 0; i < 12; i++) {
+      const d = new Date(year, i, 1);
+      const inc = monthIncome(state, d.getFullYear(), d.getMonth()).received;
+      const exp = monthExpenses(state, d.getFullYear(), d.getMonth());
+      rows.push([
+        monthLabel(year, i),
+        (inc / 100).toFixed(2),
+        (exp / 100).toFixed(2),
+        ((inc - exp) / 100).toFixed(2),
+      ]);
+    }
+    const csv = rows.map((r) => r.map((c) => `"${c}"`).join(",")).join("\n");
+    const blob = new Blob([csv], { type: "text/csv" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = `financial-report-${year}.csv`;
+    a.click();
+    toast.success("Exported report");
+  };
+
+  return (
+    <AppLayout
+      title="Reports & Analytics"
+      description="Interactive financial reports"
+      actions={
+        <Button size="sm" variant="outline" onClick={exportAnnual}>
+          <Download className="h-4 w-4" /> Export CSV
+        </Button>
+      }
+    >
+      <div className="mb-4 flex flex-wrap items-center gap-2">
+        <Select value={String(year)} onValueChange={(v) => setYear(Number(v))}>
+          <SelectTrigger className="w-[100px]">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {Array.from({ length: 5 }, (_, i) => currentYearMonth().year - 2 + i).map((y) => (
+              <SelectItem key={y} value={String(y)}>
+                {y}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </div>
+
+      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+        <StatCard label="Annual Income" value={money(annual.totalIncome)} tone="positive" />
+        <StatCard label="Annual Spending" value={money(annual.totalSpending)} tone="negative" />
+        <StatCard
+          label="Net Cash Flow"
+          value={money(annual.netCashFlow)}
+          tone={annual.netCashFlow >= 0 ? "positive" : "negative"}
+        />
+        <StatCard
+          label="Net Worth"
+          value={money(netWorth(state))}
+          tone={netWorth(state) >= 0 ? "positive" : "negative"}
+        />
+      </div>
+
+      <div className="mt-4 grid grid-cols-2 gap-4 lg:grid-cols-4">
+        <StatCard label="Debt Reduction" value={money(annual.debtReduction)} tone="positive" />
+        <StatCard label="Savings Added" value={money(annual.savingsContrib)} tone="positive" />
+        <StatCard label="Total Debt" value={money(totalDebt(state))} tone="negative" />
+        <StatCard label="Total Savings" value={money(totalSavings(state))} tone="positive" />
+      </div>
+
+      <div className="mt-6">
+        <Tabs value={reportType} onValueChange={setReportType}>
+          <TabsList className="flex-wrap">
+            <TabsTrigger value="annual">Annual Summary</TabsTrigger>
+            <TabsTrigger value="income">Income</TabsTrigger>
+            <TabsTrigger value="expense">Expense</TabsTrigger>
+            <TabsTrigger value="networth">Net Worth</TabsTrigger>
+            <TabsTrigger value="subs">Subscriptions</TabsTrigger>
+          </TabsList>
+          <TabsContent value="annual">
+            <div className="grid gap-4 lg:grid-cols-2">
+              <SectionCard
+                title="Monthly Income vs Expenses"
+                action={<Badge variant="secondary">{year}</Badge>}
+              >
+                <IncomeExpenseBar data={ieData} />
+              </SectionCard>
+              <SectionCard title="Annual Breakdown">
+                <div className="space-y-2 text-sm">
+                  <Row label="Total annual income" value={money(annual.totalIncome)} />
+                  <Row label="Total annual spending" value={money(annual.totalSpending)} />
+                  <Row
+                    label="Net cash flow"
+                    value={money(annual.netCashFlow)}
+                    tone={annual.netCashFlow >= 0 ? "positive" : "negative"}
+                  />
+                  <Row label="Debt paid down" value={money(annual.debtReduction)} tone="positive" />
+                  <Row
+                    label="Savings contributions"
+                    value={money(annual.savingsContrib)}
+                    tone="positive"
+                  />
+                  <Row
+                    label="Highest income month"
+                    value={annual.highestMonth >= 0 ? monthLabel(year, annual.highestMonth) : "—"}
+                  />
+                  <Row
+                    label="Lowest income month"
+                    value={annual.lowestMonth >= 0 ? monthLabel(year, annual.lowestMonth) : "—"}
+                  />
+                </div>
+                <div className="mt-4">
+                  <h4 className="mb-2 text-xs font-semibold uppercase text-muted-foreground">
+                    Top Categories
+                  </h4>
+                  {annual.topCats.length ? (
+                    <div className="space-y-1.5">
+                      {annual.topCats.map((c, i) => (
+                        <div key={i} className="flex justify-between text-sm">
+                          <span className="text-muted-foreground">{c.name}</span>
+                          <span className="font-medium tabular-nums">{money(c.amount)}</span>
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <div className="text-sm text-muted-foreground">No spending data for {year}</div>
+                  )}
+                </div>
+              </SectionCard>
+            </div>
+          </TabsContent>
+          <TabsContent value="income">
+            <SectionCard title="Income by Month">
+              <IncomeExpenseBar data={ieData} />
+            </SectionCard>
+          </TabsContent>
+          <TabsContent value="expense">
+            <div className="grid gap-4 lg:grid-cols-2">
+              <SectionCard title="Spending by Group (Current Month)">
+                {groupData.length ? (
+                  <CategoryDonut data={groupData} />
+                ) : (
+                  <EmptyMini text="No spending this month" />
+                )}
+              </SectionCard>
+              <SectionCard title="Annual Spending Trend">
+                <CategoryDonut
+                  data={annual.topCats.map((c) => ({
+                    name: c.name,
+                    value: c.amount,
+                    color: "#94a3b8",
+                  }))}
+                />
+              </SectionCard>
+            </div>
+          </TabsContent>
+          <TabsContent value="networth">
+            <SectionCard title="Net Worth Snapshot">
+              <div className="grid grid-cols-3 gap-3">
+                <div className="rounded-lg bg-muted p-4">
+                  <div className="text-xs text-muted-foreground">Assets</div>
+                  <div className="text-xl font-bold text-success">
+                    {money(netWorth(state) + totalDebt(state))}
+                  </div>
+                </div>
+                <div className="rounded-lg bg-muted p-4">
+                  <div className="text-xs text-muted-foreground">Liabilities</div>
+                  <div className="text-xl font-bold text-destructive">
+                    {money(totalDebt(state))}
+                  </div>
+                </div>
+                <div className="rounded-lg bg-muted p-4">
+                  <div className="text-xs text-muted-foreground">Net Worth</div>
+                  <div
+                    className={`text-xl font-bold ${netWorth(state) >= 0 ? "text-success" : "text-destructive"}`}
+                  >
+                    {money(netWorth(state))}
+                  </div>
+                </div>
+              </div>
+            </SectionCard>
+          </TabsContent>
+          <TabsContent value="subs">
+            <SectionCard title="Subscription Spending">
+              <SubReport state={state} />
+            </SectionCard>
+          </TabsContent>
+        </Tabs>
+      </div>
+    </AppLayout>
+  );
+}
+
+function SubReport({ state }: { state: ReturnType<typeof useFinance>["state"] }) {
+  const subs = state.bills.filter((b) => b.frequency === "monthly");
+  if (!subs.length)
+    return (
+      <EmptyState
+        title="No subscriptions"
+        description="Add recurring bills to see your annual subscription cost."
+      />
+    );
+  const annual = subs.reduce((s, b) => s + b.amountDue * 12, 0);
+  return (
+    <div>
+      <div className="mb-3 text-sm">
+        Annual subscription cost: <span className="font-bold text-foreground">{money(annual)}</span>
+      </div>
+      <div className="space-y-2">
+        {subs.map((b) => (
+          <div
+            key={b.id}
+            className="flex items-center justify-between rounded-lg border border-border px-3 py-2"
+          >
+            <div>
+              <div className="text-sm font-medium text-foreground">{b.name}</div>
+              <div className="text-xs text-muted-foreground">{b.payee}</div>
+            </div>
+            <div className="text-right">
+              <div className="text-sm font-semibold tabular-nums">{money(b.amountDue)}/mo</div>
+              <div className="text-xs text-muted-foreground">{money(b.amountDue * 12)}/yr</div>
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function Row({
+  label,
+  value,
+  tone = "default",
+}: {
+  label: string;
+  value: string;
+  tone?: "default" | "positive" | "negative";
+}) {
+  const c =
+    tone === "positive"
+      ? "text-success"
+      : tone === "negative"
+        ? "text-destructive"
+        : "text-foreground";
+  return (
+    <div className="flex items-center justify-between border-b border-border pb-1.5">
+      <span className="text-muted-foreground">{label}</span>
+      <span className={`font-semibold tabular-nums ${c}`}>{value}</span>
+    </div>
+  );
+}
+
+function EmptyMini({ text }: { text: string }) {
+  return (
+    <div className="flex h-52 items-center justify-center text-sm text-muted-foreground">
+      {text}
+    </div>
+  );
+}
+
+void FileBarChart;
+void moneyShort;
+void monthKey;
+void isSameMonth;

@@ -1,0 +1,232 @@
+// All monetary values are stored as integer cents to avoid floating-point errors.
+// Use money() to format cents to a display string, and toCents()/fromCents() to convert.
+
+export type ID = string;
+
+export type AccountType =
+  | "checking"
+  | "savings"
+  | "cash"
+  | "credit"
+  | "loan"
+  | "investment"
+  | "retirement"
+  | "asset"
+  | "liability";
+
+export interface Account {
+  id: ID;
+  name: string;
+  institution: string;
+  type: AccountType;
+  openingBalance: number; // cents
+  currentBalance: number; // cents
+  balanceAsOf: string; // ISO date
+  includeInNetWorth: boolean;
+  active: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type IncomeStatus = "expected" | "received" | "overdue" | "canceled";
+export type Frequency =
+  | "one-time"
+  | "weekly"
+  | "biweekly"
+  | "semimonthly"
+  | "monthly"
+  | "quarterly"
+  | "annual"
+  | "irregular";
+
+export interface IncomeRecord {
+  id: ID;
+  source: string;
+  category: string;
+  grossAmount: number; // cents
+  taxesWithheld: number; // cents
+  otherDeductions: number; // cents
+  expectedDate: string; // ISO date
+  actualDate: string | null;
+  frequency: Frequency;
+  accountId: ID | null;
+  status: IncomeStatus;
+  notes: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ExpenseCategory {
+  id: ID;
+  name: string;
+  group: string;
+  color: string;
+  essential: boolean;
+}
+
+export interface Expense {
+  id: ID;
+  name: string;
+  amount: number; // cents
+  date: string; // ISO date
+  merchant: string;
+  categoryId: ID;
+  subcategory: string;
+  accountId: ID | null;
+  paymentMethod: string;
+  recurring: boolean;
+  essential: boolean;
+  notes: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type BudgetStatus = "under" | "approaching" | "at" | "over" | "none";
+
+export interface BudgetLine {
+  categoryId: ID;
+  amount: number; // cents
+}
+
+export interface Budget {
+  id: ID;
+  year: number;
+  month: number; // 0-11
+  method: "zero-based" | "50-30-20" | "custom";
+  lines: BudgetLine[];
+  rollover: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type BillStatus = "upcoming" | "due-soon" | "due-today" | "overdue" | "paid" | "skipped";
+
+export interface Bill {
+  id: ID;
+  name: string;
+  payee: string;
+  amountDue: number; // cents
+  dueDate: string; // ISO date (next occurrence)
+  frequency: Frequency;
+  categoryId: ID | null;
+  accountId: ID | null;
+  autopay: boolean;
+  minimumPayment: number; // cents
+  status: BillStatus;
+  reminderDays: number;
+  notes: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface BillPayment {
+  id: ID;
+  billId: ID;
+  amount: number; // cents
+  date: string;
+  expenseId: ID | null; // linked expense to prevent double counting
+  createdAt: string;
+}
+
+export type DebtType =
+  "credit-card" | "personal-loan" | "auto-loan" | "student-loan" | "medical" | "tax-debt" | "other";
+
+export interface Debt {
+  id: ID;
+  creditor: string;
+  nickname: string;
+  type: DebtType;
+  originalBalance: number; // cents
+  currentBalance: number; // cents
+  apr: number; // percentage, e.g. 18.99
+  minimumPayment: number; // cents
+  dueDate: string; // ISO date
+  termMonths: number;
+  frequency: Frequency;
+  notes: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface DebtPayment {
+  id: ID;
+  debtId: ID;
+  amount: number; // cents
+  principal: number; // cents
+  interest: number; // cents
+  date: string;
+  createdAt: string;
+}
+
+export interface SavingsGoal {
+  id: ID;
+  name: string;
+  targetAmount: number; // cents
+  currentAmount: number; // cents (allocated)
+  heldAmount: number; // cents (actually held in account)
+  targetDate: string;
+  monthlyContribution: number; // cents
+  accountId: ID | null;
+  priority: number;
+  notes: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface SavingsContribution {
+  id: ID;
+  goalId: ID;
+  amount: number; // cents
+  date: string;
+  createdAt: string;
+}
+
+export interface TaxPayment {
+  id: ID;
+  year: number;
+  amount: number; // cents
+  type: "federal" | "state" | "quarterly";
+  date: string;
+  createdAt: string;
+}
+
+export interface Transfer {
+  id: ID;
+  fromAccountId: ID;
+  toAccountId: ID;
+  amount: number; // cents
+  date: string;
+  notes: string;
+  createdAt: string;
+}
+
+export interface UserPreferences {
+  currency: string;
+  timezone: string;
+  firstDayOfWeek: number; // 0 Sun, 1 Mon
+  budgetMethod: "zero-based" | "50-30-20" | "custom";
+  theme: "light" | "dark";
+  taxReservePercent: number;
+  stateTaxReservePercent: number;
+  cashBufferTarget: number; // cents
+  emergencyFundMonths: number;
+  warningThreshold: number; // percent for "approaching"
+}
+
+export interface FinanceState {
+  accounts: Account[];
+  income: IncomeRecord[];
+  expenses: Expense[];
+  categories: ExpenseCategory[];
+  budgets: Budget[];
+  bills: Bill[];
+  billPayments: BillPayment[];
+  debts: Debt[];
+  debtPayments: DebtPayment[];
+  goals: SavingsGoal[];
+  savingsContributions: SavingsContribution[];
+  taxPayments: TaxPayment[];
+  transfers: Transfer[];
+  preferences: UserPreferences;
+  demoMode: boolean;
+}
