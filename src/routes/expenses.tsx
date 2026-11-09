@@ -70,10 +70,17 @@ function ExpensePage() {
     .reduce((s, e) => s + e.amount, 0);
   const discretionary = total - essential;
 
-  const groupData = expensesByGroup(state, year, month).map((g) => ({
+  const palette: string[] = [
+    "var(--color-chart-1)",
+    "var(--color-chart-2)",
+    "var(--color-chart-3)",
+    "var(--color-chart-4)",
+    "var(--color-chart-5)",
+  ];
+  const groupData = expensesByGroup(state, year, month).map((g, i) => ({
     name: g.group,
     value: g.amount,
-    color: "#94a3b8",
+    color: palette[i % palette.length] ?? "var(--color-chart-1)",
   }));
 
   // Possible duplicates: same name + amount within 3 days

@@ -57,11 +57,20 @@ function ReportsPage() {
   }));
 
   const groupData = useMemo(() => {
-    return expensesByGroup(state, currentYearMonth().year, currentYearMonth().month).map((g) => ({
-      name: g.group,
-      value: g.amount,
-      color: "#94a3b8",
-    }));
+    const palette: string[] = [
+      "var(--color-chart-1)",
+      "var(--color-chart-2)",
+      "var(--color-chart-3)",
+      "var(--color-chart-4)",
+      "var(--color-chart-5)",
+    ];
+    return expensesByGroup(state, currentYearMonth().year, currentYearMonth().month).map(
+      (g, i) => ({
+        name: g.group,
+        value: g.amount,
+        color: palette[i % palette.length] ?? "var(--color-chart-1)",
+      }),
+    );
   }, [state]);
 
   const annualData = months.map((m) => ({
@@ -215,10 +224,19 @@ function ReportsPage() {
               </SectionCard>
               <SectionCard title="Annual Spending Trend">
                 <CategoryDonut
-                  data={annual.topCats.map((c) => ({
+                  data={annual.topCats.map((c, i) => ({
                     name: c.name,
                     value: c.amount,
-                    color: "#94a3b8",
+                    color:
+                      (
+                        [
+                          "var(--color-chart-1)",
+                          "var(--color-chart-2)",
+                          "var(--color-chart-3)",
+                          "var(--color-chart-4)",
+                          "var(--color-chart-5)",
+                        ] as string[]
+                      )[i % 5] ?? "var(--color-chart-1)",
                   }))}
                 />
               </SectionCard>

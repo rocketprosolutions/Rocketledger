@@ -33,6 +33,7 @@ import {
   currentYearMonth,
   expensesByCategory,
   lowestProjectedCash,
+  cashFlowForecast,
   getBudget,
   budgetTotal,
   budgetLineStatus,
@@ -108,10 +109,13 @@ function DashboardPage() {
   }, [state, year, month]);
 
   const forecastData = useMemo(() => {
-    const low = lowestProjectedCash(state, 30);
-    void low;
-    return [];
-  }, [state]);
+    const f = cashFlowForecast(state, 30);
+    if (!f.length) return [{ label: "Today", balance: cash }];
+    const step = Math.max(1, Math.floor(f.length / 8));
+    return f
+      .filter((_, i) => i % step === 0 || i === f.length - 1)
+      .map((d) => ({ label: shortDate(d.date).slice(0, 6), balance: d.balance }));
+  }, [state, cash]);
 
   const budget = getBudget(state, year, month);
   const budgetLines =
@@ -435,13 +439,7 @@ function DashboardPage() {
             title="30-Day Cash Balance Projection"
             action={<Badge variant="secondary">Forecast</Badge>}
           >
-            <CashFlowArea
-              data={
-                forecastData.length
-                  ? forecastData
-                  : Array.from({ length: 8 }, (_, i) => ({ label: `W${i + 1}`, balance: cash }))
-              }
-            />
+            <CashFlowArea data={forecastData} />
             <p className="mt-2 text-xs text-muted-foreground">
               Projected low: {money(lowestProjectedCash(state, 30).amount)} — estimates, not
               guaranteed.
