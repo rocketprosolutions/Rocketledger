@@ -55,10 +55,11 @@ export const Route = createFileRoute("/_authenticated/expenses")({
 });
 
 function ExpensePage() {
-  const { state, addExpense, updateExpense, deleteExpense } = useFinance();
+  const { state, addExpense, updateExpense, deleteExpense, setState } = useFinance();
   const [quick, setQuick] = useState(false);
   const [editing, setEditing] = useState<Expense | null>(null);
   const [confirmDel, setConfirmDel] = useState<string | null>(null);
+  const [confirmClear, setConfirmClear] = useState(false);
   const [search, setSearch] = useState("");
   const [catFilter, setCatFilter] = useState("all");
   const [essentialFilter, setEssentialFilter] = useState("all");
@@ -147,6 +148,24 @@ function ExpensePage() {
     toast.success("Exported expenses.csv");
   };
 
+  const clearAllExpenses = () => {
+    setState((s) => {
+      // Refund every expense's amount to its linked account in one pass.
+      const credits = new Map<string, number>();
+      for (const e of s.expenses) {
+        if (!e.accountId) continue;
+        credits.set(e.accountId, (credits.get(e.accountId) ?? 0) + e.amount);
+      }
+      const accounts = s.accounts.map((a) => {
+        const c = credits.get(a.id);
+        return c ? { ...a, currentBalance: a.currentBalance + c } : a;
+      });
+      return { ...s, expenses: [], accounts };
+    });
+    toast.success("All expenses deleted");
+    setConfirmClear(false);
+  };
+
   return (
     <AppLayout
       title="Expense Tracker"
@@ -198,9 +217,21 @@ function ExpensePage() {
           title="All Transactions"
           className="lg:col-span-2"
           action={
-            <Button size="sm" variant="outline" onClick={exportCSV}>
-              <Download className="h-4 w-4" /> Export CSV
-            </Button>
+            <div className="flex gap-2">
+              <Button size="sm" variant="outline" onClick={exportCSV}>
+                <Download className="h-4 w-4" /> Export CSV
+              </Button>
+              {state.expenses.length > 0 && (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => setConfirmClear(true)}
+                  className="text-destructive hover:bg-destructive/10"
+                >
+                  <Trash2 className="h-4 w-4" /> Delete All
+                </Button>
+              )}
+            </div>
           }
         >
           <div className="mb-3 flex flex-wrap gap-2">
@@ -315,6 +346,26 @@ function ExpensePage() {
               }}
             >
               Delete
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={confirmClear} onOpenChange={setConfirmClear}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Delete all expenses?</DialogTitle>
+            <DialogDescription>
+              This permanently removes all {state.expenses.length} expense transactions and refunds
+              their amounts to the linked accounts. This cannot be undone.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setConfirmClear(false)}>
+              Cancel
+            </Button>
+            <Button variant="destructive" onClick={clearAllExpenses}>
+              Delete All
             </Button>
           </DialogFooter>
         </DialogContent>
