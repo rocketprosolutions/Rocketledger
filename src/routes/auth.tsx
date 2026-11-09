@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { Sparkles, Mail, Lock, ArrowRight, Loader2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
@@ -26,6 +26,7 @@ function AuthPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
+  const navigate = useNavigate();
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -37,15 +38,22 @@ function AuthPage() {
     try {
       const appUrl = typeof window !== "undefined" ? `${window.location.origin}/auth` : undefined;
       if (mode === "signup") {
-        const { error } = await supabase.auth.signUp(
+        const { data, error } = await supabase.auth.signUp(
           appUrl ? { email, password, options: { emailRedirectTo: appUrl } } : { email, password },
         );
         if (error) throw error;
-        toast.success("Account created. Check your email to confirm.");
+        // If email confirmation is disabled, the session is created immediately.
+        if (data.session) {
+          toast.success("Account created");
+          await navigate({ to: "/" });
+        } else {
+          toast.success("Account created. Check your email to confirm.");
+        }
       } else {
         const { error } = await supabase.auth.signInWithPassword({ email, password });
         if (error) throw error;
         toast.success("Signed in");
+        await navigate({ to: "/" });
       }
     } catch (err) {
       const message = err instanceof Error ? err.message : "Authentication failed";
