@@ -1,10 +1,11 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
-import { Plus, TrendingUp, Pencil, Trash2, Check } from "lucide-react";
+import { Plus, TrendingUp, Pencil, Trash2, Check, RefreshCw } from "lucide-react";
 import { useFinance } from "@/lib/finance/store";
 import { money, shortDate, todayISO, monthKey } from "@/lib/finance/money";
 import { monthIncome, incomeAverages, currentYearMonth } from "@/lib/finance/selectors";
 import { incomeScenarios } from "@/lib/finance/income-scenarios";
+import { isRecurringFrequency, generateOccurrenceDates } from "@/lib/finance/income-recurring";
 import { AppLayout } from "@/components/finance/AppLayout";
 import { StatCard, SectionCard, EmptyState } from "@/components/finance/widgets";
 import { Button } from "@/components/ui/button";
@@ -26,6 +27,7 @@ import {
   DialogDescription,
   DialogFooter,
 } from "@/components/ui/dialog";
+import { Checkbox } from "@/components/ui/checkbox";
 import { toast } from "sonner";
 import type { IncomeRecord, IncomeStatus, Frequency } from "@/lib/finance/types";
 
@@ -85,6 +87,43 @@ function IncomePage() {
   const outstanding = state.income
     .filter((i) => i.status === "expected")
     .reduce((s, i) => s + (i.grossAmount - i.taxesWithheld - i.otherDeductions), 0);
+
+  // Top up the next 3 months of expected occurrences for every recurring
+  // income source, deduped by source + date so re-running never duplicates.
+  const generateUpcoming = () => {
+    const months = 3;
+    const existing = new Set(state.income.map((i) => `${i.source}|${i.expectedDate}`));
+    let added = 0;
+    for (const rec of state.income) {
+      if (!isRecurringFrequency(rec.frequency)) continue;
+      const baseDate = rec.actualDate || rec.expectedDate;
+      const dates = generateOccurrenceDates(rec.frequency, baseDate, months);
+      for (const d of dates) {
+        const key = `${rec.source}|${d}`;
+        if (existing.has(key)) continue;
+        existing.add(key);
+        addIncome({
+          source: rec.source,
+          category: rec.category,
+          grossAmount: rec.grossAmount,
+          taxesWithheld: rec.taxesWithheld,
+          otherDeductions: rec.otherDeductions,
+          expectedDate: d,
+          actualDate: null,
+          frequency: rec.frequency,
+          accountId: rec.accountId,
+          status: "expected",
+          notes: "Recurring occurrence",
+        });
+        added++;
+      }
+    }
+    toast.success(
+      added
+        ? `Generated ${added} upcoming income record${added === 1 ? "" : "s"}`
+        : "No new occurrences to generate",
+    );
+  };
 
   const filtered = useMemo(() => {
     let list = [...state.income].sort((a, b) =>
@@ -339,6 +378,8 @@ function IncomePage() {
     const [status, setStatus] = useState<IncomeStatus>(editing?.status || "expected");
     const [frequency, setFrequency] = useState<Frequency>(editing?.frequency || "monthly");
     const [accountId, setAccountId] = useState<string | null>(editing?.accountId || null);
+    const [makeSeries, setMakeSeries] = useState(true);
+    const [seriesMonths, setSeriesMonths] = useState(3);
 
     return (
       <Dialog open={open} onOpenChange={onOpenChange}>
@@ -465,6 +506,38 @@ function IncomePage() {
                 </Select>
               </div>
             </div>
+            {!editing && isRecurringFrequency(frequency) && (
+              <div className="flex items-center justify-between rounded-lg border border-border bg-muted/40 p-3">
+                <div className="flex items-start gap-3">
+                  <Checkbox
+                    checked={makeSeries}
+                    onCheckedChange={(v) => setMakeSeries(!!v)}
+                    id="inc-series"
+                  />
+                  <div className="space-y-0.5">
+                    <Label htmlFor="inc-series" className="text-xs font-medium cursor-pointer">
+                      Create recurring series
+                    </Label>
+                    <p className="text-xs text-muted-foreground">
+                      Generates expected occurrences for the next{" "}
+                      <span className="font-medium text-foreground">{seriesMonths}</span> month
+                      {seriesMonths === 1 ? "" : "s"}. Generated entries stay "Expected" until
+                      received.
+                    </p>
+                  </div>
+                </div>
+                <Input
+                  type="number"
+                  min={1}
+                  max={24}
+                  value={seriesMonths}
+                  onChange={(e) =>
+                    setSeriesMonths(Math.max(1, Math.min(24, parseInt(e.target.value) || 1)))
+                  }
+                  className="w-20"
+                />
+              </div>
+            )}
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => onOpenChange(false)}>
@@ -500,7 +573,35 @@ function IncomePage() {
                   toast.success("Income updated");
                 } else {
                   addIncome({ ...data, actualDate: null });
-                  toast.success("Income added");
+                  let generated = 0;
+                  if (makeSeries && isRecurringFrequency(frequency)) {
+                    const existing = new Set(
+                      state.income.map((i) => `${i.source}|${i.expectedDate}`),
+                    );
+                    const dates = generateOccurrenceDates(frequency, expectedDate, seriesMonths);
+                    for (const d of dates) {
+                      if (existing.has(`${source}|${d}`)) continue;
+                      addIncome({
+                        source,
+                        category,
+                        grossAmount: gross,
+                        taxesWithheld: taxes,
+                        otherDeductions: deductions,
+                        expectedDate: d,
+                        actualDate: null,
+                        frequency,
+                        accountId,
+                        status: "expected",
+                        notes: "Recurring occurrence",
+                      });
+                      generated++;
+                    }
+                  }
+                  toast.success(
+                    generated > 0
+                      ? `Income added + ${generated} recurring occurrence${generated === 1 ? "" : "s"}`
+                      : "Income added",
+                  );
                 }
                 onOpenChange(false);
               }}
