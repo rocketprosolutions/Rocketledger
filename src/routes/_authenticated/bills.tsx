@@ -17,6 +17,7 @@ import {
   upcomingBills,
   overdueBills,
   currentYearMonth,
+  billStatus,
 } from "@/lib/finance/selectors";
 import { AppLayout } from "@/components/finance/AppLayout";
 import { StatCard, SectionCard, EmptyState } from "@/components/finance/widgets";
@@ -335,10 +336,11 @@ function BillList({
     <div className="space-y-2">
       {bills.map((b) => {
         const days = daysBetween(todayISO(), b.dueDate);
+        const st = billStatus(b);
         return (
           <div
             key={b.id}
-            className={`flex flex-wrap items-center justify-between gap-2 rounded-lg border px-4 py-3 ${overdue ? "border-destructive/30 bg-destructive/5" : "border-border"}`}
+            className={`flex flex-wrap items-center justify-between gap-2 rounded-lg border px-4 py-3 ${st === "overdue" ? "border-destructive/30 bg-destructive/5" : "border-border"}`}
           >
             <div className="min-w-0">
               <div className="flex items-center gap-2">
@@ -348,9 +350,27 @@ function BillList({
                     <Zap className="h-3 w-3" /> autopay
                   </Badge>
                 )}
-                {b.status === "paid" && (
+                {st === "paid" && (
                   <Badge variant="secondary" className="text-[10px] bg-success/20 text-success">
                     paid
+                  </Badge>
+                )}
+                {st === "overdue" && (
+                  <Badge
+                    variant="secondary"
+                    className="text-[10px] bg-destructive/15 text-destructive"
+                  >
+                    overdue
+                  </Badge>
+                )}
+                {st === "due-today" && (
+                  <Badge variant="secondary" className="text-[10px] bg-warning/20 text-warning">
+                    due today
+                  </Badge>
+                )}
+                {st === "due-soon" && (
+                  <Badge variant="secondary" className="text-[10px] bg-warning/10 text-warning">
+                    due soon
                   </Badge>
                 )}
               </div>
@@ -363,7 +383,7 @@ function BillList({
               <span className="text-sm font-semibold tabular-nums text-foreground">
                 {money(b.amountDue)}
               </span>
-              {b.status !== "paid" && (
+              {st !== "paid" && (
                 <Button size="sm" variant="default" onClick={() => onPay(b)}>
                   <CheckCircle2 className="h-4 w-4" />
                 </Button>
@@ -524,7 +544,9 @@ function BillDialog({
                 accountId,
                 autopay,
                 minimumPayment: amountDue,
-                status: (editing?.status || "upcoming") as BillStatus,
+                status: (editing?.status === "paid" || editing?.status === "skipped"
+                  ? editing.status
+                  : "upcoming") as BillStatus,
                 reminderDays: editing?.reminderDays ?? 3,
                 notes: editing?.notes || "",
               };

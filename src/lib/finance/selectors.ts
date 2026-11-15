@@ -263,9 +263,10 @@ export function cashFlowForecast(state: FinanceState, days: number): ForecastDay
     }
   }
 
-  // Upcoming bills
+  // Upcoming bills (derived status excludes paid/skipped even if stale)
   for (const b of state.bills) {
-    if (b.status === "paid" || b.status === "skipped") continue;
+    const st = billStatus(b);
+    if (st === "paid" || st === "skipped") continue;
     outflows.push({ date: b.dueDate, amount: b.amountDue });
     // recurring future occurrences within window
     if (b.frequency === "monthly") {
@@ -455,14 +456,13 @@ export function generateInsights(state: FinanceState): Insight[] {
   const { year, month } = currentYearMonth();
   const today = todayISO();
 
-  // Bills due within 7 days
-  const dueSoon = state.bills.filter(
-    (b) =>
-      b.status !== "paid" &&
-      b.status !== "skipped" &&
-      daysBetween(today, b.dueDate) >= 0 &&
-      daysBetween(today, b.dueDate) <= 7,
-  );
+  // Bills due within 7 days (derived status, not stale stored status)
+  const dueSoon = state.bills.filter((b) => {
+    const st = billStatus(b);
+    if (st === "paid" || st === "skipped") return false;
+    const diff = daysBetween(today, b.dueDate);
+    return diff >= 0 && diff <= 7;
+  });
   if (dueSoon.length > 0) {
     const total = dueSoon.reduce((s, b) => s + b.amountDue, 0);
     insights.push({
