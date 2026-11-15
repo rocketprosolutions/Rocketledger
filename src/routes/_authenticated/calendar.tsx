@@ -109,14 +109,15 @@ function CalendarPage() {
         </TabsList>
         <TabsContent value="month">
           <SectionCard title="Calendar">
-            <div className="grid grid-cols-7 gap-1 text-center text-xs font-medium text-muted-foreground">
+            <div className="grid grid-cols-7 gap-1 text-center text-[10px] font-medium text-muted-foreground sm:text-xs">
               {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((d) => (
                 <div key={d} className="py-2">
-                  {d}
+                  <span className="sm:hidden">{d[0]}</span>
+                  <span className="hidden sm:inline">{d}</span>
                 </div>
               ))}
             </div>
-            <div className="grid grid-cols-7 gap-1">
+            <div className="grid grid-cols-7 gap-0.5 sm:gap-1">
               {cells.map((day, i) => {
                 const isToday =
                   day === today.getDate() &&
@@ -126,22 +127,26 @@ function CalendarPage() {
                 return (
                   <div
                     key={i}
-                    className={`min-h-[64px] rounded-lg border p-1 ${day ? "border-border" : "border-transparent"} ${isToday ? "bg-primary/5 ring-1 ring-primary" : ""}`}
+                    className={`min-h-[48px] rounded-lg border p-1 sm:min-h-[72px] ${day ? "border-border" : "border-transparent"} ${isToday ? "bg-primary/5 ring-1 ring-primary" : ""}`}
                   >
-                    {day && <div className="mb-1 text-xs font-medium text-foreground">{day}</div>}
+                    {day && (
+                      <div className="mb-0.5 text-[10px] font-medium text-foreground sm:mb-1 sm:text-xs">
+                        {day}
+                      </div>
+                    )}
                     <div className="space-y-0.5">
-                      {dayEvents.slice(0, 3).map((e) => (
+                      {dayEvents.slice(0, 2).map((e) => (
                         <div
                           key={e.id}
-                          className={`truncate rounded border px-1 py-0.5 text-[10px] ${TYPE_COLORS[e.type]}`}
+                          className={`truncate rounded border px-1 py-0.5 text-[9px] sm:text-[10px] ${TYPE_COLORS[e.type]}`}
                           title={`${e.title} · ${money(e.amount)}`}
                         >
                           {e.title}
                         </div>
                       ))}
-                      {dayEvents.length > 3 && (
-                        <div className="text-[10px] text-muted-foreground">
-                          +{dayEvents.length - 3} more
+                      {dayEvents.length > 2 && (
+                        <div className="text-[9px] text-muted-foreground sm:text-[10px]">
+                          +{dayEvents.length - 2} more
                         </div>
                       )}
                     </div>

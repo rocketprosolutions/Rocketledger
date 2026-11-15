@@ -218,10 +218,10 @@ function ForecastPage() {
               .map((d) => (
                 <div
                   key={d.date}
-                  className="flex items-center justify-between rounded-lg border border-border px-3 py-2 text-sm"
+                  className="flex flex-wrap items-center justify-between gap-1 rounded-lg border border-border px-3 py-2 text-sm"
                 >
                   <span className="text-muted-foreground">{shortDate(d.date)}</span>
-                  <div className="flex gap-4">
+                  <div className="flex flex-wrap justify-end gap-2 sm:gap-4">
                     {d.inflow > 0 && <span className="text-success">+{moneyShort(d.inflow)}</span>}
                     {d.outflow > 0 && (
                       <span className="text-destructive">−{moneyShort(d.outflow)}</span>

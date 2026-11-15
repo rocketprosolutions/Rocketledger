@@ -25,19 +25,24 @@ export function StatCard({
     info: "text-info",
   }[tone];
   return (
-    <Card className={cn("p-5", className)}>
+    <Card className={cn("p-4 sm:p-5", className)}>
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
-          <p className="truncate text-xs font-medium uppercase tracking-wide text-muted-foreground">
+          <p className="truncate text-[11px] font-medium uppercase tracking-wide text-muted-foreground sm:text-xs">
             {label}
           </p>
-          <p className={cn("mt-2 font-display text-2xl font-bold tabular-nums", toneClass)}>
+          <p
+            className={cn(
+              "mt-1.5 font-display text-xl font-bold tabular-nums sm:mt-2 sm:text-2xl",
+              toneClass,
+            )}
+          >
             {value}
           </p>
-          {sub && <div className="mt-1 text-xs text-muted-foreground">{sub}</div>}
+          {sub && <div className="mt-1 truncate text-xs text-muted-foreground">{sub}</div>}
         </div>
         {icon && (
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground">
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground sm:h-10 sm:w-10">
             {icon}
           </div>
         )}

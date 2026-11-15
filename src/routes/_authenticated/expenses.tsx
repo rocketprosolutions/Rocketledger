@@ -244,16 +244,18 @@ function ExpensePage() {
           title="All Transactions"
           className="lg:col-span-2"
           action={
-            <div className="flex gap-2">
+            <div className="flex flex-wrap gap-2 justify-end">
               <Button size="sm" variant="outline" onClick={() => setImportOpen(true)}>
-                <Upload className="h-4 w-4" /> Import CSV
+                <Upload className="h-4 w-4" /> <span className="hidden sm:inline">Import CSV</span>
               </Button>
               <Button size="sm" variant="outline" onClick={exportCSV}>
-                <Download className="h-4 w-4" /> Export CSV
+                <Download className="h-4 w-4" />{" "}
+                <span className="hidden sm:inline">Export CSV</span>
               </Button>
               {recurringPatterns.length > 0 && (
                 <Button size="sm" variant="outline" onClick={runGenerateRecurring}>
-                  <CalendarClock className="h-4 w-4" /> Generate Recurring
+                  <CalendarClock className="h-4 w-4" />{" "}
+                  <span className="hidden sm:inline">Generate Recurring</span>
                 </Button>
               )}
               {state.expenses.length > 0 && (
@@ -263,7 +265,8 @@ function ExpensePage() {
                   onClick={() => setConfirmClear(true)}
                   className="text-destructive hover:bg-destructive/10"
                 >
-                  <Trash2 className="h-4 w-4" /> Delete All
+                  <Trash2 className="h-4 w-4" />{" "}
+                  <span className="hidden sm:inline">Delete All</span>
                 </Button>
               )}
             </div>
@@ -280,7 +283,7 @@ function ExpensePage() {
               />
             </div>
             <Select value={catFilter} onValueChange={setCatFilter}>
-              <SelectTrigger className="w-[140px]">
+              <SelectTrigger className="w-full sm:w-[140px]">
                 <SelectValue placeholder="Category" />
               </SelectTrigger>
               <SelectContent>
@@ -293,7 +296,7 @@ function ExpensePage() {
               </SelectContent>
             </Select>
             <Select value={essentialFilter} onValueChange={setEssentialFilter}>
-              <SelectTrigger className="w-[120px]">
+              <SelectTrigger className="w-full sm:w-[120px]">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>

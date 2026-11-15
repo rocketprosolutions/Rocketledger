@@ -149,7 +149,7 @@ function DebtPage() {
                       <div className="text-xs text-muted-foreground">
                         {d.creditor} · {d.apr}% APR · due {shortDate(d.dueDate)}
                       </div>
-                      <div className="mt-1 h-1.5 w-40 overflow-hidden rounded-full bg-muted">
+                      <div className="mt-1 h-1.5 w-full max-w-[10rem] overflow-hidden rounded-full bg-muted">
                         <div
                           className="h-full rounded-full bg-success"
                           style={{

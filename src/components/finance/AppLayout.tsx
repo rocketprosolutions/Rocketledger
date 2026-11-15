@@ -126,46 +126,59 @@ export function AppLayout({
 
       {/* Main */}
       <div className="lg:pl-64">
-        <header className="sticky top-0 z-20 flex h-16 items-center gap-3 border-b border-border bg-background/80 px-4 backdrop-blur-md lg:px-8">
+        <header className="sticky top-0 z-20 flex h-16 items-center gap-2 border-b border-border bg-background/80 px-3 backdrop-blur-md sm:gap-3 sm:px-4 lg:px-8">
           <Button
             variant="ghost"
             size="icon"
-            className="lg:hidden"
+            className="shrink-0 lg:hidden"
             onClick={() => setMobileOpen(true)}
           >
             <Menu className="h-5 w-5" />
           </Button>
-          <div className="flex-1">
-            <h1 className="font-display text-lg font-bold leading-tight text-foreground sm:text-xl">
+          <div className="min-w-0 flex-1">
+            <h1 className="truncate font-display text-base font-bold leading-tight text-foreground sm:text-lg lg:text-xl">
               {title}
             </h1>
             {description && (
-              <p className="hidden text-xs text-muted-foreground sm:block">{description}</p>
+              <p className="hidden truncate text-xs text-muted-foreground sm:block">
+                {description}
+              </p>
             )}
           </div>
           <GlobalSearch />
           {state.demoMode && (
             <Badge
               variant="secondary"
-              className="hidden bg-warning/20 text-warning-foreground sm:inline-flex"
+              className="hidden bg-warning/20 text-warning-foreground md:inline-flex"
             >
               Demo Mode
             </Badge>
           )}
           <NotificationBell />
-          <Button variant="ghost" size="icon" onClick={toggleTheme} aria-label="Toggle theme">
+          <Button
+            variant="ghost"
+            size="icon"
+            onClick={toggleTheme}
+            aria-label="Toggle theme"
+            className="shrink-0"
+          >
             {state.preferences.theme === "dark" ? (
               <Sun className="h-5 w-5" />
             ) : (
               <Moon className="h-5 w-5" />
             )}
           </Button>
-          <Button variant="outline" size="sm" onClick={signOut} className="hidden sm:inline-flex">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={signOut}
+            className="hidden shrink-0 sm:inline-flex"
+          >
             Sign out
           </Button>
           {actions}
         </header>
-        <main className="px-4 py-6 lg:px-8 lg:py-8">{children}</main>
+        <main className="px-3 py-4 sm:px-4 sm:py-6 lg:px-8 lg:py-8">{children}</main>
       </div>
 
       {/* Mobile close button when open */}

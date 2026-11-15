@@ -485,7 +485,8 @@ function QuickActionBtn({
       onClick={onClick}
       className="gap-1.5"
     >
-      <Icon className="h-4 w-4" /> {label}
+      <Icon className="h-4 w-4" /> <span className="hidden sm:inline">{label}</span>
+      <span className="sm:hidden sr-only">{label}</span>
     </Button>
   );
 }

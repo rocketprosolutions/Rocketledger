@@ -336,6 +336,7 @@ function BudgetPage() {
               variant={m === "zero-based" ? "default" : "outline"}
               size="sm"
               onClick={() => setM("zero-based")}
+              className="text-xs sm:text-sm"
             >
               Zero-Based
             </Button>
@@ -343,6 +344,7 @@ function BudgetPage() {
               variant={m === "50-30-20" ? "default" : "outline"}
               size="sm"
               onClick={() => setM("50-30-20")}
+              className="text-xs sm:text-sm"
             >
               50/30/20
             </Button>
@@ -350,16 +352,17 @@ function BudgetPage() {
               variant={m === "custom" ? "default" : "outline"}
               size="sm"
               onClick={() => setM("custom")}
+              className="text-xs sm:text-sm"
             >
               Custom
             </Button>
           </div>
-          <div className="mb-4 flex gap-2">
+          <div className="mb-4 flex flex-wrap gap-2">
             <Select
               value={selCat || "none"}
               onValueChange={(v) => setSelCat(v === "none" ? "" : v)}
             >
-              <SelectTrigger className="flex-1">
+              <SelectTrigger className="min-w-[140px] flex-1">
                 <SelectValue placeholder="Add category" />
               </SelectTrigger>
               <SelectContent className="max-h-60">
@@ -376,7 +379,7 @@ function BudgetPage() {
               placeholder="Amount"
               value={catAmt ? catAmt / 100 : ""}
               onChange={(e) => setCatAmt(Math.round((parseFloat(e.target.value) || 0) * 100))}
-              className="w-32"
+              className="w-28 sm:w-32"
             />
             <Button
               size="icon"
@@ -403,9 +406,9 @@ function BudgetPage() {
               return (
                 <div
                   key={l.categoryId}
-                  className="flex items-center justify-between rounded-lg border border-border px-3 py-2"
+                  className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border px-3 py-2"
                 >
-                  <span className="text-sm font-medium">{cat?.name}</span>
+                  <span className="min-w-0 flex-1 text-sm font-medium">{cat?.name}</span>
                   <div className="flex items-center gap-2">
                     <Input
                       type="number"
@@ -423,7 +426,7 @@ function BudgetPage() {
                           ),
                         )
                       }
-                      className="w-28"
+                      className="w-24 sm:w-28"
                     />
                     <Button
                       size="icon"
