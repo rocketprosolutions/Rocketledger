@@ -63,7 +63,7 @@ function BudgetPage() {
   const dayOfMonth =
     new Date().getMonth() === month && new Date().getFullYear() === year ? new Date().getDate() : 1;
   const remainingDays = daysInMonth - dayOfMonth + 1;
-  const dailyAllowance = remainingDays > 0 ? remaining / remainingDays : remaining;
+  const dailyAllowance = remainingDays > 0 ? Math.max(0, remaining) / remainingDays : 0;
 
   const lineRows = useMemo(() => {
     if (!budget) return [];

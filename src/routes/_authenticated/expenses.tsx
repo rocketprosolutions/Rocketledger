@@ -15,6 +15,7 @@ import {
 import { useFinance } from "@/lib/finance/store";
 import { money, shortDate, todayISO, isSameMonth, nowISO, uid } from "@/lib/finance/money";
 import { monthExpenses, expensesByGroup, currentYearMonth } from "@/lib/finance/selectors";
+import { detectRecurring, detectDuplicates, detectLargeExpenses } from "@/lib/finance/detections";
 import { generateRecurringExpenses } from "@/lib/finance/expense-recurring";
 import { AppLayout } from "@/components/finance/AppLayout";
 import { StatCard, SectionCard, EmptyState } from "@/components/finance/widgets";
@@ -89,26 +90,14 @@ function ExpensePage() {
     color: palette[i % palette.length] ?? "var(--color-chart-1)",
   }));
 
-  // Possible duplicates: same name + amount within 3 days
-  const possibleDups = useMemo(() => {
-    const sorted = [...state.expenses].sort((a, b) => a.date.localeCompare(b.date));
-    const dups: string[] = [];
-    for (let i = 1; i < sorted.length; i++) {
-      const a = sorted[i];
-      const b = sorted[i - 1];
-      if (!a || !b) continue;
-      if (
-        a.name.toLowerCase() === b.name.toLowerCase() &&
-        a.amount === b.amount &&
-        Math.abs(new Date(a.date).getTime() - new Date(b.date).getTime()) < 3 * 86400000
-      ) {
-        dups.push(a.id);
-      }
-    }
-    return dups;
-  }, [state.expenses]);
-
-  const recurring = useMemo(() => state.expenses.filter((e) => e.recurring), [state.expenses]);
+  // Likely duplicates + recurring patterns + anomalies from real data.
+  const dupGroups = useMemo(() => detectDuplicates(state), [state]);
+  const possibleDups = useMemo(
+    () => new Set(dupGroups.flatMap((g) => g.expenses.map((e) => e.id))),
+    [dupGroups],
+  );
+  const recurringPatterns = useMemo(() => detectRecurring(state), [state]);
+  const largeExpenses = useMemo(() => detectLargeExpenses(state), [state]);
 
   const filtered = useMemo(() => {
     let list = [...state.expenses].sort((a, b) => b.date.localeCompare(a.date));
@@ -237,7 +226,7 @@ function ExpensePage() {
           label="Transactions"
           value={String(state.expenses.length)}
           tone="default"
-          sub={`${recurring.length} recurring`}
+          sub={`${recurringPatterns.length} recurring`}
         />
       </div>
 
@@ -262,7 +251,7 @@ function ExpensePage() {
               <Button size="sm" variant="outline" onClick={exportCSV}>
                 <Download className="h-4 w-4" /> Export CSV
               </Button>
-              {recurring.length > 0 && (
+              {recurringPatterns.length > 0 && (
                 <Button size="sm" variant="outline" onClick={runGenerateRecurring}>
                   <CalendarClock className="h-4 w-4" /> Generate Recurring
                 </Button>
@@ -318,7 +307,7 @@ function ExpensePage() {
             {filtered.length ? (
               filtered.map((e) => {
                 const cat = state.categories.find((c) => c.id === e.categoryId);
-                const isDup = possibleDups.includes(e.id);
+                const isDup = possibleDups.has(e.id);
                 return (
                   <div
                     key={e.id}
@@ -362,6 +351,117 @@ function ExpensePage() {
             )}
           </div>
         </SectionCard>
+      </div>
+
+      <div className="mt-6 grid gap-4 lg:grid-cols-2">
+        {dupGroups.length > 0 && (
+          <SectionCard
+            title="Possible Duplicates"
+            className="lg:col-span-1"
+            action={
+              <Badge
+                variant="secondary"
+                className="bg-warning/20 text-warning-foreground text-[10px]"
+              >
+                {dupGroups.length}
+              </Badge>
+            }
+          >
+            <div className="space-y-2">
+              <p className="text-xs text-muted-foreground">
+                Same amount & merchant within 3 days — review to avoid double-counting.
+              </p>
+              {dupGroups.map((g) => (
+                <div
+                  key={g.key}
+                  className="rounded-lg border border-warning/40 bg-warning/5 px-3 py-2"
+                >
+                  <div className="flex items-center justify-between">
+                    <span className="text-sm font-medium text-foreground">{g.name}</span>
+                    <Badge variant="outline" className="text-[10px]">
+                      {g.expenses.length}×
+                    </Badge>
+                  </div>
+                  <div className="text-xs text-muted-foreground">
+                    {g.merchant} · {money(g.amount)} ·{" "}
+                    {g.expenses.map((e) => shortDate(e.date)).join(", ")}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </SectionCard>
+        )}
+
+        {recurringPatterns.length > 0 && (
+          <SectionCard
+            title="Recurring & Subscriptions"
+            className={dupGroups.length > 0 ? "lg:col-span-1" : "lg:col-span-2"}
+          >
+            <div className="space-y-2">
+              <p className="text-xs text-muted-foreground">
+                Spending that repeats across months or is marked recurring — review what to keep.
+              </p>
+              {recurringPatterns.slice(0, 8).map((p) => (
+                <div
+                  key={p.key}
+                  className="flex items-center justify-between rounded-lg border border-border px-3 py-2"
+                >
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2">
+                      <RotateCw className="h-3 w-3 text-muted-foreground" />
+                      <span className="truncate text-sm font-medium text-foreground">{p.name}</span>
+                    </div>
+                    <div className="text-xs text-muted-foreground">
+                      {p.merchant || "—"} · {p.monthsActive} mo · last {shortDate(p.lastDate)}
+                    </div>
+                  </div>
+                  <div className="text-right">
+                    <div className="text-sm font-semibold tabular-nums text-foreground">
+                      {money(p.amount)}
+                    </div>
+                    <div className="text-[10px] text-muted-foreground">
+                      ~{money(p.annualEstimate)}/yr
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </SectionCard>
+        )}
+
+        {largeExpenses.length > 0 && (
+          <SectionCard title="Unusually Large Expenses" className="lg:col-span-2">
+            <div className="space-y-2">
+              <p className="text-xs text-muted-foreground">
+                Outliers at least 3× your median transaction — flagged for review.
+              </p>
+              {largeExpenses.map((e) => {
+                const cat = state.categories.find((c) => c.id === e.categoryId);
+                return (
+                  <div
+                    key={e.id}
+                    className="flex items-center justify-between rounded-lg border border-border px-3 py-2"
+                  >
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2">
+                        <AlertTriangle className="h-3 w-3 text-warning" />
+                        <span className="truncate text-sm font-medium text-foreground">
+                          {e.name}
+                        </span>
+                      </div>
+                      <div className="text-xs text-muted-foreground">
+                        {e.merchant} · {cat?.name} · {shortDate(e.date)}
+                      </div>
+                    </div>
+                    <span className="text-sm font-semibold tabular-nums text-foreground">
+                      {money(e.amount)}
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
+          </SectionCard>
+        )}
       </div>
 
       <ExpenseDialog open={quick} editing={null} onOpenChange={(v) => setQuick(v)} />
