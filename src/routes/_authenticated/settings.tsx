@@ -77,12 +77,12 @@ function SettingsPage() {
       try {
         const parsed = JSON.parse(text) as Record<string, unknown>;
         const summary =
-          `Accounts: ${Array.isArray(parsed.accounts) ? parsed.accounts.length : 0} · ` +
-          `Income: ${Array.isArray(parsed.income) ? parsed.income.length : 0} · ` +
-          `Expenses: ${Array.isArray(parsed.expenses) ? parsed.expenses.length : 0} · ` +
-          `Bills: ${Array.isArray(parsed.bills) ? parsed.bills.length : 0} · ` +
-          `Debts: ${Array.isArray(parsed.debts) ? parsed.debts.length : 0} · ` +
-          `Goals: ${Array.isArray(parsed.goals) ? parsed.goals.length : 0}`;
+          `Accounts: ${Array.isArray(parsed["accounts"]) ? parsed["accounts"].length : 0} · ` +
+          `Income: ${Array.isArray(parsed["income"]) ? parsed["income"].length : 0} · ` +
+          `Expenses: ${Array.isArray(parsed["expenses"]) ? parsed["expenses"].length : 0} · ` +
+          `Bills: ${Array.isArray(parsed["bills"]) ? parsed["bills"].length : 0} · ` +
+          `Debts: ${Array.isArray(parsed["debts"]) ? parsed["debts"].length : 0} · ` +
+          `Goals: ${Array.isArray(parsed["goals"]) ? parsed["goals"].length : 0}`;
         setImportSummary(summary);
         setPendingImport(text);
       } catch {
@@ -267,9 +267,8 @@ function SettingsPage() {
         >
           <div className="space-y-3">
             <p className="text-sm text-muted-foreground">
-              Download a complete JSON backup of every account, transaction, budget, bill, debt,
-              and goal. Restore it later (or on another device) to recover your full financial
-              history.
+              Download a complete JSON backup of every account, transaction, budget, bill, debt, and
+              goal. Restore it later (or on another device) to recover your full financial history.
             </p>
             <div className="flex flex-wrap gap-2">
               <Button variant="outline" onClick={handleExport}>
@@ -293,10 +292,9 @@ function SettingsPage() {
               </label>
             </div>
             <div className="rounded-lg border border-border bg-muted/30 p-3 text-xs text-muted-foreground">
-              <strong className="text-foreground">Current data:</strong>{" "}
-              {state.accounts.length} accounts · {state.income.length} income ·{" "}
-              {state.expenses.length} expenses · {state.bills.length} bills ·{" "}
-              {state.debts.length} debts · {state.goals.length} goals
+              <strong className="text-foreground">Current data:</strong> {state.accounts.length}{" "}
+              accounts · {state.income.length} income · {state.expenses.length} expenses ·{" "}
+              {state.bills.length} bills · {state.debts.length} debts · {state.goals.length} goals
             </div>
           </div>
         </SectionCard>

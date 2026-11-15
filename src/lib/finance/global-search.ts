@@ -5,13 +5,7 @@
 import type { FinanceState } from "./types";
 import { money, shortDate } from "./money";
 
-export type SearchType =
-  | "expense"
-  | "income"
-  | "bill"
-  | "debt"
-  | "goal"
-  | "account";
+export type SearchType = "expense" | "income" | "bill" | "debt" | "goal" | "account";
 
 export interface SearchHit {
   id: string;

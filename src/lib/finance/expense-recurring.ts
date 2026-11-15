@@ -116,9 +116,7 @@ export function generateRecurringExpenses(
   expenses: Expense[],
   months: number,
 ): Omit<Expense, "id" | "createdAt" | "updatedAt">[] {
-  const existing = new Set(
-    expenses.map((e) => expenseOccurrenceKey(e.name, e.amount, e.date)),
-  );
+  const existing = new Set(expenses.map((e) => expenseOccurrenceKey(e.name, e.amount, e.date)));
   const created: Omit<Expense, "id" | "createdAt" | "updatedAt">[] = [];
   for (const e of expenses) {
     if (!e.recurring) continue;
