@@ -221,6 +221,7 @@ function BillsPage() {
 
       <QuickAddBill open={quick} onOpenChange={setQuick} />
       <BillDialog
+        key={editing?.id ?? "new"}
         open={!!editing}
         editing={editing}
         onOpenChange={(v) => !v && setEditing(null)}
