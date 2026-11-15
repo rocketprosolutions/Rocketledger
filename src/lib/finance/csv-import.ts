@@ -185,6 +185,7 @@ export interface ImportOptions {
   defaultEssential: boolean;
   map?: CsvColumnMap | undefined;
   existingKeys: Set<string>; // "name|amountCents|dateIso" for duplicate detection
+  categories: CategoryLike[]; // full category list for column matching
 }
 
 export function buildExpenseKey(name: string, amountCents: number, dateIso: string): string {
@@ -224,11 +225,7 @@ export function importExpensesFromRows(rows: string[][], opts: ImportOptions): C
   const categoryIdx = map.category ? headers.indexOf(map.category) : -1;
   const notesIdx = map.notes ? headers.indexOf(map.notes) : -1;
 
-  const matchCat = makeCategoryMatcher(
-    // categories provided via opts by the caller; minimal fallback handled here
-    [{ id: opts.defaultCategoryId, name: "__default__" }],
-  );
-  void matchCat;
+  const matchCat = makeCategoryMatcher(opts.categories);
 
   for (let r = 1; r < rows.length; r++) {
     const row = rows[r];
@@ -273,12 +270,16 @@ export function importExpensesFromRows(rows: string[][], opts: ImportOptions): C
       continue;
     }
 
+    const categoryCell = categoryIdx >= 0 ? (row[categoryIdx] ?? "").trim() : "";
+    const matchedCategoryId = categoryCell
+      ? (matchCat(categoryCell) ?? opts.defaultCategoryId)
+      : opts.defaultCategoryId;
     expenses.push({
       name: nameCell.slice(0, 120),
       amount: cents,
       date: iso,
       merchant: merchantIdx >= 0 ? (row[merchantIdx] ?? "").trim() : "",
-      categoryId: opts.defaultCategoryId,
+      categoryId: matchedCategoryId,
       subcategory: "",
       accountId: opts.defaultAccountId,
       paymentMethod: "Imported",

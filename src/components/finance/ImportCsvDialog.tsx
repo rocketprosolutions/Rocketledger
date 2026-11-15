@@ -68,6 +68,7 @@ export function ImportCsvDialog({
       defaultEssential,
       map: (map ?? parsed.inferred ?? undefined) as CsvColumnMap | undefined,
       existingKeys,
+      categories: categories.map((c) => ({ id: c.id, name: c.name })),
     });
     return { ...result, totalRows: parsed.rows.length - 1 };
   }, [parsed, map, defaultAccountId, defaultCategoryId, defaultEssential, state.expenses]);
