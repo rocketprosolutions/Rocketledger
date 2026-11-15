@@ -26,6 +26,7 @@ import { useFinance } from "@/lib/finance/store";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { NotificationBell } from "@/components/finance/NotificationBell";
+import { GlobalSearch } from "@/components/finance/GlobalSearch";
 
 const NAV = [
   { to: "/", label: "Dashboard", icon: LayoutDashboard },
@@ -142,6 +143,7 @@ export function AppLayout({
               <p className="hidden text-xs text-muted-foreground sm:block">{description}</p>
             )}
           </div>
+          <GlobalSearch />
           {state.demoMode && (
             <Badge
               variant="secondary"

@@ -3,12 +3,13 @@ import { useState } from "react";
 import {
   Settings as SettingsIcon,
   Download,
-  Upload,
   Trash2,
   Sparkles,
   Palette,
   DollarSign,
   Bell,
+  DatabaseBackup,
+  RotateCcw,
 } from "lucide-react";
 import { useFinance } from "@/lib/finance/store";
 import { AppLayout } from "@/components/finance/AppLayout";
@@ -23,6 +24,14 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+  DialogFooter,
+} from "@/components/ui/dialog";
 import { toast } from "sonner";
 
 export const Route = createFileRoute("/_authenticated/settings")({
@@ -44,26 +53,53 @@ function SettingsPage() {
   const { state, updatePreferences, exportData, importData, loadDemo, clearAll } = useFinance();
   const p = state.preferences;
   const [confirmClear, setConfirmClear] = useState(false);
+  const [pendingImport, setPendingImport] = useState<string | null>(null);
+  const [importSummary, setImportSummary] = useState<string>("");
 
   const handleExport = () => {
     const data = exportData();
     const blob = new Blob([data], { type: "application/json" });
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
-    a.download = "myfinance-pro-export.json";
+    const stamp = new Date().toISOString().slice(0, 10);
+    a.download = `myfinance-pro-backup-${stamp}.json`;
     a.click();
-    toast.success("Data exported");
+    URL.revokeObjectURL(a.href);
+    toast.success("Backup downloaded");
   };
 
-  const handleImport = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleImportFile = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
     const reader = new FileReader();
     reader.onload = () => {
-      const ok = importData(reader.result as string);
-      toast[ok ? "success" : "error"](ok ? "Data imported" : "Import failed — invalid file");
+      const text = reader.result as string;
+      try {
+        const parsed = JSON.parse(text) as Record<string, unknown>;
+        const summary =
+          `Accounts: ${Array.isArray(parsed.accounts) ? parsed.accounts.length : 0} · ` +
+          `Income: ${Array.isArray(parsed.income) ? parsed.income.length : 0} · ` +
+          `Expenses: ${Array.isArray(parsed.expenses) ? parsed.expenses.length : 0} · ` +
+          `Bills: ${Array.isArray(parsed.bills) ? parsed.bills.length : 0} · ` +
+          `Debts: ${Array.isArray(parsed.debts) ? parsed.debts.length : 0} · ` +
+          `Goals: ${Array.isArray(parsed.goals) ? parsed.goals.length : 0}`;
+        setImportSummary(summary);
+        setPendingImport(text);
+      } catch {
+        toast.error("Import failed — invalid JSON file");
+      }
     };
     reader.readAsText(file);
+    e.target.value = "";
+  };
+
+  const confirmImport = () => {
+    if (!pendingImport) return;
+    const ok = importData(pendingImport);
+    if (ok) toast.success("Data restored from backup");
+    else toast.error("Restore failed — invalid file");
+    setPendingImport(null);
+    setImportSummary("");
   };
 
   return (
@@ -226,29 +262,50 @@ function SettingsPage() {
         </SectionCard>
 
         <SectionCard
-          title="Data Management"
+          title="Backup & Restore"
+          action={<DatabaseBackup className="h-4 w-4 text-muted-foreground" />}
+        >
+          <div className="space-y-3">
+            <p className="text-sm text-muted-foreground">
+              Download a complete JSON backup of every account, transaction, budget, bill, debt,
+              and goal. Restore it later (or on another device) to recover your full financial
+              history.
+            </p>
+            <div className="flex flex-wrap gap-2">
+              <Button variant="outline" onClick={handleExport}>
+                <Download className="h-4 w-4" /> Download Backup
+              </Button>
+              <label>
+                <Button
+                  variant="outline"
+                  type="button"
+                  onClick={() => document.getElementById("restore-file")?.click()}
+                >
+                  <RotateCcw className="h-4 w-4" /> Restore from Backup
+                </Button>
+                <input
+                  id="restore-file"
+                  type="file"
+                  accept="application/json,.json"
+                  className="hidden"
+                  onChange={handleImportFile}
+                />
+              </label>
+            </div>
+            <div className="rounded-lg border border-border bg-muted/30 p-3 text-xs text-muted-foreground">
+              <strong className="text-foreground">Current data:</strong>{" "}
+              {state.accounts.length} accounts · {state.income.length} income ·{" "}
+              {state.expenses.length} expenses · {state.bills.length} bills ·{" "}
+              {state.debts.length} debts · {state.goals.length} goals
+            </div>
+          </div>
+        </SectionCard>
+
+        <SectionCard
+          title="Demo & Reset"
           action={<Bell className="h-4 w-4 text-muted-foreground" />}
         >
           <div className="flex flex-wrap gap-2">
-            <Button variant="outline" onClick={handleExport}>
-              <Download className="h-4 w-4" /> Export Data
-            </Button>
-            <label>
-              <Button
-                variant="outline"
-                type="button"
-                onClick={() => document.getElementById("import-file")?.click()}
-              >
-                <Upload className="h-4 w-4" /> Import Data
-              </Button>
-              <input
-                id="import-file"
-                type="file"
-                accept="application/json"
-                className="hidden"
-                onChange={handleImport}
-              />
-            </label>
             <Button
               variant="outline"
               onClick={() => {
@@ -263,8 +320,7 @@ function SettingsPage() {
             </Button>
           </div>
           <p className="mt-3 text-xs text-muted-foreground">
-            All data is stored locally in your browser. Export regularly to keep backups. No data
-            leaves your device.
+            Download a backup before clearing — this replaces all local records.
           </p>
         </SectionCard>
 
@@ -322,6 +378,31 @@ function SettingsPage() {
           </div>
         </div>
       )}
+
+      <Dialog open={!!pendingImport} onOpenChange={(v) => !v && setPendingImport(null)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Restore from backup?</DialogTitle>
+            <DialogDescription>
+              This replaces all current data with the contents of the backup file. Your existing
+              records will be overwritten.
+            </DialogDescription>
+          </DialogHeader>
+          {importSummary && (
+            <p className="rounded-lg border border-border bg-muted/30 p-3 text-xs text-muted-foreground">
+              <strong className="text-foreground">Backup contents:</strong> {importSummary}
+            </p>
+          )}
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setPendingImport(null)}>
+              Cancel
+            </Button>
+            <Button onClick={confirmImport}>
+              <RotateCcw className="h-4 w-4" /> Restore
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </AppLayout>
   );
 }

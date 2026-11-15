@@ -75,6 +75,7 @@ export interface Expense {
   accountId: ID | null;
   paymentMethod: string;
   recurring: boolean;
+  recurringFrequency?: Frequency; // cadence for recurring expenses (defaults to monthly)
   essential: boolean;
   notes: string;
   receiptUrl?: string | null; // Cloud storage URL when a receipt image is attached
