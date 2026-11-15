@@ -506,7 +506,7 @@ function IncomePage() {
                 </Select>
               </div>
             </div>
-            {!editing && isRecurringFrequency(frequency) && (
+            {isRecurringFrequency(frequency) && (
               <div className="flex items-center justify-between rounded-lg border border-border bg-muted/40 p-3">
                 <div className="flex items-start gap-3">
                   <Checkbox
@@ -570,39 +570,41 @@ function IncomePage() {
                     ...data,
                     actualDate: status === "received" ? editing.actualDate || todayISO() : null,
                   });
-                  toast.success("Income updated");
                 } else {
                   addIncome({ ...data, actualDate: null });
-                  let generated = 0;
-                  if (makeSeries && isRecurringFrequency(frequency)) {
-                    const existing = new Set(
-                      state.income.map((i) => `${i.source}|${i.expectedDate}`),
-                    );
-                    const dates = generateOccurrenceDates(frequency, expectedDate, seriesMonths);
-                    for (const d of dates) {
-                      if (existing.has(`${source}|${d}`)) continue;
-                      addIncome({
-                        source,
-                        category,
-                        grossAmount: gross,
-                        taxesWithheld: taxes,
-                        otherDeductions: deductions,
-                        expectedDate: d,
-                        actualDate: null,
-                        frequency,
-                        accountId,
-                        status: "expected",
-                        notes: "Recurring occurrence",
-                      });
-                      generated++;
-                    }
-                  }
-                  toast.success(
-                    generated > 0
-                      ? `Income added + ${generated} recurring occurrence${generated === 1 ? "" : "s"}`
-                      : "Income added",
-                  );
                 }
+                // Generate recurring series (works for both add and edit)
+                let generated = 0;
+                if (makeSeries && isRecurringFrequency(frequency)) {
+                  const existing = new Set(
+                    state.income.map((i) => `${i.source}|${i.expectedDate}`),
+                  );
+                  const dates = generateOccurrenceDates(frequency, expectedDate, seriesMonths);
+                  for (const d of dates) {
+                    if (existing.has(`${source}|${d}`)) continue;
+                    addIncome({
+                      source,
+                      category,
+                      grossAmount: gross,
+                      taxesWithheld: taxes,
+                      otherDeductions: deductions,
+                      expectedDate: d,
+                      actualDate: null,
+                      frequency,
+                      accountId,
+                      status: "expected",
+                      notes: "Recurring occurrence",
+                    });
+                    generated++;
+                  }
+                }
+                toast.success(
+                  generated > 0
+                    ? `${editing ? "Income updated" : "Income added"} + ${generated} recurring occurrence${generated === 1 ? "" : "s"}`
+                    : editing
+                      ? "Income updated"
+                      : "Income added",
+                );
                 onOpenChange(false);
               }}
             >
