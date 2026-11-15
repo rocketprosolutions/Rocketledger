@@ -356,6 +356,54 @@ export type Database = {
         }
         Relationships: []
       }
+      finance_notifications: {
+        Row: {
+          acknowledged: boolean
+          amount: number | null
+          category: string
+          created_at: string
+          detail: string
+          due_date: string | null
+          id: string
+          ref_id: string | null
+          ref_type: string | null
+          severity: string
+          title: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          acknowledged?: boolean
+          amount?: number | null
+          category: string
+          created_at?: string
+          detail?: string
+          due_date?: string | null
+          id?: string
+          ref_id?: string | null
+          ref_type?: string | null
+          severity?: string
+          title: string
+          updated_at?: string
+          user_id?: string
+        }
+        Update: {
+          acknowledged?: boolean
+          amount?: number | null
+          category?: string
+          created_at?: string
+          detail?: string
+          due_date?: string | null
+          id?: string
+          ref_id?: string | null
+          ref_type?: string | null
+          severity?: string
+          title?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       finance_state: {
         Row: {
           data: Json

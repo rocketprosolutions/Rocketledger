@@ -77,6 +77,8 @@ export interface Expense {
   recurring: boolean;
   essential: boolean;
   notes: string;
+  receiptUrl?: string | null; // Cloud storage URL when a receipt image is attached
+  receiptPath?: string | null; // object path in the receipts bucket
   createdAt: string;
   updatedAt: string;
 }

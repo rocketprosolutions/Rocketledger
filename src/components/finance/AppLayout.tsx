@@ -25,6 +25,7 @@ import { cn } from "@/lib/utils";
 import { useFinance } from "@/lib/finance/store";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { NotificationBell } from "@/components/finance/NotificationBell";
 
 const NAV = [
   { to: "/", label: "Dashboard", icon: LayoutDashboard },
@@ -149,6 +150,7 @@ export function AppLayout({
               Demo Mode
             </Badge>
           )}
+          <NotificationBell />
           <Button variant="ghost" size="icon" onClick={toggleTheme} aria-label="Toggle theme">
             {state.preferences.theme === "dark" ? (
               <Sun className="h-5 w-5" />

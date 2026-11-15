@@ -9,13 +9,19 @@ import {
   Download,
   AlertTriangle,
   RotateCw,
+  Upload,
+  Paperclip,
+  X,
+  ImageIcon,
 } from "lucide-react";
 import { useFinance } from "@/lib/finance/store";
 import { money, shortDate, todayISO, isSameMonth } from "@/lib/finance/money";
 import { monthExpenses, expensesByGroup, currentYearMonth } from "@/lib/finance/selectors";
+import { useReceiptUpload } from "@/lib/finance/use-receipt-upload";
 import { AppLayout } from "@/components/finance/AppLayout";
 import { StatCard, SectionCard, EmptyState } from "@/components/finance/widgets";
 import { CategoryDonut } from "@/components/finance/charts";
+import { ImportCsvDialog } from "@/components/finance/ImportCsvDialog";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
@@ -60,6 +66,7 @@ function ExpensePage() {
   const [editing, setEditing] = useState<Expense | null>(null);
   const [confirmDel, setConfirmDel] = useState<string | null>(null);
   const [confirmClear, setConfirmClear] = useState(false);
+  const [importOpen, setImportOpen] = useState(false);
   const [search, setSearch] = useState("");
   const [catFilter, setCatFilter] = useState("all");
   const [essentialFilter, setEssentialFilter] = useState("all");
@@ -218,6 +225,9 @@ function ExpensePage() {
           className="lg:col-span-2"
           action={
             <div className="flex gap-2">
+              <Button size="sm" variant="outline" onClick={() => setImportOpen(true)}>
+                <Upload className="h-4 w-4" /> Import CSV
+              </Button>
               <Button size="sm" variant="outline" onClick={exportCSV}>
                 <Download className="h-4 w-4" /> Export CSV
               </Button>
@@ -324,6 +334,7 @@ function ExpensePage() {
         editing={editing}
         onOpenChange={(v) => !v && setEditing(null)}
       />
+      <ImportCsvDialog open={importOpen} onOpenChange={setImportOpen} />
 
       <Dialog open={!!confirmDel} onOpenChange={(v) => !v && setConfirmDel(null)}>
         <DialogContent>
@@ -391,7 +402,36 @@ function ExpensePage() {
     const [essential, setEssential] = useState(editing?.essential ?? false);
     const [recurring, setRecurring] = useState(editing?.recurring ?? false);
     const [notes, setNotes] = useState(editing?.notes || "");
+    const [receiptPath, setReceiptPath] = useState<string | null>(editing?.receiptPath ?? null);
+    const [receiptUrl, setReceiptUrl] = useState<string | null>(editing?.receiptUrl ?? null);
+    const [uploading, setUploading] = useState(false);
+    const uploadReceipt = useReceiptUpload();
     const groups = [...new Set(state.categories.map((c) => c.group))];
+
+    const onReceiptFile = async (file: File) => {
+      if (file.size > 10 * 1024 * 1024) {
+        toast.error("Receipt must be under 10MB.");
+        return;
+      }
+      setUploading(true);
+      try {
+        const path = await uploadReceipt(file);
+        setReceiptPath(path);
+        // fetch a short-lived signed URL for preview
+        try {
+          const supabase = await import("@/integrations/supabase/client").then((m) => m.supabase);
+          const { data } = await supabase.storage.from("receipts").createSignedUrl(path, 60);
+          setReceiptUrl(data?.signedUrl ?? null);
+        } catch {
+          setReceiptUrl(null);
+        }
+        toast.success("Receipt attached");
+      } catch (err) {
+        toast.error(err instanceof Error ? err.message : "Upload failed");
+      } finally {
+        setUploading(false);
+      }
+    };
 
     return (
       <Dialog open={open} onOpenChange={onOpenChange}>
@@ -497,6 +537,57 @@ function ExpensePage() {
               <Label className="text-xs font-medium">Notes</Label>
               <Input value={notes} onChange={(e) => setNotes(e.target.value)} />
             </div>
+            {/* Receipt attachment */}
+            <div className="space-y-1.5">
+              <Label className="text-xs font-medium">Receipt</Label>
+              {receiptPath ? (
+                <div className="flex items-center justify-between gap-3 rounded-lg border border-border bg-muted/40 p-3">
+                  <div className="flex items-center gap-2 text-sm text-foreground">
+                    <ImageIcon className="h-4 w-4 text-muted-foreground" />
+                    <span className="truncate">Receipt attached</span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    {receiptUrl && (
+                      <a
+                        href={receiptUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="text-xs text-info underline"
+                      >
+                        View
+                      </a>
+                    )}
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      onClick={() => {
+                        setReceiptPath(null);
+                        setReceiptUrl(null);
+                        if (editing?.receiptPath)
+                          updateExpense(editing.id, { receiptPath: null, receiptUrl: null });
+                      }}
+                    >
+                      <X className="h-4 w-4" />
+                    </Button>
+                  </div>
+                </div>
+              ) : (
+                <label className="flex cursor-pointer items-center gap-2 rounded-lg border border-dashed border-border p-3 text-sm text-muted-foreground hover:bg-muted/40">
+                  <Paperclip className="h-4 w-4" />
+                  {uploading ? "Uploading…" : "Attach receipt image (≤10MB)"}
+                  <input
+                    type="file"
+                    accept="image/*,application/pdf"
+                    className="hidden"
+                    disabled={uploading}
+                    onChange={(e) => {
+                      const f = e.target.files?.[0];
+                      if (f) onReceiptFile(f);
+                    }}
+                  />
+                </label>
+              )}
+            </div>
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => onOpenChange(false)}>
@@ -528,6 +619,8 @@ function ExpensePage() {
                   recurring,
                   essential,
                   notes,
+                  receiptPath,
+                  receiptUrl: receiptPath ? receiptUrl : null,
                 };
                 if (editing) {
                   updateExpense(editing.id, data);
