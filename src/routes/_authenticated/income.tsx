@@ -246,7 +246,11 @@ function IncomePage() {
           {byMonth.map(([mk, recs]) => (
             <SectionCard
               key={mk}
-              title={new Date(mk + "-01").toLocaleDateString("en-US", {
+              title={new Date(
+                Number(mk.slice(0, 4)),
+                Number(mk.slice(5, 7)) - 1,
+                1,
+              ).toLocaleDateString("en-US", {
                 month: "long",
                 year: "numeric",
               })}
