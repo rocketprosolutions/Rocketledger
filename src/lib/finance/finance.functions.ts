@@ -17,6 +17,7 @@ export const getFinanceState = createServerFn({ method: "GET" })
   });
 
 export const setFinanceState = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
   .validator(z.any())
   .handler(async ({ data, context }) => {
     const ctx = context as any as AuthCtx;
