@@ -25,6 +25,7 @@ import { ExpenseDialog } from "@/components/finance/ExpenseDialog";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import {
   Select,
   SelectContent,
@@ -69,6 +70,9 @@ function ExpensePage() {
   const [search, setSearch] = useState("");
   const [catFilter, setCatFilter] = useState("all");
   const [essentialFilter, setEssentialFilter] = useState("all");
+  const [genOpen, setGenOpen] = useState(false);
+  const [genMonths, setGenMonths] = useState(3);
+  const [genBusy, setGenBusy] = useState(false);
 
   const { year, month } = currentYearMonth();
   const total = monthExpenses(state, year, month);
@@ -161,15 +165,20 @@ function ExpensePage() {
   };
 
   const runGenerateRecurring = () => {
-    const months = 3;
+    setGenBusy(true);
     let added = 0;
     setState((s) => {
-      const created = generateRecurringExpenses(s.expenses, months);
+      const created = generateRecurringExpenses(s.expenses, genMonths);
       if (created.length === 0) return s;
-      // Debit each generated occurrence's account in one pass.
+      // Only debit the account for occurrences that have already occurred
+      // (date <= today). Future occurrences are scheduled outflows — they are
+      // counted in the cash-flow forecast, not in Available Cash, so the
+      // current balance is not distorted by money not yet spent.
+      const today = todayISO();
       const debits = new Map<string, number>();
       for (const e of created) {
         if (!e.accountId) continue;
+        if (e.date > today) continue;
         debits.set(e.accountId, (debits.get(e.accountId) ?? 0) + e.amount);
       }
       const accounts = s.accounts.map((a) => {
@@ -186,10 +195,17 @@ function ExpensePage() {
       added = newExpenses.length;
       return { ...s, expenses: [...s.expenses, ...newExpenses], accounts };
     });
+    setGenBusy(false);
+    setGenOpen(false);
     toast.success(
       added
-        ? `Generated ${added} recurring expense${added === 1 ? "" : "s"} for the next ${months} months`
+        ? `Generated ${added} recurring expense${added === 1 ? "" : "s"} for the next ${genMonths} month${genMonths > 1 ? "s" : ""}`
         : "No new recurring expenses to generate",
+      {
+        description: added
+          ? "Future occurrences are scheduled — they appear in your forecast but don't reduce Available Cash until their date."
+          : "Mark an expense as Recurring first, then generate.",
+      },
     );
   };
 
@@ -252,8 +268,8 @@ function ExpensePage() {
                 <Download className="h-4 w-4" />{" "}
                 <span className="hidden sm:inline">Export CSV</span>
               </Button>
-              {recurringPatterns.length > 0 && (
-                <Button size="sm" variant="outline" onClick={runGenerateRecurring}>
+              {state.expenses.some((e) => e.recurring) && (
+                <Button size="sm" variant="outline" onClick={() => setGenOpen(true)}>
                   <CalendarClock className="h-4 w-4" />{" "}
                   <span className="hidden sm:inline">Generate Recurring</span>
                 </Button>
@@ -516,6 +532,51 @@ function ExpensePage() {
             </Button>
             <Button variant="destructive" onClick={clearAllExpenses}>
               Delete All
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={genOpen} onOpenChange={setGenOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Generate recurring expenses</DialogTitle>
+            <DialogDescription>
+              Creates future occurrences for every expense marked Recurring (weekly, biweekly,
+              semi-monthly, monthly, quarterly, annual) without duplicating expenses that already
+              exist for those dates. Occurrences dated today or earlier debit the linked account;
+              future occurrences are scheduled outflows that appear in your cash-flow forecast but
+              don't reduce Available Cash until their date arrives.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="grid gap-4">
+            <div className="space-y-1.5">
+              <Label className="text-xs font-medium">Months ahead</Label>
+              <Select value={String(genMonths)} onValueChange={(v) => setGenMonths(Number(v))}>
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {[1, 2, 3, 6, 12].map((m) => (
+                    <SelectItem key={m} value={String(m)}>
+                      {m} month{m > 1 ? "s" : ""}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="rounded-lg border border-border bg-muted/30 px-3 py-2 text-xs text-muted-foreground">
+              {state.expenses.filter((e) => e.recurring).length} recurring expense
+              {state.expenses.filter((e) => e.recurring).length !== 1 ? "s" : ""} will be used as
+              templates.
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setGenOpen(false)}>
+              Cancel
+            </Button>
+            <Button onClick={runGenerateRecurring} disabled={genBusy}>
+              <CalendarClock className="h-4 w-4" /> Generate
             </Button>
           </DialogFooter>
         </DialogContent>
