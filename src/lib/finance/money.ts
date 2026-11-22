@@ -46,11 +46,16 @@ export function nowISO(): string {
 }
 
 export function todayISO(): string {
-  return new Date().toISOString().slice(0, 10);
+  const d = new Date();
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${y}-${m}-${day}`;
 }
 
 export function monthKey(date: string | Date): string {
-  const d = typeof date === "string" ? new Date(date) : date;
+  const d =
+    typeof date === "string" ? new Date(date.length <= 10 ? date + "T00:00:00" : date) : date;
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
 }
 
