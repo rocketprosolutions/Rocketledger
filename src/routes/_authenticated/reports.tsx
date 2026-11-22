@@ -179,7 +179,6 @@ function ReportsPage() {
             <TabsTrigger value="expense">Expense</TabsTrigger>
             <TabsTrigger value="networth">Net Worth</TabsTrigger>
             <TabsTrigger value="bills">Bills</TabsTrigger>
-            <TabsTrigger value="subs">Subscriptions</TabsTrigger>
           </TabsList>
           <TabsContent value="annual">
             <div className="grid gap-4 lg:grid-cols-2">
@@ -308,11 +307,6 @@ function ReportsPage() {
           <TabsContent value="bills">
             <BillsReport state={state} />
           </TabsContent>
-          <TabsContent value="subs">
-            <SectionCard title="Subscription Spending">
-              <SubReport state={state} />
-            </SectionCard>
-          </TabsContent>
         </Tabs>
       </div>
     </AppLayout>
@@ -366,7 +360,7 @@ function BillsReport({ state }: { state: ReturnType<typeof useFinance>["state"] 
     return (
       <EmptyState
         title="No bills tracked"
-        description="Add bills and subscriptions on the Bills page to see them reported here."
+        description="Add bills on the Bills page to see them reported here."
       />
     );
 
@@ -535,91 +529,6 @@ function BillsReport({ state }: { state: ReturnType<typeof useFinance>["state"] 
             })}
         </div>
       </SectionCard>
-    </div>
-  );
-}
-
-function SubReport({ state }: { state: ReturnType<typeof useFinance>["state"] }) {
-  const subs = uniqueBillSeries(
-    state.bills.filter(
-      (b) =>
-        (b.frequency === "monthly" || b.frequency === "annual" || b.frequency === "quarterly") &&
-        b.status !== "skipped",
-    ),
-  );
-  if (!subs.length)
-    return (
-      <EmptyState
-        title="No subscriptions"
-        description="Add recurring bills to see your annual subscription cost."
-      />
-    );
-  const annual = subs.reduce((s, b) => s + annualizedBill(b), 0);
-  const monthly = Math.round(annual / 12);
-  const autopay = subs.filter((b) => b.autopay);
-  const autopayAnnual = autopay.reduce((s, b) => s + annualizedBill(b), 0);
-
-  return (
-    <div>
-      <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-3">
-        <div className="rounded-lg bg-muted p-3">
-          <div className="text-xs text-muted-foreground">Annual cost</div>
-          <div className="text-lg font-bold text-foreground">{money(annual)}</div>
-        </div>
-        <div className="rounded-lg bg-muted p-3">
-          <div className="text-xs text-muted-foreground">Monthly equivalent</div>
-          <div className="text-lg font-bold text-foreground">{money(monthly)}</div>
-        </div>
-        <div className="col-span-2 rounded-lg bg-muted p-3 lg:col-span-1">
-          <div className="text-xs text-muted-foreground">On autopay</div>
-          <div className="text-lg font-bold text-foreground">
-            {autopay.length}/{subs.length} · {money(autopayAnnual)}/yr
-          </div>
-        </div>
-      </div>
-      <div className="space-y-2">
-        {[...subs]
-          .sort((a, b) => annualizedBill(b) - annualizedBill(a))
-          .map((b) => {
-            const meta = BILL_STATUS_META[billStatus(b)] || { label: billStatus(b), cls: "" };
-            return (
-              <div
-                key={b.id}
-                className="flex items-center justify-between rounded-lg border border-border px-3 py-2"
-              >
-                <div className="min-w-0">
-                  <div className="truncate text-sm font-medium text-foreground">
-                    {b.name}
-                    {b.autopay && (
-                      <span className="ml-2 text-xs text-muted-foreground">(autopay)</span>
-                    )}
-                  </div>
-                  <div className="text-xs text-muted-foreground">
-                    {b.payee} · {b.frequency}
-                  </div>
-                </div>
-                <div className="flex items-center gap-3">
-                  <Badge variant="secondary" className={meta.cls}>
-                    {meta.label}
-                  </Badge>
-                  <div className="text-right">
-                    <div className="text-sm font-semibold tabular-nums text-foreground">
-                      {money(b.amountDue)}
-                      {b.frequency === "annual"
-                        ? "/yr"
-                        : b.frequency === "quarterly"
-                          ? "/qtr"
-                          : "/mo"}
-                    </div>
-                    <div className="text-xs text-muted-foreground">
-                      {money(annualizedBill(b))}/yr
-                    </div>
-                  </div>
-                </div>
-              </div>
-            );
-          })}
-      </div>
     </div>
   );
 }

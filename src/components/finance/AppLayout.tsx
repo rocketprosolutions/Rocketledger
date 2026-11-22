@@ -34,7 +34,7 @@ const NAV = [
   { to: "/income", label: "Income Manager", icon: TrendingUp },
   { to: "/expenses", label: "Expense Tracker", icon: TrendingDown },
   { to: "/budget", label: "Monthly Budget", icon: PiggyBank },
-  { to: "/bills", label: "Bills & Subscriptions", icon: Receipt },
+  { to: "/bills", label: "Bills", icon: Receipt },
   { to: "/debt", label: "Debt Manager", icon: CreditCard },
   { to: "/savings", label: "Savings & Goals", icon: PiggyBank },
   { to: "/calendar", label: "Financial Calendar", icon: Calendar },

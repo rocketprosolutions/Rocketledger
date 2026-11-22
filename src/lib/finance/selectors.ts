@@ -597,7 +597,7 @@ export function generateInsights(state: FinanceState): Insight[] {
     }
   }
 
-  // Subscription review
+  // Recurring bill review
   const subs = state.bills.filter(
     (b) =>
       b.frequency === "monthly" &&
@@ -611,9 +611,9 @@ export function generateInsights(state: FinanceState): Insight[] {
     const annual = subs.reduce((s, b) => s + b.amountDue * 12, 0);
     insights.push({
       id: "subs",
-      category: "Subscription Reviews",
+      category: "Recurring Bill Reviews",
       severity: "info",
-      title: `You have ${subs.length} recurring subscriptions (~$${(annual / 100).toFixed(0)}/year)`,
+      title: `You have ${subs.length} recurring bills (~$${(annual / 100).toFixed(0)}/year)`,
       detail: "Review whether you actively use all of them. Cutting one frees up cash every month.",
     });
   }

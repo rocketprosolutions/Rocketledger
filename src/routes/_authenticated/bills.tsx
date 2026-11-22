@@ -11,6 +11,7 @@ import {
   billStatus,
 } from "@/lib/finance/selectors";
 import { generateUpcomingBills } from "@/lib/finance/bill-recurring";
+import { uniqueBillSeries, annualizedBill } from "@/lib/finance/report-bills";
 import {
   BillDialog,
   MakeRecurringDialog,
@@ -47,14 +48,13 @@ import type { Bill, Frequency } from "@/lib/finance/types";
 export const Route = createFileRoute("/_authenticated/bills")({
   head: () => ({
     meta: [
-      { title: "Bills & Subscriptions — MyFinance Pro" },
+      { title: "Bills — MyFinance Pro" },
       {
         name: "description",
-        content:
-          "Track recurring bills, autopay, subscriptions, due dates, and projected cash remaining.",
+        content: "Track recurring bills, autopay, due dates, and projected cash remaining.",
       },
-      { property: "og:title", content: "Bills & Subscriptions — MyFinance Pro" },
-      { property: "og:description", content: "Manage bills and subscriptions." },
+      { property: "og:title", content: "Bills — MyFinance Pro" },
+      { property: "og:description", content: "Manage bills and due dates." },
     ],
   }),
   component: BillsPage,
@@ -106,9 +106,10 @@ function BillsPage() {
   const upcomingTotal = upcoming.reduce((s, b) => s + b.amountDue, 0);
   const overdueTotal = overdue.reduce((s, b) => s + b.amountDue, 0);
   const projectedRemaining = cash - upcomingTotal - overdueTotal;
-  const annualSubs = state.bills
-    .filter((b) => b.frequency === "monthly" && b.categoryId === "cat-subscriptions")
-    .reduce((s, b) => s + b.amountDue * 12, 0);
+  const annualBills = uniqueBillSeries(state.bills.filter((b) => b.status !== "skipped")).reduce(
+    (s, b) => s + annualizedBill(b),
+    0,
+  );
 
   const { year, month } = currentYearMonth();
   const monthBills = state.bills
@@ -117,7 +118,7 @@ function BillsPage() {
 
   return (
     <AppLayout
-      title="Bills & Subscriptions"
+      title="Bills"
       description="Recurring bills & due dates"
       actions={
         <div className="flex flex-wrap items-center gap-2">
@@ -259,13 +260,13 @@ function BillsPage() {
               </div>
             )}
           </SectionCard>
-          <SectionCard title="Subscriptions">
+          <SectionCard title="Annual Bill Load">
             <div className="flex items-center justify-between text-sm">
-              <span className="text-muted-foreground">Annual cost</span>
-              <span className="font-semibold text-foreground">{money(annualSubs)}</span>
+              <span className="text-muted-foreground">Annualized total</span>
+              <span className="font-semibold text-foreground">{money(annualBills)}</span>
             </div>
             <div className="mt-2 flex items-center gap-2 text-xs text-muted-foreground">
-              <Zap className="h-3.5 w-3.5" /> Review recurring subscriptions regularly.
+              <Zap className="h-3.5 w-3.5" /> Review recurring bills regularly to catch creep.
             </div>
           </SectionCard>
         </div>

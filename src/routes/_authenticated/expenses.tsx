@@ -413,7 +413,7 @@ function ExpensePage() {
 
         {recurringPatterns.length > 0 && (
           <SectionCard
-            title="Recurring & Subscriptions"
+            title="Recurring Spending"
             className={dupGroups.length > 0 ? "lg:col-span-1" : "lg:col-span-2"}
           >
             <div className="space-y-2">
