@@ -12,7 +12,11 @@ import {
   netWorth,
   totalDebt,
   totalSavings,
+  billStatus,
+  upcomingBills,
+  overdueBills,
 } from "@/lib/finance/selectors";
+import type { Bill } from "@/lib/finance/types";
 import { AppLayout } from "@/components/finance/AppLayout";
 import { StatCard, SectionCard, EmptyState } from "@/components/finance/widgets";
 import { IncomeExpenseBar, CategoryDonut, useLastNMonths } from "@/components/finance/charts";
@@ -27,6 +31,15 @@ import {
 } from "@/components/ui/select";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { toast } from "sonner";
+
+const BILL_STATUS_META: Record<string, { label: string; cls: string }> = {
+  upcoming: { label: "Upcoming", cls: "bg-muted text-muted-foreground" },
+  "due-soon": { label: "Due Soon", cls: "bg-amber-500/15 text-amber-600 dark:text-amber-400" },
+  "due-today": { label: "Due Today", cls: "bg-orange-500/15 text-orange-600 dark:text-orange-400" },
+  overdue: { label: "Overdue", cls: "bg-destructive/15 text-destructive" },
+  paid: { label: "Paid", cls: "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400" },
+  skipped: { label: "Skipped", cls: "bg-muted text-muted-foreground" },
+};
 
 export const Route = createFileRoute("/_authenticated/reports")({
   head: () => ({
@@ -154,6 +167,7 @@ function ReportsPage() {
             <TabsTrigger value="income">Income</TabsTrigger>
             <TabsTrigger value="expense">Expense</TabsTrigger>
             <TabsTrigger value="networth">Net Worth</TabsTrigger>
+            <TabsTrigger value="bills">Bills</TabsTrigger>
             <TabsTrigger value="subs">Subscriptions</TabsTrigger>
           </TabsList>
           <TabsContent value="annual">
@@ -268,6 +282,9 @@ function ReportsPage() {
               </div>
             </SectionCard>
           </TabsContent>
+          <TabsContent value="bills">
+            <BillsReport state={state} />
+          </TabsContent>
           <TabsContent value="subs">
             <SectionCard title="Subscription Spending">
               <SubReport state={state} />
@@ -279,8 +296,239 @@ function ReportsPage() {
   );
 }
 
+function BillsReport({ state }: { state: ReturnType<typeof useFinance>["state"] }) {
+  const { year } = currentYearMonth();
+  const bills = state.bills;
+  const upcoming = upcomingBills(state, 30);
+  const overdue = overdueBills(state);
+  const paidThisYear = bills.filter(
+    (b) => b.status === "paid" && new Date(b.dueDate + "T00:00:00").getFullYear() === year,
+  );
+
+  const totalUpcoming = upcoming.reduce((s, b) => s + b.amountDue, 0);
+  const totalOverdue = overdue.reduce((s, b) => s + b.amountDue, 0);
+  const totalPaid = paidThisYear.reduce((s, b) => s + b.amountDue, 0);
+  const annualized = bills
+    .filter((b) => b.status !== "paid" && b.status !== "skipped")
+    .reduce((s, b) => s + annualizedBill(b), 0);
+
+  const byStatus = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const b of bills) {
+      const st = billStatus(b);
+      map.set(st, (map.get(st) || 0) + b.amountDue);
+    }
+    return [...map.entries()].sort((a, b) => b[1] - a[1]);
+  }, [bills]);
+
+  const byFrequency = useMemo(() => {
+    const map = new Map<string, { count: number; annual: number }>();
+    for (const b of bills) {
+      if (b.status === "skipped") continue;
+      const annual = annualizedBill(b);
+      const cur = map.get(b.frequency) || { count: 0, annual: 0 };
+      cur.count += 1;
+      cur.annual += annual;
+      map.set(b.frequency, cur);
+    }
+    return [...map.entries()].sort((a, b) => b[1].annual - a[1].annual);
+  }, [bills]);
+
+  if (!bills.length)
+    return (
+      <EmptyState
+        title="No bills tracked"
+        description="Add bills and subscriptions on the Bills page to see them reported here."
+      />
+    );
+
+  const exportBills = () => {
+    const rows = [["Name", "Payee", "Amount Due", "Due Date", "Frequency", "Status", "Annualized"]];
+    for (const b of [...bills].sort((a, b) => a.dueDate.localeCompare(b.dueDate))) {
+      rows.push([
+        b.name,
+        b.payee,
+        (b.amountDue / 100).toFixed(2),
+        b.dueDate,
+        b.frequency,
+        BILL_STATUS_META[billStatus(b)]?.label || billStatus(b),
+        (annualizedBill(b) / 100).toFixed(2),
+      ]);
+    }
+    const csv = rows
+      .map((r) => r.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(","))
+      .join("\n");
+    const blob = new Blob([csv], { type: "text/csv" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = `bills-report-${year}.csv`;
+    a.click();
+    toast.success("Exported bills report");
+  };
+
+  return (
+    <div className="space-y-4">
+      <div className="flex justify-end">
+        <Button size="sm" variant="outline" onClick={exportBills}>
+          <Download className="h-4 w-4" /> Export Bills CSV
+        </Button>
+      </div>
+
+      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+        <StatCard label="Upcoming (30d)" value={money(totalUpcoming)} tone="default" />
+        <StatCard label="Overdue" value={money(totalOverdue)} tone="negative" />
+        <StatCard label="Paid This Year" value={money(totalPaid)} tone="positive" />
+        <StatCard label="Annualized Bill Load" value={money(annualized)} tone="default" />
+      </div>
+
+      <div className="grid gap-4 lg:grid-cols-2">
+        <SectionCard title="Bills by Status">
+          {byStatus.length ? (
+            <div className="space-y-2">
+              {byStatus.map(([st, amt]) => {
+                const meta = BILL_STATUS_META[st] || { label: st, cls: "" };
+                return (
+                  <div
+                    key={st}
+                    className="flex items-center justify-between rounded-lg border border-border px-3 py-2"
+                  >
+                    <Badge variant="secondary" className={meta.cls}>
+                      {meta.label}
+                    </Badge>
+                    <span className="font-semibold tabular-nums text-foreground">{money(amt)}</span>
+                  </div>
+                );
+              })}
+            </div>
+          ) : (
+            <EmptyMini text="No bills" />
+          )}
+        </SectionCard>
+
+        <SectionCard title="Bills by Frequency">
+          {byFrequency.length ? (
+            <div className="space-y-2">
+              {byFrequency.map(([freq, info]) => (
+                <div
+                  key={freq}
+                  className="flex items-center justify-between rounded-lg border border-border px-3 py-2"
+                >
+                  <div>
+                    <div className="text-sm font-medium capitalize text-foreground">{freq}</div>
+                    <div className="text-xs text-muted-foreground">
+                      {info.count} bill{info.count > 1 ? "s" : ""}
+                    </div>
+                  </div>
+                  <div className="text-right">
+                    <div className="text-sm font-semibold tabular-nums text-foreground">
+                      {money(info.annual)}/yr
+                    </div>
+                    <div className="text-xs text-muted-foreground">
+                      {money(Math.round(info.annual / 12))}/mo
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <EmptyMini text="No bills" />
+          )}
+        </SectionCard>
+      </div>
+
+      <SectionCard
+        title="Upcoming Bills (Next 30 Days)"
+        action={<Badge variant="secondary">{upcoming.length} due</Badge>}
+      >
+        {upcoming.length ? (
+          <div className="space-y-2">
+            {upcoming.map((b) => {
+              const meta = BILL_STATUS_META[billStatus(b)] || { label: billStatus(b), cls: "" };
+              return (
+                <div
+                  key={b.id}
+                  className="flex items-center justify-between rounded-lg border border-border px-3 py-2"
+                >
+                  <div className="min-w-0">
+                    <div className="truncate text-sm font-medium text-foreground">{b.name}</div>
+                    <div className="text-xs text-muted-foreground">
+                      {b.payee} · due {new Date(b.dueDate + "T00:00:00").toLocaleDateString()}
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-3">
+                    <Badge variant="secondary" className={meta.cls}>
+                      {meta.label}
+                    </Badge>
+                    <span className="font-semibold tabular-nums text-foreground">
+                      {money(b.amountDue)}
+                    </span>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        ) : (
+          <EmptyMini text="No bills due in the next 30 days" />
+        )}
+      </SectionCard>
+
+      <SectionCard title="All Bills">
+        <div className="space-y-2">
+          {[...bills]
+            .sort((a, b) => a.dueDate.localeCompare(b.dueDate))
+            .map((b) => {
+              const meta = BILL_STATUS_META[billStatus(b)] || { label: billStatus(b), cls: "" };
+              return (
+                <div
+                  key={b.id}
+                  className="flex items-center justify-between rounded-lg border border-border px-3 py-2"
+                >
+                  <div className="min-w-0">
+                    <div className="truncate text-sm font-medium text-foreground">{b.name}</div>
+                    <div className="text-xs text-muted-foreground">
+                      {b.payee} · {b.frequency} · {b.autopay ? "autopay" : "manual"}
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-3">
+                    <Badge variant="secondary" className={meta.cls}>
+                      {meta.label}
+                    </Badge>
+                    <div className="text-right">
+                      <div className="text-sm font-semibold tabular-nums text-foreground">
+                        {money(b.amountDue)}
+                      </div>
+                      <div className="text-xs text-muted-foreground">
+                        {money(annualizedBill(b))}/yr
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+        </div>
+      </SectionCard>
+    </div>
+  );
+}
+
+function annualizedBill(b: Bill): number {
+  const perYear: Record<string, number> = {
+    weekly: 52,
+    biweekly: 26,
+    "semi-monthly": 24,
+    monthly: 12,
+    quarterly: 4,
+    annual: 1,
+    "one-time": 0,
+    irregular: 0,
+  };
+  return Math.round(b.amountDue * (perYear[b.frequency] ?? 0));
+}
+
 function SubReport({ state }: { state: ReturnType<typeof useFinance>["state"] }) {
-  const subs = state.bills.filter((b) => b.frequency === "monthly");
+  const subs = state.bills.filter(
+    (b) => b.frequency === "monthly" || b.frequency === "annual" || b.frequency === "quarterly",
+  );
   if (!subs.length)
     return (
       <EmptyState
@@ -288,28 +536,71 @@ function SubReport({ state }: { state: ReturnType<typeof useFinance>["state"] })
         description="Add recurring bills to see your annual subscription cost."
       />
     );
-  const annual = subs.reduce((s, b) => s + b.amountDue * 12, 0);
+  const annual = subs.reduce((s, b) => s + annualizedBill(b), 0);
+  const monthly = Math.round(annual / 12);
+  const autopay = subs.filter((b) => b.autopay);
+  const autopayAnnual = autopay.reduce((s, b) => s + annualizedBill(b), 0);
+
   return (
     <div>
-      <div className="mb-3 text-sm">
-        Annual subscription cost: <span className="font-bold text-foreground">{money(annual)}</span>
+      <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-3">
+        <div className="rounded-lg bg-muted p-3">
+          <div className="text-xs text-muted-foreground">Annual cost</div>
+          <div className="text-lg font-bold text-foreground">{money(annual)}</div>
+        </div>
+        <div className="rounded-lg bg-muted p-3">
+          <div className="text-xs text-muted-foreground">Monthly equivalent</div>
+          <div className="text-lg font-bold text-foreground">{money(monthly)}</div>
+        </div>
+        <div className="col-span-2 rounded-lg bg-muted p-3 lg:col-span-1">
+          <div className="text-xs text-muted-foreground">On autopay</div>
+          <div className="text-lg font-bold text-foreground">
+            {autopay.length}/{subs.length} · {money(autopayAnnual)}/yr
+          </div>
+        </div>
       </div>
       <div className="space-y-2">
-        {subs.map((b) => (
-          <div
-            key={b.id}
-            className="flex items-center justify-between rounded-lg border border-border px-3 py-2"
-          >
-            <div>
-              <div className="text-sm font-medium text-foreground">{b.name}</div>
-              <div className="text-xs text-muted-foreground">{b.payee}</div>
-            </div>
-            <div className="text-right">
-              <div className="text-sm font-semibold tabular-nums">{money(b.amountDue)}/mo</div>
-              <div className="text-xs text-muted-foreground">{money(b.amountDue * 12)}/yr</div>
-            </div>
-          </div>
-        ))}
+        {[...subs]
+          .sort((a, b) => annualizedBill(b) - annualizedBill(a))
+          .map((b) => {
+            const meta = BILL_STATUS_META[billStatus(b)] || { label: billStatus(b), cls: "" };
+            return (
+              <div
+                key={b.id}
+                className="flex items-center justify-between rounded-lg border border-border px-3 py-2"
+              >
+                <div className="min-w-0">
+                  <div className="truncate text-sm font-medium text-foreground">
+                    {b.name}
+                    {b.autopay && (
+                      <span className="ml-2 text-xs text-muted-foreground">(autopay)</span>
+                    )}
+                  </div>
+                  <div className="text-xs text-muted-foreground">
+                    {b.payee} · {b.frequency}
+                  </div>
+                </div>
+                <div className="flex items-center gap-3">
+                  <Badge variant="secondary" className={meta.cls}>
+                    {meta.label}
+                  </Badge>
+                  <div className="text-right">
+                    <div className="text-sm font-semibold tabular-nums text-foreground">
+                      {money(b.amountDue)}
+                      {b.frequency === "annual"
+                        ? "/yr"
+                        : b.frequency === "quarterly"
+                          ? "/qtr"
+                          : "/mo"}
+                    </div>
+                    <div className="text-xs text-muted-foreground">
+                      {money(annualizedBill(b))}/yr
+                    </div>
+                  </div>
+                </div>
+              </div>
+            );
+          })}
       </div>
     </div>
   );
