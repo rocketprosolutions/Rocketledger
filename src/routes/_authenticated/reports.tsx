@@ -308,9 +308,13 @@ function BillsReport({ state }: { state: ReturnType<typeof useFinance>["state"] 
   const totalUpcoming = upcoming.reduce((s, b) => s + b.amountDue, 0);
   const totalOverdue = overdue.reduce((s, b) => s + b.amountDue, 0);
   const totalPaid = paidThisYear.reduce((s, b) => s + b.amountDue, 0);
-  const annualized = bills
-    .filter((b) => b.status !== "paid" && b.status !== "skipped")
-    .reduce((s, b) => s + annualizedBill(b), 0);
+
+  // Annualize each recurring SERIES once (not every generated occurrence),
+  // plus one-time/irregular bills individually. This is the true yearly load.
+  const seriesForAnnual = uniqueBillSeries(
+    bills.filter((b) => b.status !== "paid" && b.status !== "skipped"),
+  );
+  const annualized = seriesForAnnual.reduce((s, b) => s + annualizedBill(b), 0);
 
   const byStatus = useMemo(() => {
     const map = new Map<string, number>();
@@ -323,8 +327,9 @@ function BillsReport({ state }: { state: ReturnType<typeof useFinance>["state"] 
 
   const byFrequency = useMemo(() => {
     const map = new Map<string, { count: number; annual: number }>();
-    for (const b of bills) {
-      if (b.status === "skipped") continue;
+    // Count series (not occurrences) so the annual load isn't multiplied by
+    // the number of generated upcoming rows.
+    for (const b of uniqueBillSeries(bills.filter((b) => b.status !== "skipped"))) {
       const annual = annualizedBill(b);
       const cur = map.get(b.frequency) || { count: 0, annual: 0 };
       cur.count += 1;
@@ -526,9 +531,35 @@ function annualizedBill(b: Bill): number {
   return Math.round(b.amountDue * (perYear[b.frequency] ?? 0));
 }
 
+// A recurring bill series is represented by many generated occurrence records
+// that share name/payee/amount/frequency. Annualizing each occurrence would
+// multiply the per-period amount by the yearly count AND by the number of
+// generated rows, grossly inflating the total. Collapse each series to a
+// single representative bill (the earliest live occurrence) before
+// annualizing. One-time / irregular bills are kept individual (keyed by id).
+function billSeriesKey(b: Bill): string {
+  if (b.frequency === "one-time" || b.frequency === "irregular") return `id:${b.id}`;
+  return `series:${b.name}|${b.payee}|${b.amountDue}|${b.frequency}`;
+}
+
+function uniqueBillSeries(bills: Bill[]): Bill[] {
+  const map = new Map<string, Bill>();
+  for (const b of bills) {
+    const key = billSeriesKey(b);
+    const existing = map.get(key);
+    // Keep the earliest due-date occurrence as the series representative.
+    if (!existing || b.dueDate < existing.dueDate) map.set(key, b);
+  }
+  return [...map.values()];
+}
+
 function SubReport({ state }: { state: ReturnType<typeof useFinance>["state"] }) {
-  const subs = state.bills.filter(
-    (b) => b.frequency === "monthly" || b.frequency === "annual" || b.frequency === "quarterly",
+  const subs = uniqueBillSeries(
+    state.bills.filter(
+      (b) =>
+        (b.frequency === "monthly" || b.frequency === "annual" || b.frequency === "quarterly") &&
+        b.status !== "skipped",
+    ),
   );
   if (!subs.length)
     return (
