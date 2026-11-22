@@ -173,9 +173,8 @@ export function totalDebtMinPayments(state: FinanceState): number {
   return state.debts.reduce((s, d) => s + d.minimumPayment, 0);
 }
 
-export function totalSavings(state: FinanceState): number {
-  return state.goals.reduce((s, g) => s + g.heldAmount, 0);
-}
+import { totalSavings } from "./savings";
+export { totalSavings };
 
 export function savingsRate(state: FinanceState): number {
   const { year, month } = currentYearMonth();
