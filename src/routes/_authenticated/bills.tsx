@@ -1,18 +1,8 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
-import {
-  Plus,
-  Receipt,
-  CheckCircle2,
-  AlertTriangle,
-  Pencil,
-  Trash2,
-  Zap,
-  DollarSign,
-  CalendarClock,
-} from "lucide-react";
+import { Plus, Receipt, CheckCircle2, Zap, DollarSign, CalendarClock } from "lucide-react";
 import { useFinance } from "@/lib/finance/store";
-import { money, shortDate, todayISO, daysBetween, addDays } from "@/lib/finance/money";
+import { money, shortDate, todayISO, monthLabel, isSameMonth } from "@/lib/finance/money";
 import {
   availableCash,
   upcomingBills,
@@ -21,6 +11,13 @@ import {
   billStatus,
 } from "@/lib/finance/selectors";
 import { generateUpcomingBills } from "@/lib/finance/bill-recurring";
+import {
+  BillDialog,
+  MakeRecurringDialog,
+  applyRecurringToBill,
+  BillRowList,
+  MonthlyBillsView,
+} from "@/components/finance/bill-dialogs";
 import { AppLayout } from "@/components/finance/AppLayout";
 import { StatCard, SectionCard, EmptyState } from "@/components/finance/widgets";
 import { QuickAddBill } from "@/components/finance/quick-add";
@@ -45,7 +42,7 @@ import {
 } from "@/components/ui/dialog";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { toast } from "sonner";
-import type { Bill, BillStatus } from "@/lib/finance/types";
+import type { Bill, Frequency } from "@/lib/finance/types";
 
 export const Route = createFileRoute("/_authenticated/bills")({
   head: () => ({
@@ -74,6 +71,9 @@ function BillsPage() {
   const [genMonths, setGenMonths] = useState(3);
   const [genOpen, setGenOpen] = useState(false);
   const [genBusy, setGenBusy] = useState(false);
+  const [makeRecurring, setMakeRecurring] = useState<Bill | null>(null);
+  const { year: curYear, month: curMonth } = currentYearMonth();
+  const [viewMonth, setViewMonth] = useState({ year: curYear, month: curMonth });
 
   const runGenerate = () => {
     setGenBusy(true);
@@ -112,10 +112,7 @@ function BillsPage() {
 
   const { year, month } = currentYearMonth();
   const monthBills = state.bills
-    .filter((b) => {
-      const d = new Date(b.dueDate + "T00:00:00");
-      return d.getFullYear() === year && d.getMonth() === month;
-    })
+    .filter((b) => isSameMonth(b.dueDate, year, month))
     .sort((a, b) => a.dueDate.localeCompare(b.dueDate));
 
   return (
@@ -164,27 +161,33 @@ function BillsPage() {
       <div className="mt-6 grid gap-4 lg:grid-cols-3">
         <div className="lg:col-span-2">
           <Tabs defaultValue="upcoming">
-            <TabsList>
+            <TabsList className="flex flex-wrap">
               <TabsTrigger value="upcoming">Upcoming ({upcoming.length})</TabsTrigger>
               <TabsTrigger value="overdue">Overdue ({overdue.length})</TabsTrigger>
+              <TabsTrigger value="monthly">Monthly</TabsTrigger>
               <TabsTrigger value="all">All ({state.bills.length})</TabsTrigger>
             </TabsList>
             <TabsContent value="upcoming">
-              <BillList
+              <BillRowList
                 bills={upcoming}
                 onPay={openPay}
                 onEdit={setEditing}
                 onDel={setConfirmDel}
+                onRecurring={setMakeRecurring}
               />
-              {!upcoming.length && <EmptyMini text="No bills due in the next 30 days" />}
+              {!upcoming.length && (
+                <div className="flex h-32 items-center justify-center text-sm text-muted-foreground">
+                  No bills due in the next 30 days
+                </div>
+              )}
             </TabsContent>
             <TabsContent value="overdue">
-              <BillList
+              <BillRowList
                 bills={overdue}
                 onPay={openPay}
                 onEdit={setEditing}
                 onDel={setConfirmDel}
-                overdue
+                onRecurring={setMakeRecurring}
               />
               {!overdue.length && (
                 <div className="flex items-center gap-2 rounded-lg border border-border px-3 py-3 text-sm text-muted-foreground">
@@ -192,12 +195,24 @@ function BillsPage() {
                 </div>
               )}
             </TabsContent>
+            <TabsContent value="monthly">
+              <MonthlyBillsView
+                bills={state.bills}
+                viewMonth={viewMonth}
+                setViewMonth={setViewMonth}
+                onPay={openPay}
+                onEdit={setEditing}
+                onDel={setConfirmDel}
+                onRecurring={setMakeRecurring}
+              />
+            </TabsContent>
             <TabsContent value="all">
-              <BillList
+              <BillRowList
                 bills={state.bills.sort((a, b) => a.dueDate.localeCompare(b.dueDate))}
                 onPay={openPay}
                 onEdit={setEditing}
                 onDel={setConfirmDel}
+                onRecurring={setMakeRecurring}
               />
               {!state.bills.length && (
                 <EmptyState
@@ -239,7 +254,9 @@ function BillsPage() {
                 </div>
               </div>
             ) : (
-              <EmptyMini text="No bills due this month" />
+              <div className="flex h-32 items-center justify-center text-sm text-muted-foreground">
+                No bills due this month
+              </div>
             )}
           </SectionCard>
           <SectionCard title="Subscriptions">
@@ -309,6 +326,28 @@ function BillsPage() {
         onOpenChange={(v) => !v && setEditing(null)}
         onAdd={addBill}
         onUpdate={updateBill}
+      />
+
+      <MakeRecurringDialog
+        bill={makeRecurring}
+        onClose={() => setMakeRecurring(null)}
+        onApply={(freq, monthsAhead) => {
+          if (!makeRecurring) return;
+          setState((prev) => {
+            const { bills, created, skipped } = applyRecurringToBill(
+              makeRecurring,
+              freq as Frequency,
+              monthsAhead,
+              prev.bills,
+            );
+            toast.success(
+              `Bill set to ${freq} · ${created} occurrence${created !== 1 ? "s" : ""} created`,
+              { description: skipped ? `${skipped} already existed.` : undefined },
+            );
+            return { ...prev, bills };
+          });
+          setMakeRecurring(null);
+        }}
       />
 
       <Dialog open={!!paying} onOpenChange={(v) => !v && setPaying(null)}>
@@ -400,261 +439,4 @@ function BillsPage() {
     setPayAmount(b.amountDue);
     setPayDate(todayISO());
   }
-}
-
-function BillList({
-  bills,
-  onPay,
-  onEdit,
-  onDel,
-  overdue,
-}: {
-  bills: Bill[];
-  onPay: (b: Bill) => void;
-  onEdit: (b: Bill) => void;
-  onDel: (id: string) => void;
-  overdue?: boolean;
-}) {
-  return (
-    <div className="space-y-2">
-      {bills.map((b) => {
-        const days = daysBetween(todayISO(), b.dueDate);
-        const st = billStatus(b);
-        return (
-          <div
-            key={b.id}
-            className={`flex flex-wrap items-center justify-between gap-2 rounded-lg border px-4 py-3 ${st === "overdue" ? "border-destructive/30 bg-destructive/5" : "border-border"}`}
-          >
-            <div className="min-w-0">
-              <div className="flex items-center gap-2">
-                <span className="font-medium text-foreground">{b.name}</span>
-                {b.autopay && (
-                  <Badge variant="secondary" className="text-[10px]">
-                    <Zap className="h-3 w-3" /> autopay
-                  </Badge>
-                )}
-                {st === "paid" && (
-                  <Badge variant="secondary" className="text-[10px] bg-success/20 text-success">
-                    paid
-                  </Badge>
-                )}
-                {st === "overdue" && (
-                  <Badge
-                    variant="secondary"
-                    className="text-[10px] bg-destructive/15 text-destructive"
-                  >
-                    overdue
-                  </Badge>
-                )}
-                {st === "due-today" && (
-                  <Badge variant="secondary" className="text-[10px] bg-warning/20 text-warning">
-                    due today
-                  </Badge>
-                )}
-                {st === "due-soon" && (
-                  <Badge variant="secondary" className="text-[10px] bg-warning/10 text-warning">
-                    due soon
-                  </Badge>
-                )}
-              </div>
-              <div className="text-xs text-muted-foreground">
-                {b.payee} · due {shortDate(b.dueDate)} ·{" "}
-                {days >= 0 ? `${days}d` : `${Math.abs(days)}d ago`}
-              </div>
-            </div>
-            <div className="flex items-center gap-2">
-              <span className="text-sm font-semibold tabular-nums text-foreground">
-                {money(b.amountDue)}
-              </span>
-              {st !== "paid" && (
-                <Button size="sm" variant="default" onClick={() => onPay(b)}>
-                  <CheckCircle2 className="h-4 w-4" />
-                </Button>
-              )}
-              <Button size="icon" variant="ghost" onClick={() => onEdit(b)}>
-                <Pencil className="h-4 w-4" />
-              </Button>
-              <Button size="icon" variant="ghost" onClick={() => onDel(b.id)}>
-                <Trash2 className="h-4 w-4 text-destructive" />
-              </Button>
-            </div>
-          </div>
-        );
-      })}
-    </div>
-  );
-}
-
-function BillDialog({
-  open,
-  editing,
-  onOpenChange,
-  onAdd,
-  onUpdate,
-}: {
-  open: boolean;
-  editing: Bill | null;
-  onOpenChange: (v: boolean) => void;
-  onAdd: (b: Omit<Bill, "id" | "createdAt" | "updatedAt">) => void;
-  onUpdate: (id: string, patch: Partial<Bill>) => void;
-}) {
-  const { state } = useFinance();
-  const [name, setName] = useState(editing?.name || "");
-  const [payee, setPayee] = useState(editing?.payee || "");
-  const [amountDue, setAmountDue] = useState(editing?.amountDue || 0);
-  const [dueDate, setDueDate] = useState(editing?.dueDate || todayISO());
-  const [frequency, setFrequency] = useState(editing?.frequency || "monthly");
-  const [categoryId, setCategoryId] = useState(editing?.categoryId || "");
-  const [accountId, setAccountId] = useState<string | null>(editing?.accountId || null);
-  const [autopay, setAutopay] = useState(editing?.autopay ?? false);
-  void state;
-  return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[90vh] overflow-y-auto">
-        <DialogHeader>
-          <DialogTitle>{editing ? "Edit Bill" : "Add Bill"}</DialogTitle>
-          <DialogDescription>Add or edit a recurring bill.</DialogDescription>
-        </DialogHeader>
-        <div className="grid gap-4">
-          <div className="space-y-1.5">
-            <Label className="text-xs font-medium">Bill Name *</Label>
-            <Input value={name} onChange={(e) => setName(e.target.value)} />
-          </div>
-          <div className="space-y-1.5">
-            <Label className="text-xs font-medium">Payee</Label>
-            <Input value={payee} onChange={(e) => setPayee(e.target.value)} />
-          </div>
-          <div className="grid grid-cols-2 gap-3">
-            <div className="space-y-1.5">
-              <Label className="text-xs font-medium">Amount Due *</Label>
-              <Input
-                type="number"
-                step="0.01"
-                value={amountDue ? amountDue / 100 : ""}
-                onChange={(e) => setAmountDue(Math.round((parseFloat(e.target.value) || 0) * 100))}
-              />
-            </div>
-            <div className="space-y-1.5">
-              <Label className="text-xs font-medium">Due Date *</Label>
-              <Input type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} />
-            </div>
-          </div>
-          <div className="space-y-1.5">
-            <Label className="text-xs font-medium">Frequency</Label>
-            <Select value={frequency} onValueChange={(v) => setFrequency(v as never)}>
-              <SelectTrigger>
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {["weekly", "monthly", "quarterly", "annual", "one-time"].map((f) => (
-                  <SelectItem key={f} value={f} className="capitalize">
-                    {f}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-          <div className="space-y-1.5">
-            <Label className="text-xs font-medium">Category</Label>
-            <Select
-              value={categoryId || "none"}
-              onValueChange={(v) => setCategoryId(v === "none" ? "" : v)}
-            >
-              <SelectTrigger>
-                <SelectValue placeholder="Select" />
-              </SelectTrigger>
-              <SelectContent className="max-h-60">
-                {state.categories.map((c) => (
-                  <SelectItem key={c.id} value={c.id}>
-                    {c.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-          <div className="space-y-1.5">
-            <Label className="text-xs font-medium">Payment Account</Label>
-            <Select
-              value={accountId || "none"}
-              onValueChange={(v) => setAccountId(v === "none" ? null : v)}
-            >
-              <SelectTrigger>
-                <SelectValue placeholder="None" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="none">None</SelectItem>
-                {state.accounts
-                  .filter((a) => a.active)
-                  .map((a) => (
-                    <SelectItem key={a.id} value={a.id}>
-                      {a.name}
-                    </SelectItem>
-                  ))}
-              </SelectContent>
-            </Select>
-          </div>
-          <label className="flex items-center gap-2 text-sm">
-            <input
-              type="checkbox"
-              checked={autopay}
-              onChange={(e) => setAutopay(e.target.checked)}
-              className="size-4 rounded border-input"
-            />{" "}
-            Autopay enabled
-          </label>
-        </div>
-        <DialogFooter>
-          <Button variant="outline" onClick={() => onOpenChange(false)}>
-            Cancel
-          </Button>
-          <Button
-            onClick={() => {
-              if (!name) {
-                toast.error("Enter a bill name");
-                return;
-              }
-              if (amountDue <= 0) {
-                toast.error("Enter an amount");
-                return;
-              }
-              const data = {
-                name,
-                payee,
-                amountDue,
-                dueDate,
-                frequency: frequency as never,
-                categoryId: categoryId || null,
-                accountId,
-                autopay,
-                minimumPayment: amountDue,
-                status: (editing?.status === "paid" || editing?.status === "skipped"
-                  ? editing.status
-                  : "upcoming") as BillStatus,
-                reminderDays: editing?.reminderDays ?? 3,
-                notes: editing?.notes || "",
-              };
-              if (editing) {
-                onUpdate(editing.id, data);
-                toast.success("Bill updated");
-              } else {
-                onAdd(data);
-                toast.success("Bill added");
-              }
-              onOpenChange(false);
-            }}
-          >
-            Save
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
-  );
-}
-
-function EmptyMini({ text }: { text: string }) {
-  return (
-    <div className="flex h-32 items-center justify-center text-sm text-muted-foreground">
-      {text}
-    </div>
-  );
 }
