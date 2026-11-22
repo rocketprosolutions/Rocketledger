@@ -79,8 +79,9 @@ function DashboardPage() {
   const [quick, setQuick] = useState<
     null | "income" | "expense" | "bill" | "debt" | "transfer" | "goal"
   >(null);
+  const [period, setPeriod] = useState<3 | 6 | 12>(6);
   const { year, month } = currentYearMonth();
-  const months6 = useLastNMonths(6);
+  const months = useLastNMonths(period);
 
   const cash = availableCash(state);
   const inc = monthIncome(state, year, month);
@@ -93,11 +94,14 @@ function DashboardPage() {
   const remainingBudget = budgetTotal(getBudget(state, year, month)) - exp;
   const cashFlow = inc.received - exp;
 
-  const ieData = months6.map((m) => ({
+  const ieData = months.map((m) => ({
     label: m.label,
     income: monthIncome(state, m.year, m.month).received,
     expenses: monthExpenses(state, m.year, m.month),
   }));
+  const periodIncome = ieData.reduce((s, d) => s + d.income, 0);
+  const periodExpenses = ieData.reduce((s, d) => s + d.expenses, 0);
+  const periodNet = periodIncome - periodExpenses;
 
   const catData = useMemo(() => {
     return expensesByCategory(state, year, month)
@@ -299,9 +303,47 @@ function DashboardPage() {
           <SectionCard
             title="Income vs. Expenses"
             className="lg:col-span-2"
-            action={<Badge variant="secondary">Last 6 months</Badge>}
+            action={
+              <div className="flex gap-1">
+                {([3, 6, 12] as const).map((p) => (
+                  <button
+                    key={p}
+                    onClick={() => setPeriod(p)}
+                    className={`rounded-md px-2 py-1 text-xs font-medium transition-colors ${period === p ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-muted"}`}
+                  >
+                    {p}M
+                  </button>
+                ))}
+              </div>
+            }
           >
             <IncomeExpenseBar data={ieData} />
+            <div className="mt-3 grid grid-cols-3 gap-2 border-t border-border pt-3 text-center">
+              <div>
+                <div className="text-[10px] uppercase tracking-wide text-muted-foreground">
+                  Income
+                </div>
+                <div className="text-sm font-semibold tabular-nums text-success">
+                  {money(periodIncome)}
+                </div>
+              </div>
+              <div>
+                <div className="text-[10px] uppercase tracking-wide text-muted-foreground">
+                  Expenses
+                </div>
+                <div className="text-sm font-semibold tabular-nums text-destructive">
+                  {money(periodExpenses)}
+                </div>
+              </div>
+              <div>
+                <div className="text-[10px] uppercase tracking-wide text-muted-foreground">Net</div>
+                <div
+                  className={`text-sm font-semibold tabular-nums ${periodNet >= 0 ? "text-success" : "text-destructive"}`}
+                >
+                  {money(periodNet)}
+                </div>
+              </div>
+            </div>
           </SectionCard>
           <SectionCard
             title="Spending by Category"
