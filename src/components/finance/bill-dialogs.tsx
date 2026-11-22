@@ -207,7 +207,18 @@ export function BillDialog({
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                {["weekly", "monthly", "quarterly", "annual", "one-time"].map((f) => (
+                {(
+                  [
+                    "weekly",
+                    "biweekly",
+                    "semimonthly",
+                    "monthly",
+                    "quarterly",
+                    "annual",
+                    "one-time",
+                    "irregular",
+                  ] as Frequency[]
+                ).map((f) => (
                   <SelectItem key={f} value={f} className="capitalize">
                     {f}
                   </SelectItem>
