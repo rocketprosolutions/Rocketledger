@@ -1,7 +1,9 @@
 // Cloud sync hook for the finance store.
-// Loads the per-user finance_state row on mount and persists changes (debounced)
-// to the Cloud database via the getFinanceState/setFinanceState server functions.
-// Routes live behind the _authenticated gate, so a session always exists here.
+// Loads the per-user finance_state row when a user signs in and persists
+// changes (debounced) to the Cloud database via the getFinanceState /
+// setFinanceState server functions. Re-runs whenever the signed-in user
+// changes (sign-in / sign-out), so data loads on the published domain right
+// after authentication — not only on a hard reload while already signed in.
 
 import { useEffect, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
@@ -39,29 +41,53 @@ export function useCloudSync(
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [remoteLoaded, setRemoteLoaded] = useState(false);
+  const [userId, setUserId] = useState<string | null>(null);
   const fetchState = useServerFn(getFinanceState);
   const saveState = useServerFn(setFinanceState);
   const skipNextSave = useRef(true);
-  const initialUploadDone = useRef(false);
 
-  // Load remote state once on mount.
+  // Track the signed-in user and react to sign-in / sign-out. The sync load
+  // below depends on `userId`, so it re-runs when authentication changes —
+  // not only on the initial mount (which often happens before sign-in).
   useEffect(() => {
     let active = true;
+    supabase.auth.getUser().then(({ data }) => {
+      if (active) setUserId(data.user?.id ?? null);
+    });
+    const { data } = supabase.auth.onAuthStateChange((event, session) => {
+      if (event !== "SIGNED_IN" && event !== "SIGNED_OUT" && event !== "USER_UPDATED") return;
+      setUserId(session?.user?.id ?? null);
+    });
+    return () => {
+      active = false;
+      data.subscription.unsubscribe();
+    };
+  }, []);
+
+  // Load remote state whenever the signed-in user changes.
+  useEffect(() => {
+    if (!userId) {
+      // Not signed in: stop syncing until a user appears.
+      setRemoteLoaded(false);
+      skipNextSave.current = true;
+      setLoading(false);
+      return;
+    }
+    let active = true;
+    setLoading(true);
+    // Skip the save triggered by adopting remote state / initial upload.
+    skipNextSave.current = true;
     (async () => {
       try {
-        const { data } = await supabase.auth.getUser();
-        if (!active || !data.user) {
-          setLoading(false);
-          return;
-        }
         const remote = (await fetchState()) as Partial<FinanceState> | null;
         if (!active) return;
         if (remote) {
           // Remote has data — adopt it as the source of truth.
-          setState(() => hydrateState(remote));
+          const hydrated = hydrateState(remote);
+          setState(() => hydrated);
           if (typeof window !== "undefined") {
             try {
-              localStorage.setItem(LOCAL_KEY, JSON.stringify(hydrateState(remote)));
+              localStorage.setItem(LOCAL_KEY, JSON.stringify(hydrated));
             } catch {
               // quota
             }
@@ -72,14 +98,6 @@ export function useCloudSync(
           // other domain / device can load it on next sign-in.
           try {
             await saveState({ data: state });
-            if (active) {
-              initialUploadDone.current = true;
-              // The initial upload already wrote the current state; the next
-              // persist-effect tick (triggered by setRemoteLoaded) should skip,
-              // but the first real edit after that must save. Reset the flag
-              // after the adoption tick is consumed.
-              skipNextSave.current = true;
-            }
           } catch (err) {
             if (active) {
               const msg = err instanceof Error ? err.message : "Initial upload failed";
@@ -88,7 +106,7 @@ export function useCloudSync(
             }
           }
         }
-        setRemoteLoaded(true);
+        if (active) setRemoteLoaded(true);
       } catch (err) {
         if (active) setError(err instanceof Error ? err.message : "Load failed");
       } finally {
@@ -99,12 +117,12 @@ export function useCloudSync(
       active = false;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [userId]);
 
   // Persist to Cloud (debounced) + mirror locally. Skip the save triggered by
   // the remote load itself to avoid a redundant write.
   useEffect(() => {
-    if (!remoteLoaded) return;
+    if (!remoteLoaded || !userId) return;
     if (typeof window !== "undefined") {
       try {
         localStorage.setItem(LOCAL_KEY, JSON.stringify(state));
@@ -127,7 +145,7 @@ export function useCloudSync(
     }, 600);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [state, remoteLoaded]);
+  }, [state, remoteLoaded, userId]);
 
   return { loading, error, remoteLoaded };
 }
