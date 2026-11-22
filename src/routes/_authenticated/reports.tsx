@@ -16,7 +16,12 @@ import {
   upcomingBills,
   overdueBills,
 } from "@/lib/finance/selectors";
-import type { Bill } from "@/lib/finance/types";
+import {
+  annualBillObligations,
+  annualizedBill,
+  monthBillObligations,
+  uniqueBillSeries,
+} from "@/lib/finance/report-bills";
 import { AppLayout } from "@/components/finance/AppLayout";
 import { StatCard, SectionCard, EmptyState } from "@/components/finance/widgets";
 import { IncomeExpenseBar, CategoryDonut, useLastNMonths } from "@/components/finance/charts";
@@ -62,11 +67,13 @@ function ReportsPage() {
   const [reportType, setReportType] = useState("annual");
   const months = useLastNMonths(12);
   const annual = useMemo(() => annualSummary(state, year), [state, year]);
+  const annualBills = useMemo(() => annualBillObligations(state, year), [state, year]);
 
   const ieData = months.map((m) => ({
     label: m.label,
     income: monthIncome(state, m.year, m.month).received,
     expenses: monthExpenses(state, m.year, m.month),
+    bills: monthBillObligations(state, m.year, m.month),
   }));
 
   const groupData = useMemo(() => {
@@ -156,8 +163,12 @@ function ReportsPage() {
       <div className="mt-4 grid grid-cols-2 gap-4 lg:grid-cols-4">
         <StatCard label="Debt Reduction" value={money(annual.debtReduction)} tone="positive" />
         <StatCard label="Savings Added" value={money(annual.savingsContrib)} tone="positive" />
-        <StatCard label="Total Debt" value={money(totalDebt(state))} tone="negative" />
-        <StatCard label="Total Savings" value={money(totalSavings(state))} tone="positive" />
+        <StatCard label="Annual Bill Load" value={money(annualBills.total)} tone="default" />
+        <StatCard
+          label="Overdue Bills"
+          value={money(annualBills.overdue)}
+          tone={annualBills.overdue > 0 ? "negative" : "default"}
+        />
       </div>
 
       <div className="mt-6">
@@ -173,7 +184,7 @@ function ReportsPage() {
           <TabsContent value="annual">
             <div className="grid gap-4 lg:grid-cols-2">
               <SectionCard
-                title="Monthly Income vs Expenses"
+                title="Monthly Income vs Expenses & Bills"
                 action={<Badge variant="secondary">{year}</Badge>}
               >
                 <IncomeExpenseBar data={ieData} />
@@ -191,6 +202,18 @@ function ReportsPage() {
                   <Row
                     label="Savings contributions"
                     value={money(annual.savingsContrib)}
+                    tone="positive"
+                  />
+                  <Row label="Scheduled bill load (annualized)" value={money(annualBills.total)} />
+                  <Row label="Upcoming bill obligations" value={money(annualBills.upcoming)} />
+                  <Row
+                    label="Overdue bills"
+                    value={money(annualBills.overdue)}
+                    tone={annualBills.overdue > 0 ? "negative" : "default"}
+                  />
+                  <Row
+                    label="Bills paid this year"
+                    value={money(annualBills.paidThisYear)}
                     tone="positive"
                   />
                   <Row
@@ -514,43 +537,6 @@ function BillsReport({ state }: { state: ReturnType<typeof useFinance>["state"] 
       </SectionCard>
     </div>
   );
-}
-
-function annualizedBill(b: Bill): number {
-  // Frequency keys must match the `Frequency` type exactly (semimonthly, no hyphen).
-  const perYear: Record<string, number> = {
-    weekly: 52,
-    biweekly: 26,
-    semimonthly: 24,
-    monthly: 12,
-    quarterly: 4,
-    annual: 1,
-    "one-time": 0,
-    irregular: 0,
-  };
-  return Math.round(b.amountDue * (perYear[b.frequency] ?? 0));
-}
-
-// A recurring bill series is represented by many generated occurrence records
-// that share name/payee/amount/frequency. Annualizing each occurrence would
-// multiply the per-period amount by the yearly count AND by the number of
-// generated rows, grossly inflating the total. Collapse each series to a
-// single representative bill (the earliest live occurrence) before
-// annualizing. One-time / irregular bills are kept individual (keyed by id).
-function billSeriesKey(b: Bill): string {
-  if (b.frequency === "one-time" || b.frequency === "irregular") return `id:${b.id}`;
-  return `series:${b.name}|${b.payee}|${b.amountDue}|${b.frequency}`;
-}
-
-function uniqueBillSeries(bills: Bill[]): Bill[] {
-  const map = new Map<string, Bill>();
-  for (const b of bills) {
-    const key = billSeriesKey(b);
-    const existing = map.get(key);
-    // Keep the earliest due-date occurrence as the series representative.
-    if (!existing || b.dueDate < existing.dueDate) map.set(key, b);
-  }
-  return [...map.values()];
 }
 
 function SubReport({ state }: { state: ReturnType<typeof useFinance>["state"] }) {

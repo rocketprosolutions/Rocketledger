@@ -52,8 +52,9 @@ function TooltipMoney({
 export function IncomeExpenseBar({
   data,
 }: {
-  data: { label: string; income: number; expenses: number }[];
+  data: { label: string; income: number; expenses: number; bills?: number }[];
 }) {
+  const showBills = data.some((d) => d.bills !== undefined);
   return (
     <ResponsiveContainer width="100%" height={280}>
       <BarChart data={data} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
@@ -75,6 +76,9 @@ export function IncomeExpenseBar({
         <Legend wrapperStyle={{ fontSize: 12 }} />
         <Bar dataKey="income" name="Income" fill="var(--color-chart-1)" radius={[4, 4, 0, 0]} />
         <Bar dataKey="expenses" name="Expenses" fill="var(--color-chart-4)" radius={[4, 4, 0, 0]} />
+        {showBills && (
+          <Bar dataKey="bills" name="Bills" fill="var(--color-chart-5)" radius={[4, 4, 0, 0]} />
+        )}
       </BarChart>
     </ResponsiveContainer>
   );
