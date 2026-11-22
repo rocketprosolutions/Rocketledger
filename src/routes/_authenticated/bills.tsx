@@ -9,6 +9,7 @@ import {
   Trash2,
   Zap,
   DollarSign,
+  CalendarClock,
 } from "lucide-react";
 import { useFinance } from "@/lib/finance/store";
 import { money, shortDate, todayISO, daysBetween, addDays } from "@/lib/finance/money";
@@ -19,6 +20,7 @@ import {
   currentYearMonth,
   billStatus,
 } from "@/lib/finance/selectors";
+import { generateUpcomingBills } from "@/lib/finance/bill-recurring";
 import { AppLayout } from "@/components/finance/AppLayout";
 import { StatCard, SectionCard, EmptyState } from "@/components/finance/widgets";
 import { QuickAddBill } from "@/components/finance/quick-add";
@@ -62,13 +64,41 @@ export const Route = createFileRoute("/_authenticated/bills")({
 });
 
 function BillsPage() {
-  const { state, addBill, updateBill, deleteBill, payBill } = useFinance();
+  const { state, addBill, updateBill, deleteBill, payBill, setState } = useFinance();
   const [quick, setQuick] = useState(false);
   const [editing, setEditing] = useState<Bill | null>(null);
   const [paying, setPaying] = useState<Bill | null>(null);
   const [confirmDel, setConfirmDel] = useState<string | null>(null);
   const [payAmount, setPayAmount] = useState(0);
   const [payDate, setPayDate] = useState(todayISO());
+  const [genMonths, setGenMonths] = useState(3);
+  const [genOpen, setGenOpen] = useState(false);
+  const [genBusy, setGenBusy] = useState(false);
+
+  const runGenerate = () => {
+    setGenBusy(true);
+    let created = 0;
+    let skipped = 0;
+    setState((prev) => {
+      const { newBills, result } = generateUpcomingBills(prev.bills, genMonths);
+      created = result.created;
+      skipped = result.skipped;
+      return newBills.length ? { ...prev, bills: [...prev.bills, ...newBills] } : prev;
+    });
+    setGenBusy(false);
+    setGenOpen(false);
+    if (created > 0) {
+      toast.success(`Generated ${created} upcoming bill${created > 1 ? "s" : ""}`, {
+        description: skipped ? `${skipped} already existed and were skipped.` : undefined,
+      });
+    } else {
+      toast.info("No new bills to generate", {
+        description: skipped
+          ? `${skipped} occurrence${skipped > 1 ? "s" : ""} already exist.`
+          : "Add a recurring bill first.",
+      });
+    }
+  };
 
   const cash = availableCash(state);
   const upcoming = upcomingBills(state, 30);
@@ -93,9 +123,14 @@ function BillsPage() {
       title="Bills & Subscriptions"
       description="Recurring bills & due dates"
       actions={
-        <Button size="sm" onClick={() => setQuick(true)}>
-          <Plus className="h-4 w-4" /> Add Bill
-        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button size="sm" variant="outline" onClick={() => setGenOpen(true)}>
+            <CalendarClock className="h-4 w-4" /> Generate Upcoming
+          </Button>
+          <Button size="sm" onClick={() => setQuick(true)}>
+            <Plus className="h-4 w-4" /> Add Bill
+          </Button>
+        </div>
       }
     >
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
@@ -220,6 +255,53 @@ function BillsPage() {
       </div>
 
       <QuickAddBill open={quick} onOpenChange={setQuick} />
+
+      <Dialog open={genOpen} onOpenChange={setGenOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Generate upcoming bills</DialogTitle>
+            <DialogDescription>
+              Creates future occurrences for every recurring bill (weekly, biweekly, semi-monthly,
+              monthly, quarterly, annual) without duplicating bills that already exist for those
+              dates.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="grid gap-4">
+            <div className="space-y-1.5">
+              <Label className="text-xs font-medium">Months ahead</Label>
+              <Select value={String(genMonths)} onValueChange={(v) => setGenMonths(Number(v))}>
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {[1, 2, 3, 6, 12].map((m) => (
+                    <SelectItem key={m} value={String(m)}>
+                      {m} month{m > 1 ? "s" : ""}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="rounded-lg border border-border bg-muted/30 px-3 py-2 text-xs text-muted-foreground">
+              {state.bills.filter((b) => b.status !== "paid" && b.status !== "skipped").length} live
+              recurring bill
+              {state.bills.filter((b) => b.status !== "paid" && b.status !== "skipped").length !== 1
+                ? "s"
+                : ""}{" "}
+              will be used as templates. Paid and skipped bills are ignored.
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setGenOpen(false)}>
+              Cancel
+            </Button>
+            <Button onClick={runGenerate} disabled={genBusy}>
+              <CalendarClock className="h-4 w-4" /> Generate
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
       <BillDialog
         key={editing?.id ?? "new"}
         open={!!editing}
