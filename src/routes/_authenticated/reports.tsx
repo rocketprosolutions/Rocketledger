@@ -512,10 +512,11 @@ function BillsReport({ state }: { state: ReturnType<typeof useFinance>["state"] 
 }
 
 function annualizedBill(b: Bill): number {
+  // Frequency keys must match the `Frequency` type exactly (semimonthly, no hyphen).
   const perYear: Record<string, number> = {
     weekly: 52,
     biweekly: 26,
-    "semi-monthly": 24,
+    semimonthly: 24,
     monthly: 12,
     quarterly: 4,
     annual: 1,
