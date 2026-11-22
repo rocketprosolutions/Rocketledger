@@ -14,6 +14,15 @@ export type AccountType =
   | "asset"
   | "liability";
 
+export interface BalanceSnapshot {
+  id: ID;
+  date: string; // ISO date
+  balance: number; // cents
+  note?: string;
+  source: "manual" | "reconciliation" | "adjustment";
+  createdAt: string;
+}
+
 export interface Account {
   id: ID;
   name: string;
@@ -24,6 +33,7 @@ export interface Account {
   balanceAsOf: string; // ISO date
   includeInNetWorth: boolean;
   active: boolean;
+  balanceHistory?: BalanceSnapshot[]; // chronological balance snapshots
   createdAt: string;
   updatedAt: string;
 }

@@ -215,3 +215,94 @@ export function useLastNMonths(n: number): { year: number; month: number; label:
     return arr;
   }, [n]);
 }
+
+export function NetWorthTrend({
+  data,
+  height = 260,
+}: {
+  data: { label: string; balance: number }[];
+  height?: number;
+}) {
+  return (
+    <ResponsiveContainer width="100%" height={height}>
+      <AreaChart data={data} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
+        <defs>
+          <linearGradient id="netWorthGrad" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="var(--color-chart-2)" stopOpacity={0.35} />
+            <stop offset="100%" stopColor="var(--color-chart-2)" stopOpacity={0} />
+          </linearGradient>
+        </defs>
+        <CartesianGrid strokeDasharray="3 3" stroke="var(--color-border)" vertical={false} />
+        <XAxis
+          dataKey="label"
+          tick={{ fontSize: 11, fill: "var(--color-muted-foreground)" }}
+          axisLine={false}
+          tickLine={false}
+        />
+        <YAxis
+          tickFormatter={(v) => moneyShort(v)}
+          tick={{ fontSize: 11, fill: "var(--color-muted-foreground)" }}
+          axisLine={false}
+          tickLine={false}
+          width={48}
+        />
+        <Tooltip content={<TooltipMoney />} />
+        <Area
+          type="monotone"
+          dataKey="balance"
+          name="Net Worth"
+          stroke="var(--color-chart-2)"
+          strokeWidth={2}
+          fill="url(#netWorthGrad)"
+          dot={{ r: 3 }}
+        />
+      </AreaChart>
+    </ResponsiveContainer>
+  );
+}
+
+export function AccountBalanceTrend({
+  data,
+  height = 200,
+}: {
+  data: { label: string; balance: number }[];
+  height?: number;
+}) {
+  return (
+    <ResponsiveContainer width="100%" height={height}>
+      <AreaChart data={data} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
+        <defs>
+          <linearGradient id="acctBalGrad" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="var(--color-chart-1)" stopOpacity={0.3} />
+            <stop offset="100%" stopColor="var(--color-chart-1)" stopOpacity={0} />
+          </linearGradient>
+        </defs>
+        <CartesianGrid strokeDasharray="3 3" stroke="var(--color-border)" vertical={false} />
+        <XAxis
+          dataKey="label"
+          tick={{ fontSize: 10, fill: "var(--color-muted-foreground)" }}
+          axisLine={false}
+          tickLine={false}
+          minTickGap={20}
+        />
+        <YAxis
+          tickFormatter={(v) => moneyShort(v)}
+          tick={{ fontSize: 10, fill: "var(--color-muted-foreground)" }}
+          axisLine={false}
+          tickLine={false}
+          width={44}
+        />
+        <Tooltip content={<TooltipMoney />} />
+        <Area
+          type="monotone"
+          dataKey="balance"
+          name="Balance"
+          stroke="var(--color-chart-1)"
+          strokeWidth={2}
+          fill="url(#acctBalGrad)"
+          dot={{ r: 2 }}
+        />
+      </AreaChart>
+    </ResponsiveContainer>
+  );
+}

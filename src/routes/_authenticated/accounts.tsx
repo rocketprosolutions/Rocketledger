@@ -1,13 +1,37 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
-import { Plus, Wallet, ArrowLeftRight, Pencil, Trash2, Trash } from "lucide-react";
+import {
+  Plus,
+  Wallet,
+  ArrowLeftRight,
+  Pencil,
+  Trash2,
+  Trash,
+  History,
+  Scale,
+  Sliders,
+} from "lucide-react";
 import { useFinance } from "@/lib/finance/store";
 import { money, shortDate, todayISO } from "@/lib/finance/money";
 import { netWorth, totalAssets, totalLiabilities, isAsset } from "@/lib/finance/selectors";
-import type { AccountType } from "@/lib/finance/types";
+import {
+  netWorthTrend,
+  addBalanceSnapshot,
+  reconcileAccount,
+  adjustBalance,
+  deleteSnapshot,
+} from "@/lib/finance/account-balance";
+import type { AccountType, Account } from "@/lib/finance/types";
 import { AppLayout } from "@/components/finance/AppLayout";
 import { StatCard, SectionCard, EmptyState } from "@/components/finance/widgets";
+import { NetWorthTrend } from "@/components/finance/charts";
 import { QuickAddTransfer } from "@/components/finance/quick-add";
+import {
+  AccountDialog,
+  HistoryDialog,
+  ReconcileDialog,
+  AdjustDialog,
+} from "@/components/finance/account-dialogs";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -18,15 +42,6 @@ import {
   DialogDescription,
   DialogFooter,
 } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { toast } from "sonner";
 
 export const Route = createFileRoute("/_authenticated/accounts")({
@@ -35,11 +50,13 @@ export const Route = createFileRoute("/_authenticated/accounts")({
       { title: "My Accounts — MyFinance Pro" },
       {
         name: "description",
-        content:
-          "Manage your checking, savings, credit, investment, and other financial accounts and net worth.",
+        content: "Manage your financial accounts, balance history, reconciliation, and net worth.",
       },
       { property: "og:title", content: "My Accounts — MyFinance Pro" },
-      { property: "og:description", content: "Manage your accounts and net worth." },
+      {
+        property: "og:description",
+        content: "Manage your accounts, balance history, and net worth.",
+      },
     ],
   }),
   component: AccountsPage,
@@ -58,15 +75,19 @@ const TYPE_LABELS: Record<AccountType, string> = {
 };
 
 function AccountsPage() {
-  const { state, addAccount, updateAccount, deleteAccount } = useFinance();
+  const { state, addAccount, updateAccount, deleteAccount, setState } = useFinance();
   const [editing, setEditing] = useState<null | { id?: string }>({});
   const [transferOpen, setTransferOpen] = useState(false);
   const [confirmDel, setConfirmDel] = useState<string | null>(null);
+  const [historyAcc, setHistoryAcc] = useState<Account | null>(null);
+  const [reconcileAcc, setReconcileAcc] = useState<Account | null>(null);
+  const [adjustAcc, setAdjustAcc] = useState<Account | null>(null);
 
   const accounts = state.accounts;
   const assets = totalAssets(state);
   const liabilities = totalLiabilities(state);
   const nw = netWorth(state);
+  const trend = netWorthTrend(state, 12);
 
   return (
     <AppLayout
@@ -99,6 +120,23 @@ function AccountsPage() {
         />
       </div>
 
+      <div className="mt-4">
+        <SectionCard title="Net Worth Trend (12 months)">
+          {trend.length > 1 ? (
+            <NetWorthTrend data={trend} />
+          ) : (
+            <p className="py-8 text-center text-sm text-muted-foreground">
+              Add accounts and record balance snapshots to see your net worth trend.
+            </p>
+          )}
+          <p className="mt-2 text-xs text-muted-foreground">
+            Trend estimates net worth at each month-end from your balance snapshots, opening
+            balances, and debt payments. Reconcile accounts periodically for the most accurate
+            history.
+          </p>
+        </SectionCard>
+      </div>
+
       <div className="mt-4 mb-4">
         <Button variant="outline" size="sm" onClick={() => setTransferOpen(true)}>
           <ArrowLeftRight className="h-4 w-4" /> Transfer Money
@@ -124,14 +162,45 @@ function AccountsPage() {
                   </div>
                   <div className="text-xs text-muted-foreground">
                     {a.institution} · as of {shortDate(a.balanceAsOf)}
+                    {(a.balanceHistory?.length ?? 0) > 0 && (
+                      <>
+                        {" "}
+                        · {a.balanceHistory!.length} snapshot
+                        {a.balanceHistory!.length > 1 ? "s" : ""}
+                      </>
+                    )}
                   </div>
                 </div>
-                <div className="flex items-center gap-3">
+                <div className="flex items-center gap-1.5">
                   <span
-                    className={`text-sm font-semibold tabular-nums ${isAsset({ ...a, type: a.type }) ? "text-success" : "text-destructive"}`}
+                    className={`mr-1 text-sm font-semibold tabular-nums ${isAsset({ ...a, type: a.type }) ? "text-success" : "text-destructive"}`}
                   >
                     {money(a.currentBalance)}
                   </span>
+                  <Button
+                    size="icon"
+                    variant="ghost"
+                    title="Balance history"
+                    onClick={() => setHistoryAcc(a)}
+                  >
+                    <History className="h-4 w-4" />
+                  </Button>
+                  <Button
+                    size="icon"
+                    variant="ghost"
+                    title="Reconcile balance"
+                    onClick={() => setReconcileAcc(a)}
+                  >
+                    <Scale className="h-4 w-4" />
+                  </Button>
+                  <Button
+                    size="icon"
+                    variant="ghost"
+                    title="Adjust balance"
+                    onClick={() => setAdjustAcc(a)}
+                  >
+                    <Sliders className="h-4 w-4" />
+                  </Button>
                   <Button size="icon" variant="ghost" onClick={() => setEditing({ id: a.id })}>
                     <Pencil className="h-4 w-4" />
                   </Button>
@@ -173,6 +242,69 @@ function AccountsPage() {
 
       <QuickAddTransfer open={transferOpen} onOpenChange={setTransferOpen} />
 
+      <HistoryDialog
+        account={historyAcc}
+        onClose={() => setHistoryAcc(null)}
+        onDeleteSnap={(snapId) => {
+          if (!historyAcc) return;
+          setState((prev) => deleteSnapshot(prev, historyAcc.id, snapId));
+          setHistoryAcc((prev) =>
+            prev
+              ? {
+                  ...prev,
+                  balanceHistory: (prev.balanceHistory ?? []).filter((s) => s.id !== snapId),
+                }
+              : prev,
+          );
+          toast.success("Snapshot removed");
+        }}
+        onAddSnap={(balance, note) => {
+          if (!historyAcc) return;
+          setState((prev) => addBalanceSnapshot(prev, historyAcc.id, balance, note));
+          setHistoryAcc((prev) =>
+            prev
+              ? {
+                  ...prev,
+                  balanceHistory: [
+                    ...(prev.balanceHistory ?? []),
+                    {
+                      id: "tmp",
+                      date: todayISO(),
+                      balance,
+                      note: note ?? "",
+                      source: "manual" as const,
+                      createdAt: new Date().toISOString(),
+                    },
+                  ],
+                }
+              : prev,
+          );
+          toast.success("Balance snapshot recorded");
+        }}
+      />
+
+      <ReconcileDialog
+        account={reconcileAcc}
+        onClose={() => setReconcileAcc(null)}
+        onSave={(newBalance, note) => {
+          if (!reconcileAcc) return;
+          setState((prev) => reconcileAccount(prev, reconcileAcc.id, newBalance, note));
+          toast.success("Account reconciled");
+          setReconcileAcc(null);
+        }}
+      />
+
+      <AdjustDialog
+        account={adjustAcc}
+        onClose={() => setAdjustAcc(null)}
+        onSave={(delta, note) => {
+          if (!adjustAcc) return;
+          setState((prev) => adjustBalance(prev, adjustAcc.id, delta, note));
+          toast.success("Balance adjusted");
+          setAdjustAcc(null);
+        }}
+      />
+
       <Dialog open={!!confirmDel} onOpenChange={(v) => !v && setConfirmDel(null)}>
         <DialogContent>
           <DialogHeader>
@@ -180,7 +312,7 @@ function AccountsPage() {
               <Trash className="h-5 w-5 text-destructive" /> Delete account?
             </DialogTitle>
             <DialogDescription>
-              This will remove the account and its balance record. This cannot be undone.
+              This will remove the account and its balance history. This cannot be undone.
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
@@ -203,122 +335,5 @@ function AccountsPage() {
         </DialogContent>
       </Dialog>
     </AppLayout>
-  );
-}
-
-function AccountDialog({
-  editing,
-  onClose,
-  onSave,
-}: {
-  editing: { id?: string } | null;
-  onClose: () => void;
-  onSave: (data: {
-    name: string;
-    institution: string;
-    type: AccountType;
-    openingBalance: number;
-    currentBalance: number;
-    includeInNetWorth: boolean;
-    active: boolean;
-  }) => void;
-}) {
-  const { state } = useFinance();
-  const existing = editing?.id ? state.accounts.find((a) => a.id === editing.id) : null;
-  const [name, setName] = useState(existing?.name || "");
-  const [institution, setInstitution] = useState(existing?.institution || "");
-  const [type, setType] = useState<AccountType>(existing?.type || "checking");
-  const [balance, setBalance] = useState(existing?.currentBalance || 0);
-  const [includeInNetWorth, setIncludeInNetWorth] = useState(existing?.includeInNetWorth ?? true);
-
-  return (
-    <Dialog open={!!editing} onOpenChange={(v) => !v && onClose()}>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>{editing?.id ? "Edit Account" : "Add Account"}</DialogTitle>
-          <DialogDescription>Record a financial account and its current balance.</DialogDescription>
-        </DialogHeader>
-        <div className="grid gap-4">
-          <div className="space-y-1.5">
-            <Label className="text-xs font-medium">Account Nickname *</Label>
-            <Input
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              placeholder="e.g. Everyday Checking"
-            />
-          </div>
-          <div className="space-y-1.5">
-            <Label className="text-xs font-medium">Institution</Label>
-            <Input
-              value={institution}
-              onChange={(e) => setInstitution(e.target.value)}
-              placeholder="e.g. First National"
-            />
-          </div>
-          <div className="grid grid-cols-2 gap-3">
-            <div className="space-y-1.5">
-              <Label className="text-xs font-medium">Type</Label>
-              <Select value={type} onValueChange={(v) => setType(v as AccountType)}>
-                <SelectTrigger>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {Object.entries(TYPE_LABELS).map(([k, v]) => (
-                    <SelectItem key={k} value={k}>
-                      {v}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="space-y-1.5">
-              <Label className="text-xs font-medium">
-                {editing?.id ? "Current Balance" : "Opening Balance"} *
-              </Label>
-              <Input
-                type="number"
-                step="0.01"
-                value={balance ? balance / 100 : ""}
-                onChange={(e) => setBalance(Math.round((parseFloat(e.target.value) || 0) * 100))}
-                placeholder="0.00"
-              />
-            </div>
-          </div>
-          <label className="flex items-center gap-2 text-sm">
-            <input
-              type="checkbox"
-              checked={includeInNetWorth}
-              onChange={(e) => setIncludeInNetWorth(e.target.checked)}
-              className="size-4 rounded border-input"
-            />
-            Include in net worth
-          </label>
-        </div>
-        <DialogFooter>
-          <Button variant="outline" onClick={onClose}>
-            Cancel
-          </Button>
-          <Button
-            onClick={() => {
-              if (!name) {
-                toast.error("Enter an account name");
-                return;
-              }
-              onSave({
-                name,
-                institution,
-                type,
-                openingBalance: existing?.openingBalance ?? balance,
-                currentBalance: balance,
-                includeInNetWorth,
-                active: existing?.active ?? true,
-              });
-            }}
-          >
-            Save
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
   );
 }
