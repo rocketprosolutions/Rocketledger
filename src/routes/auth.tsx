@@ -67,14 +67,21 @@ function AuthPage() {
     <div className="flex min-h-screen items-center justify-center bg-gradient-to-br from-sidebar via-background to-sidebar p-4">
       <div className="w-full max-w-md">
         <div className="mb-8 flex flex-col items-center text-center">
-          <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-primary text-primary-foreground shadow-lg">
-            <Sparkles className="h-7 w-7" />
+          <div className="mb-4 flex h-20 w-20 items-center justify-center rounded-2xl bg-black p-1 shadow-xl ring-2 ring-primary/40">
+            <img
+              src="https://vibe.filesafe.space/1794182658360137575/attachments/d29d9ef2-5962-48b4-83c7-0f781e561bd5.jpg"
+              alt="RocketPro Solutions"
+              className="h-full w-full rounded-xl object-contain"
+            />
           </div>
           <h1 className="font-display text-3xl font-bold tracking-tight text-foreground">
-            RocketLedger
+            RocketPro
           </h1>
+          <p className="mt-1 text-xs font-semibold uppercase tracking-widest text-primary">
+            Launching Businesses To Orbit
+          </p>
           <p className="mt-2 text-sm text-muted-foreground">
-            Your private financial life, all in one place.
+            Your private financial command center, all in one place.
           </p>
         </div>
 

@@ -81,16 +81,18 @@ export function AppLayout({
           mobileOpen ? "translate-x-0" : "-translate-x-full",
         )}
       >
-        <div className="flex h-16 items-center gap-2 border-b border-sidebar-border px-5">
-          <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary text-primary-foreground">
-            <Sparkles className="h-5 w-5" />
-          </div>
-          <div>
-            <div className="font-display text-base font-bold leading-tight text-sidebar-foreground">
-              RocketLedger
+        <div className="flex h-16 items-center gap-2.5 border-b border-sidebar-border px-4">
+          <img
+            src="https://vibe.filesafe.space/1794182658360137575/attachments/d29d9ef2-5962-48b4-83c7-0f781e561bd5.jpg"
+            alt="RocketPro Solutions Logo"
+            className="h-10 w-10 shrink-0 rounded-lg object-contain bg-black p-0.5 shadow-sm border border-sidebar-border"
+          />
+          <div className="min-w-0 flex-1">
+            <div className="truncate font-display text-sm font-extrabold tracking-tight text-sidebar-foreground">
+              RocketPro
             </div>
-            <div className="text-[10px] uppercase tracking-wider text-muted-foreground">
-              Personal Finance
+            <div className="truncate text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+              Launching to Orbit
             </div>
           </div>
         </div>

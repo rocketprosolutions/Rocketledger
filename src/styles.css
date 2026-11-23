@@ -57,85 +57,94 @@
 
 :root {
   --radius: 0.75rem;
-  --background: oklch(0.985 0.004 240);
-  --foreground: oklch(0.21 0.03 256);
+  /* Light theme: Crisp orbital white/slate with deep cosmic navy and vibrant electric cosmic-blue & rocket-orange accents */
+  --background: oklch(0.985 0.008 250);
+  --foreground: oklch(0.18 0.05 260);
   --card: oklch(1 0 0);
-  --card-foreground: oklch(0.21 0.03 256);
+  --card-foreground: oklch(0.18 0.05 260);
   --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.21 0.03 256);
-  --primary: oklch(0.32 0.05 256);
-  --primary-foreground: oklch(0.98 0.003 240);
-  --secondary: oklch(0.96 0.006 240);
-  --secondary-foreground: oklch(0.32 0.05 256);
-  --muted: oklch(0.96 0.006 240);
-  --muted-foreground: oklch(0.52 0.02 256);
-  --accent: oklch(0.94 0.04 160);
-  --accent-foreground: oklch(0.27 0.06 162);
+  --popover-foreground: oklch(0.18 0.05 260);
+  /* Primary: Cosmic deep navy / electric blue */
+  --primary: oklch(0.48 0.22 258);
+  --primary-foreground: oklch(0.99 0 0);
+  --secondary: oklch(0.95 0.015 255);
+  --secondary-foreground: oklch(0.24 0.08 260);
+  --muted: oklch(0.95 0.012 255);
+  --muted-foreground: oklch(0.5 0.04 255);
+  /* Accent: Sky / cyan galaxy glow */
+  --accent: oklch(0.93 0.04 235);
+  --accent-foreground: oklch(0.3 0.15 245);
   --destructive: oklch(0.58 0.22 25);
-  --destructive-foreground: oklch(0.98 0.003 240);
-  --border: oklch(0.91 0.01 240);
-  --input: oklch(0.91 0.01 240);
-  --ring: oklch(0.55 0.13 162);
-  --success: oklch(0.6 0.13 162);
-  --success-foreground: oklch(0.98 0.003 240);
-  --warning: oklch(0.75 0.16 70);
-  --warning-foreground: oklch(0.25 0.05 70);
-  --info: oklch(0.6 0.12 240);
-  --info-foreground: oklch(0.98 0.003 240);
-  --chart-1: oklch(0.6 0.13 162);
-  --chart-2: oklch(0.62 0.18 256);
-  --chart-3: oklch(0.75 0.16 70);
-  --chart-4: oklch(0.65 0.2 25);
-  --chart-5: oklch(0.6 0.2 305);
-  --sidebar: oklch(0.99 0.003 240);
-  --sidebar-foreground: oklch(0.21 0.03 256);
-  --sidebar-primary: oklch(0.32 0.05 256);
-  --sidebar-primary-foreground: oklch(0.98 0.003 240);
-  --sidebar-accent: oklch(0.95 0.01 240);
-  --sidebar-accent-foreground: oklch(0.32 0.05 256);
-  --sidebar-border: oklch(0.91 0.01 240);
-  --sidebar-ring: oklch(0.55 0.13 162);
+  --destructive-foreground: oklch(0.99 0 0);
+  --border: oklch(0.91 0.015 255);
+  --input: oklch(0.91 0.015 255);
+  --ring: oklch(0.58 0.23 255);
+  /* Semantic tokens matching the rocket plume & cosmic nebula */
+  --success: oklch(0.62 0.18 155);
+  --success-foreground: oklch(0.99 0 0);
+  --warning: oklch(0.72 0.19 55); /* Rocket thrust amber/orange */
+  --warning-foreground: oklch(0.22 0.08 55);
+  --info: oklch(0.6 0.2 245); /* Galaxy blue */
+  --info-foreground: oklch(0.99 0 0);
+  /* Chart colors derived from cosmic blue, electric indigo, rocket thrust amber, neon cyan, cosmic violet */
+  --chart-1: oklch(0.58 0.23 255); /* Electric cosmic blue */
+  --chart-2: oklch(0.72 0.2 55); /* Rocket flame orange */
+  --chart-3: oklch(0.7 0.15 210); /* Nebula cyan */
+  --chart-4: oklch(0.58 0.2 295); /* Deep space violet */
+  --chart-5: oklch(0.62 0.18 155); /* Orbit green */
+  --sidebar: oklch(0.99 0.005 250);
+  --sidebar-foreground: oklch(0.18 0.05 260);
+  --sidebar-primary: oklch(0.48 0.22 258);
+  --sidebar-primary-foreground: oklch(0.99 0 0);
+  --sidebar-accent: oklch(0.94 0.02 255);
+  --sidebar-accent-foreground: oklch(0.22 0.08 260);
+  --sidebar-border: oklch(0.91 0.015 255);
+  --sidebar-ring: oklch(0.58 0.23 255);
 }
 
 .dark {
-  --background: oklch(0.16 0.02 256);
-  --foreground: oklch(0.96 0.005 240);
-  --card: oklch(0.21 0.025 256);
-  --card-foreground: oklch(0.96 0.005 240);
-  --popover: oklch(0.21 0.025 256);
-  --popover-foreground: oklch(0.96 0.005 240);
-  --primary: oklch(0.62 0.13 162);
-  --primary-foreground: oklch(0.16 0.02 256);
-  --secondary: oklch(0.27 0.03 256);
-  --secondary-foreground: oklch(0.96 0.005 240);
-  --muted: oklch(0.27 0.03 256);
-  --muted-foreground: oklch(0.68 0.02 256);
-  --accent: oklch(0.3 0.05 162);
-  --accent-foreground: oklch(0.85 0.13 162);
-  --destructive: oklch(0.65 0.2 25);
-  --destructive-foreground: oklch(0.98 0.003 240);
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 12%);
-  --ring: oklch(0.62 0.13 162);
-  --success: oklch(0.65 0.14 162);
-  --success-foreground: oklch(0.16 0.02 256);
-  --warning: oklch(0.78 0.16 70);
-  --warning-foreground: oklch(0.25 0.05 70);
-  --info: oklch(0.65 0.12 240);
-  --info-foreground: oklch(0.16 0.02 256);
-  --chart-1: oklch(0.65 0.14 162);
-  --chart-2: oklch(0.62 0.18 256);
-  --chart-3: oklch(0.78 0.16 70);
-  --chart-4: oklch(0.65 0.2 25);
-  --chart-5: oklch(0.62 0.2 305);
-  --sidebar: oklch(0.19 0.025 256);
-  --sidebar-foreground: oklch(0.96 0.005 240);
-  --sidebar-primary: oklch(0.62 0.13 162);
-  --sidebar-primary-foreground: oklch(0.16 0.02 256);
-  --sidebar-accent: oklch(0.27 0.03 256);
-  --sidebar-accent-foreground: oklch(0.96 0.005 240);
-  --sidebar-border: oklch(1 0 0 / 10%);
-  --sidebar-ring: oklch(0.62 0.13 162);
+  /* Dark theme: Deep space obsidian / nebula navy base with electric galaxy blue, orbital white, and rocket exhaust amber */
+  --background: oklch(0.12 0.03 260);
+  --foreground: oklch(0.98 0.005 250);
+  --card: oklch(0.16 0.035 260);
+  --card-foreground: oklch(0.98 0.005 250);
+  --popover: oklch(0.16 0.035 260);
+  --popover-foreground: oklch(0.98 0.005 250);
+  /* Electric galaxy blue primary */
+  --primary: oklch(0.62 0.22 255);
+  --primary-foreground: oklch(0.1 0.03 260);
+  --secondary: oklch(0.22 0.04 260);
+  --secondary-foreground: oklch(0.96 0.01 250);
+  --muted: oklch(0.22 0.035 260);
+  --muted-foreground: oklch(0.7 0.03 255);
+  /* Accent: electric cyan-blue glow */
+  --accent: oklch(0.25 0.06 250);
+  --accent-foreground: oklch(0.88 0.14 240);
+  --destructive: oklch(0.65 0.22 25);
+  --destructive-foreground: oklch(0.98 0 0);
+  --border: oklch(0.28 0.04 260);
+  --input: oklch(0.28 0.04 260);
+  --ring: oklch(0.65 0.22 250);
+  --success: oklch(0.68 0.18 155);
+  --success-foreground: oklch(0.12 0.03 260);
+  --warning: oklch(0.75 0.2 55); /* Rocket plume flame */
+  --warning-foreground: oklch(0.15 0.05 55);
+  --info: oklch(0.68 0.2 245);
+  --info-foreground: oklch(0.12 0.03 260);
+  /* Cosmic palette charts */
+  --chart-1: oklch(0.64 0.23 255); /* Electric cyan-blue */
+  --chart-2: oklch(0.75 0.2 55); /* Rocket flame orange */
+  --chart-3: oklch(0.74 0.16 215); /* Nebula cyan */
+  --chart-4: oklch(0.64 0.22 295); /* Deep cosmic purple */
+  --chart-5: oklch(0.68 0.18 155); /* Orbital emerald */
+  --sidebar: oklch(0.14 0.035 260);
+  --sidebar-foreground: oklch(0.98 0.005 250);
+  --sidebar-primary: oklch(0.62 0.22 255);
+  --sidebar-primary-foreground: oklch(0.1 0.03 260);
+  --sidebar-accent: oklch(0.2 0.045 260);
+  --sidebar-accent-foreground: oklch(0.98 0.005 250);
+  --sidebar-border: oklch(0.24 0.035 260);
+  --sidebar-ring: oklch(0.65 0.22 250);
 }
 
 @layer base {
