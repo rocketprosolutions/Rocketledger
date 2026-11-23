@@ -246,4 +246,9 @@ export interface FinanceState {
   // Ledger-only: ids of ledger entries the user has marked "confirmed".
   // Only confirmed entries affect the running balance.
   confirmedLedgerIds?: string[];
+  // Ledger-only: free-form notes attached to a derived ledger entry, keyed by
+  // the stable ledger entry id (e.g. "income-<id>", "bill-<id>").
+  ledgerNotes?: Record<string, string>;
+  // Ledger-only: user-defined tags attached to a derived ledger entry.
+  ledgerTags?: Record<string, string[]>;
 }

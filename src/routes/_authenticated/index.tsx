@@ -13,6 +13,7 @@ import {
   Calendar as CalIcon,
   AlertCircle,
   CheckCircle2,
+  Hourglass,
 } from "lucide-react";
 import { useFinance } from "@/lib/finance/store";
 import { money, moneyShort, shortDate, daysBetween, todayISO } from "@/lib/finance/money";
@@ -38,6 +39,7 @@ import {
   budgetTotal,
   budgetLineStatus,
 } from "@/lib/finance/selectors";
+import { cashRunwayDays, cashRunwayLabel } from "@/lib/finance/cash-runway";
 import { AppLayout } from "@/components/finance/AppLayout";
 import { StatCard, SectionCard, EmptyState } from "@/components/finance/widgets";
 import {
@@ -132,6 +134,16 @@ function DashboardPage() {
   const dti = debtToIncome(state);
   const ef = emergencyFundCoverage(state);
   const essExp = essentialMonthlyExpenses(state);
+  const runway = cashRunwayDays(state);
+  const runwayLabel = cashRunwayLabel(state);
+  const runwayTone =
+    runway === Infinity
+      ? "positive"
+      : runway >= 90
+        ? "positive"
+        : runway >= 30
+          ? "warning"
+          : "negative";
 
   if (state.accounts.length === 0 && !state.demoMode) {
     return (
@@ -271,7 +283,7 @@ function DashboardPage() {
         </div>
 
         {/* Cash flow row */}
-        <div className="mt-4 grid grid-cols-2 gap-4 lg:grid-cols-4">
+        <div className="mt-4 grid grid-cols-2 gap-4 lg:grid-cols-5">
           <StatCard
             label="Monthly Cash Flow"
             value={money(cashFlow)}
@@ -295,6 +307,13 @@ function DashboardPage() {
             value={`${dti.toFixed(0)}%`}
             tone={dti <= 36 ? "positive" : "warning"}
             icon={<CreditCard className="h-5 w-5" />}
+          />
+          <StatCard
+            label="Cash Runway"
+            value={runwayLabel}
+            tone={runwayTone}
+            icon={<Hourglass className="h-5 w-5" />}
+            sub={runway === Infinity ? "No essential expenses" : `${money(essExp)}/mo burn`}
           />
         </div>
 
@@ -364,6 +383,11 @@ function DashboardPage() {
               <HealthRow label="Savings rate" value={`${sr.toFixed(0)}%`} good={sr >= 20} />
               <HealthRow label="Debt-to-income" value={`${dti.toFixed(0)}%`} good={dti <= 36} />
               <HealthRow label="Emergency fund" value={`${ef.toFixed(1)} mo`} good={ef >= 3} />
+              <HealthRow
+                label="Cash runway"
+                value={runwayLabel}
+                good={runway === Infinity || runway >= 90}
+              />
               <HealthRow
                 label="Budget utilization"
                 value={`${budgetUtilization(state).toFixed(0)}%`}

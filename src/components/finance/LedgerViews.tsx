@@ -2,11 +2,12 @@
 // (detailed table, compact register, grouped-by-day). Shared with the
 // ledger route to keep the route module lean.
 import { useMemo } from "react";
-import { Pencil, Check, CalendarDays, Rows3, LayoutGrid } from "lucide-react";
+import { Pencil, Check, CalendarDays, Rows3, LayoutGrid, StickyNote } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { money, shortDate } from "@/lib/finance/money";
 import { ledgerTypeLabel, type LedgerType, type LedgerEntry } from "@/lib/finance/ledger";
+import { LedgerTags } from "@/components/finance/LedgerNoteTagDialog";
 
 export type ViewMode = "detail" | "compact" | "grouped";
 
@@ -55,6 +56,9 @@ interface RowHandlers {
   onConfirm: (id: string) => void;
   onUnconfirm: (id: string) => void;
   onEdit: (e: LedgerEntry) => void;
+  onNote: (e: LedgerEntry) => void;
+  noteFor: (id: string) => string;
+  tagsFor: (id: string) => string[];
 }
 
 export function ConfirmButton({
@@ -94,6 +98,9 @@ export function DetailView({
   onConfirm,
   onUnconfirm,
   onEdit,
+  onNote,
+  noteFor,
+  tagsFor,
 }: RowHandlers & { entries: LedgerEntry[]; columns: ColumnToggles }) {
   return (
     <div className="-mx-2 overflow-x-auto sm:mx-0">
@@ -117,6 +124,8 @@ export function DetailView({
         <tbody>
           {entries.map((e) => {
             const scheduled = e.settled === false;
+            const tags = tagsFor(e.id);
+            const note = noteFor(e.id);
             return (
               <tr
                 key={e.id}
@@ -144,7 +153,22 @@ export function DetailView({
                   </td>
                 )}
                 {columns.description && (
-                  <td className="px-2 py-2 font-medium text-foreground">{e.description}</td>
+                  <td className="px-2 py-2 font-medium text-foreground">
+                    <div className="flex items-center gap-1.5">
+                      <span>{e.description}</span>
+                      {note && (
+                        <StickyNote
+                          className="h-3 w-3 shrink-0 text-warning"
+                          aria-label="Has note"
+                        />
+                      )}
+                    </div>
+                    {tags.length > 0 && (
+                      <div className="mt-1">
+                        <LedgerTags tags={tags} />
+                      </div>
+                    )}
+                  </td>
                 )}
                 {columns.category && (
                   <td className="px-2 py-2 text-muted-foreground">{e.category}</td>
@@ -170,17 +194,28 @@ export function DetailView({
                   </td>
                 )}
                 <td className="whitespace-nowrap px-2 py-2 text-right">
-                  {e.type !== "opening" && e.type !== "adjustment" && (
+                  <div className="flex items-center justify-end gap-0.5">
                     <Button
                       size="icon"
                       variant="ghost"
                       className="h-7 w-7"
-                      onClick={() => onEdit(e)}
-                      title="Edit / Delete"
+                      onClick={() => onNote(e)}
+                      title="Note & tags"
                     >
-                      <Pencil className="h-3.5 w-3.5" />
+                      <StickyNote className="h-3.5 w-3.5" />
                     </Button>
-                  )}
+                    {e.type !== "opening" && e.type !== "adjustment" && (
+                      <Button
+                        size="icon"
+                        variant="ghost"
+                        className="h-7 w-7"
+                        onClick={() => onEdit(e)}
+                        title="Edit / Delete"
+                      >
+                        <Pencil className="h-3.5 w-3.5" />
+                      </Button>
+                    )}
+                  </div>
                 </td>
               </tr>
             );
@@ -205,46 +240,70 @@ export function CompactView({
   onConfirm,
   onUnconfirm,
   onEdit,
+  onNote,
+  noteFor,
+  tagsFor,
 }: RowHandlers & { entries: LedgerEntry[] }) {
   return (
     <div className="divide-y divide-border/60">
-      {entries.map((e) => (
-        <div
-          key={e.id}
-          className={`flex items-center gap-2 py-2 ${e.confirmed ? "" : "opacity-60"}`}
-        >
-          <ConfirmButton
-            confirmed={!!e.confirmed}
-            onConfirm={() => onConfirm(e.id)}
-            onUnconfirm={() => onUnconfirm(e.id)}
-          />
-          <div className="min-w-0 flex-1">
-            <div className="flex items-center gap-2">
-              <span className="truncate font-medium text-foreground">{e.description}</span>
-              <Badge variant="secondary" className={`shrink-0 text-[9px] ${TYPE_BADGE[e.type]}`}>
-                {ledgerTypeLabel(e.type)}
-              </Badge>
+      {entries.map((e) => {
+        const tags = tagsFor(e.id);
+        const note = noteFor(e.id);
+        return (
+          <div
+            key={e.id}
+            className={`flex items-center gap-2 py-2 ${e.confirmed ? "" : "opacity-60"}`}
+          >
+            <ConfirmButton
+              confirmed={!!e.confirmed}
+              onConfirm={() => onConfirm(e.id)}
+              onUnconfirm={() => onUnconfirm(e.id)}
+            />
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center gap-2">
+                <span className="truncate font-medium text-foreground">{e.description}</span>
+                {note && (
+                  <StickyNote className="h-3 w-3 shrink-0 text-warning" aria-label="Has note" />
+                )}
+                <Badge variant="secondary" className={`shrink-0 text-[9px] ${TYPE_BADGE[e.type]}`}>
+                  {ledgerTypeLabel(e.type)}
+                </Badge>
+              </div>
+              <div className="truncate text-xs text-muted-foreground">
+                {shortDate(e.date)} · {e.accountName ?? "—"}
+              </div>
+              {tags.length > 0 && (
+                <div className="mt-1">
+                  <LedgerTags tags={tags} />
+                </div>
+              )}
             </div>
-            <div className="truncate text-xs text-muted-foreground">
-              {shortDate(e.date)} · {e.accountName ?? "—"}
+            <div className="shrink-0 text-right tabular-nums">
+              <AmountCell e={e} />
             </div>
-          </div>
-          <div className="shrink-0 text-right tabular-nums">
-            <AmountCell e={e} />
-          </div>
-          {e.type !== "opening" && e.type !== "adjustment" && (
             <Button
               size="icon"
               variant="ghost"
               className="h-7 w-7 shrink-0"
-              onClick={() => onEdit(e)}
-              title="Edit / Delete"
+              onClick={() => onNote(e)}
+              title="Note & tags"
             >
-              <Pencil className="h-3.5 w-3.5" />
+              <StickyNote className="h-3.5 w-3.5" />
             </Button>
-          )}
-        </div>
-      ))}
+            {e.type !== "opening" && e.type !== "adjustment" && (
+              <Button
+                size="icon"
+                variant="ghost"
+                className="h-7 w-7 shrink-0"
+                onClick={() => onEdit(e)}
+                title="Edit / Delete"
+              >
+                <Pencil className="h-3.5 w-3.5" />
+              </Button>
+            )}
+          </div>
+        );
+      })}
     </div>
   );
 }
@@ -254,6 +313,9 @@ export function GroupedView({
   onConfirm,
   onUnconfirm,
   onEdit,
+  onNote,
+  noteFor,
+  tagsFor,
 }: RowHandlers & { entries: LedgerEntry[] }) {
   const byDay = useMemo(() => {
     const m = new Map<string, LedgerEntry[]>();
@@ -276,36 +338,62 @@ export function GroupedView({
             <span className="text-xs text-muted-foreground">{dayEntries.length} entries</span>
           </div>
           <div className="divide-y divide-border/60">
-            {dayEntries.map((e) => (
-              <div
-                key={e.id}
-                className={`flex items-center gap-2 py-2 ${e.confirmed ? "" : "opacity-60"}`}
-              >
-                <ConfirmButton
-                  confirmed={!!e.confirmed}
-                  onConfirm={() => onConfirm(e.id)}
-                  onUnconfirm={() => onUnconfirm(e.id)}
-                />
-                <div className="min-w-0 flex-1">
-                  <div className="truncate font-medium text-foreground">{e.description}</div>
-                  <div className="truncate text-xs text-muted-foreground">{e.category}</div>
-                </div>
-                <div className="shrink-0 text-right tabular-nums">
-                  <AmountCell e={e} />
-                </div>
-                {e.type !== "opening" && e.type !== "adjustment" && (
+            {dayEntries.map((e) => {
+              const tags = tagsFor(e.id);
+              const note = noteFor(e.id);
+              return (
+                <div
+                  key={e.id}
+                  className={`flex items-center gap-2 py-2 ${e.confirmed ? "" : "opacity-60"}`}
+                >
+                  <ConfirmButton
+                    confirmed={!!e.confirmed}
+                    onConfirm={() => onConfirm(e.id)}
+                    onUnconfirm={() => onUnconfirm(e.id)}
+                  />
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-1.5">
+                      <span className="truncate font-medium text-foreground">{e.description}</span>
+                      {note && (
+                        <StickyNote
+                          className="h-3 w-3 shrink-0 text-warning"
+                          aria-label="Has note"
+                        />
+                      )}
+                    </div>
+                    <div className="truncate text-xs text-muted-foreground">{e.category}</div>
+                    {tags.length > 0 && (
+                      <div className="mt-1">
+                        <LedgerTags tags={tags} />
+                      </div>
+                    )}
+                  </div>
+                  <div className="shrink-0 text-right tabular-nums">
+                    <AmountCell e={e} />
+                  </div>
                   <Button
                     size="icon"
                     variant="ghost"
                     className="h-7 w-7 shrink-0"
-                    onClick={() => onEdit(e)}
-                    title="Edit / Delete"
+                    onClick={() => onNote(e)}
+                    title="Note & tags"
                   >
-                    <Pencil className="h-3.5 w-3.5" />
+                    <StickyNote className="h-3.5 w-3.5" />
                   </Button>
-                )}
-              </div>
-            ))}
+                  {e.type !== "opening" && e.type !== "adjustment" && (
+                    <Button
+                      size="icon"
+                      variant="ghost"
+                      className="h-7 w-7 shrink-0"
+                      onClick={() => onEdit(e)}
+                      title="Edit / Delete"
+                    >
+                      <Pencil className="h-3.5 w-3.5" />
+                    </Button>
+                  )}
+                </div>
+              );
+            })}
           </div>
         </div>
       ))}

@@ -37,7 +37,9 @@ import {
 } from "@/lib/finance/ledger-confirm";
 import { AppLayout } from "@/components/finance/AppLayout";
 import { LedgerEditDialog } from "@/components/finance/LedgerEditDialog";
+import { LedgerNoteTagDialog } from "@/components/finance/LedgerNoteTagDialog";
 import { StatCard, SectionCard, EmptyState } from "@/components/finance/widgets";
+import { getLedgerNote, getLedgerTags } from "@/lib/finance/ledger-notes";
 import {
   QuickAddIncome,
   QuickAddExpense,
@@ -128,6 +130,7 @@ function LedgerPage() {
   const [addGoal, setAddGoal] = useState(false);
 
   const [editingEntry, setEditingEntry] = useState<LedgerEntry | null>(null);
+  const [noteEntry, setNoteEntry] = useState<LedgerEntry | null>(null);
 
   const allEntries = useMemo(() => withRunningBalances(state, buildLedger(state)), [state]);
   const filtered = useMemo(() => {
@@ -230,6 +233,9 @@ function LedgerPage() {
     onConfirm,
     onUnconfirm,
     onEdit: setEditingEntry,
+    onNote: setNoteEntry,
+    noteFor: (id: string) => getLedgerNote(state, id),
+    tagsFor: (id: string) => getLedgerTags(state, id),
   };
 
   return (
@@ -491,6 +497,7 @@ function LedgerPage() {
       </div>
 
       <LedgerEditDialog entry={editingEntry} onClose={() => setEditingEntry(null)} />
+      <LedgerNoteTagDialog entry={noteEntry} onClose={() => setNoteEntry(null)} />
     </AppLayout>
   );
 }
