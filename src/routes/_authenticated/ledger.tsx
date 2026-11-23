@@ -12,6 +12,7 @@ import {
   ArrowLeftRight,
   CreditCard,
   PiggyBank,
+  Pencil,
 } from "lucide-react";
 import { useFinance } from "@/lib/finance/store";
 import { money, shortDate, todayISO } from "@/lib/finance/money";
@@ -22,8 +23,10 @@ import {
   ledgerSummary,
   ledgerTypeLabel,
   type LedgerType,
+  type LedgerEntry,
 } from "@/lib/finance/ledger";
 import { AppLayout } from "@/components/finance/AppLayout";
+import { LedgerEditDialog } from "@/components/finance/LedgerEditDialog";
 import { StatCard, SectionCard, EmptyState } from "@/components/finance/widgets";
 import {
   QuickAddIncome,
@@ -105,6 +108,9 @@ function LedgerPage() {
   const [addTransfer, setAddTransfer] = useState(false);
   const [addDebt, setAddDebt] = useState(false);
   const [addGoal, setAddGoal] = useState(false);
+
+  // Per-row edit/delete state
+  const [editingEntry, setEditingEntry] = useState<LedgerEntry | null>(null);
 
   const allEntries = useMemo(() => withRunningBalances(state, buildLedger(state)), [state]);
   const filtered = useMemo(() => {
@@ -282,6 +288,7 @@ function LedgerPage() {
                     <th className="px-2 py-2 text-right font-medium">In</th>
                     <th className="px-2 py-2 text-right font-medium">Out</th>
                     <th className="px-2 py-2 text-right font-medium">Balance</th>
+                    <th className="px-2 py-2 text-right font-medium">Actions</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -313,6 +320,21 @@ function LedgerPage() {
                         <td className="whitespace-nowrap px-2 py-2 text-right tabular-nums font-medium text-foreground">
                           {e.runningBalance !== null ? money(e.runningBalance) : "—"}
                         </td>
+                        <td className="whitespace-nowrap px-2 py-2 text-right">
+                          {e.type !== "opening" && e.type !== "adjustment" && (
+                            <div className="flex justify-end gap-0.5">
+                              <Button
+                                size="icon"
+                                variant="ghost"
+                                className="h-7 w-7"
+                                onClick={() => setEditingEntry(e)}
+                                title="Edit / Delete"
+                              >
+                                <Pencil className="h-3.5 w-3.5" />
+                              </Button>
+                            </div>
+                          )}
+                        </td>
                       </tr>
                     );
                   })}
@@ -327,6 +349,8 @@ function LedgerPage() {
           )}
         </SectionCard>
       </div>
+
+      <LedgerEditDialog entry={editingEntry} onClose={() => setEditingEntry(null)} />
     </AppLayout>
   );
 }

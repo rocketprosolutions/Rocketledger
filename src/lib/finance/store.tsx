@@ -687,6 +687,10 @@ interface FinanceContextValue {
   deleteTaxPayment: (id: string) => void;
   // Transfers
   addTransfer: (t: Omit<Transfer, "id" | "createdAt">) => void;
+  updateTransfer: (id: string, patch: Partial<Transfer>) => void;
+  deleteTransfer: (id: string) => void;
+  deleteDebtPayment: (id: string) => void;
+  deleteSavingsContribution: (id: string) => void;
   // Preferences
   updatePreferences: (patch: Partial<UserPreferences>) => void;
   // Data
@@ -1028,6 +1032,87 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
           return a;
         });
         return { ...s, transfers: [...s.transfers, transfer], accounts };
+      }),
+    updateTransfer: (id, patch) =>
+      setState((s) => {
+        const old = s.transfers.find((x) => x.id === id);
+        if (!old) return s;
+        const next = { ...old, ...patch };
+        let accounts = s.accounts;
+        // Reverse old effect
+        accounts = accounts.map((a) => {
+          if (a.id === old.fromAccountId)
+            return { ...a, currentBalance: a.currentBalance + old.amount, updatedAt: stamp() };
+          if (a.id === old.toAccountId)
+            return { ...a, currentBalance: a.currentBalance - old.amount, updatedAt: stamp() };
+          return a;
+        });
+        // Apply new effect
+        accounts = accounts.map((a) => {
+          if (a.id === next.fromAccountId)
+            return { ...a, currentBalance: a.currentBalance - next.amount, updatedAt: stamp() };
+          if (a.id === next.toAccountId)
+            return { ...a, currentBalance: a.currentBalance + next.amount, updatedAt: stamp() };
+          return a;
+        });
+        return { ...s, transfers: s.transfers.map((x) => (x.id === id ? next : x)), accounts };
+      }),
+    deleteTransfer: (id) =>
+      setState((s) => {
+        const t = s.transfers.find((x) => x.id === id);
+        if (!t) return s;
+        const accounts = s.accounts.map((a) => {
+          if (a.id === t.fromAccountId)
+            return { ...a, currentBalance: a.currentBalance + t.amount, updatedAt: stamp() };
+          if (a.id === t.toAccountId)
+            return { ...a, currentBalance: a.currentBalance - t.amount, updatedAt: stamp() };
+          return a;
+        });
+        return { ...s, transfers: s.transfers.filter((x) => x.id !== id), accounts };
+      }),
+    deleteDebtPayment: (id) =>
+      setState((s) => {
+        const p = s.debtPayments.find((x) => x.id === id);
+        if (!p) return s;
+        let accounts = s.accounts;
+        const debitAcc = accounts.find((a) => a.type === "checking" && a.active);
+        if (debitAcc)
+          accounts = accounts.map((a) =>
+            a.id === debitAcc.id
+              ? { ...a, currentBalance: a.currentBalance + p.amount, updatedAt: stamp() }
+              : a,
+          );
+        const debts = s.debts.map((d) =>
+          d.id === p.debtId
+            ? { ...d, currentBalance: d.currentBalance + p.principal, updatedAt: stamp() }
+            : d,
+        );
+        return {
+          ...s,
+          debts,
+          debtPayments: s.debtPayments.filter((x) => x.id !== id),
+          accounts,
+        };
+      }),
+    deleteSavingsContribution: (id) =>
+      setState((s) => {
+        const c = s.savingsContributions.find((x) => x.id === id);
+        if (!c) return s;
+        const goals = s.goals.map((g) =>
+          g.id === c.goalId
+            ? {
+                ...g,
+                currentAmount: Math.max(0, g.currentAmount - c.amount),
+                heldAmount: Math.max(0, g.heldAmount - c.amount),
+                updatedAt: stamp(),
+              }
+            : g,
+        );
+        return {
+          ...s,
+          goals,
+          savingsContributions: s.savingsContributions.filter((x) => x.id !== id),
+        };
       }),
 
     updatePreferences: (patch) =>
