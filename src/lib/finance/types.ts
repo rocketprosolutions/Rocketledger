@@ -243,4 +243,7 @@ export interface FinanceState {
   transfers: Transfer[];
   preferences: UserPreferences;
   demoMode: boolean;
+  // Ledger-only: ids of ledger entries the user has marked "confirmed".
+  // Only confirmed entries affect the running balance.
+  confirmedLedgerIds?: string[];
 }

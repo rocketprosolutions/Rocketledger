@@ -35,8 +35,9 @@ export interface LedgerEntry {
   amount: number; // absolute magnitude (always >= 0)
   refId: string; // id of the source record
   runningBalance: number | null; // per-account running balance (filled when replayed)
-  netRunningBalance?: number | null; // cumulative net balance across all settled entries
+  netRunningBalance?: number | null; // cumulative net balance across all confirmed entries
   settled?: boolean; // false for scheduled (unpaid) bills / expected income — shown but not counted in balances/totals
+  confirmed?: boolean; // true when the user has confirmed this row (only confirmed rows move the running balance)
 }
 
 const TYPE_META: Record<LedgerType, { label: string; sign: "in" | "out" | "neutral" }> = {
@@ -274,21 +275,25 @@ export function buildLedger(state: FinanceState): LedgerEntry[] {
 }
 
 /**
- * Replay the ledger per account to compute running balances. The opening
- * balance entry seeds each account; subsequent entries adjust it. Entries
- * with no accountId (debt/tax payments debiting the default checking
- * account) are attributed to the first active checking account if one
- * exists, so they still affect a running balance.
+ * Replay the ledger to compute running balances.
+ *
+ * Per-account balance: seeded by each account's opening balance, then adjusted
+ * by confirmed entries on that account.
+ *
+ * Net running balance: starts at 0 and only grows as the user CONFIRMS each
+ * row. Unconfirmed rows are visible but do not move the balance, so the user
+ * must mark each transaction as entered/confirmed before it adjusts the
+ * running balance. Opening-balance rows are auto-confirmed (they seed a real
+ * balance). Scheduled (unsettled) rows are excluded from the balance entirely.
+ *
+ * Entries with no accountId (debt/tax payments debiting the default checking
+ * account) are attributed to the first active checking account if one exists.
  */
 export function withRunningBalances(state: FinanceState, entries: LedgerEntry[]): LedgerEntry[] {
   const balances = new Map<string, number>();
   const defaultChecking = state.accounts.find((a) => a.type === "checking" && a.active);
-  // Seed the cumulative running balance with the sum of every account's
-  // opening balance so the column reflects real money (not 0). Opening
-  // entries are sorted first chronologically and add their delta to `net`,
-  // so by the time real transactions arrive the balance already equals the
-  // total starting position. Transfers net to zero (in + out). Scheduled
-  // (unsettled) entries have delta 0 and don't move it.
+  const confirmedSet = new Set(state.confirmedLedgerIds ?? []);
+  const isConfirmed = (id: string) => id.startsWith("opening-") || confirmedSet.has(id);
   let net = 0;
 
   return entries.map((e) => {
@@ -296,28 +301,25 @@ export function withRunningBalances(state: FinanceState, entries: LedgerEntry[])
     if (!accId && (e.type === "debt-payment" || e.type === "tax")) {
       accId = defaultChecking?.id ?? null;
     }
+    const confirmed = isConfirmed(e.id);
     // Per-account running balance
     let perAcct: number | null = null;
     if (accId) {
       const prev = balances.get(accId) ?? 0;
-      const next = e.type === "opening" ? e.delta : e.settled === false ? prev : prev + e.delta;
+      const next =
+        e.type === "opening" ? e.delta : !confirmed || e.settled === false ? prev : prev + e.delta;
       balances.set(accId, next);
       perAcct = next;
     }
-    // Cumulative running balance: opening entries seed it, settled entries
-    // adjust it (expenses/ bills/ debt reduce; income increases), adjustments
-    // are informational only. Scheduled (unpaid) bills are projected
-    // outflows — they reduce the projected balance so the column reflects
-    // upcoming obligations. Expected (unreceived) income is NOT counted
-    // until it arrives, giving a conservative projected-cash view.
-    if (e.type !== "adjustment" && e.settled !== false) {
+    // Net running balance: only confirmed + settled entries move it.
+    if (confirmed && e.type !== "adjustment" && e.type !== "opening" && e.settled !== false) {
       net += e.delta;
-    }
-    if (e.type === "bill" && e.settled === false) {
-      net -= e.amount;
+    } else if (confirmed && e.type === "opening") {
+      net += e.delta;
     }
     return {
       ...e,
+      confirmed,
       runningBalance: perAcct,
       netRunningBalance: net,
       accountId: accId ?? e.accountId,
@@ -348,7 +350,8 @@ export function ledgerSummary(entries: LedgerEntry[]): LedgerSummary {
 /** Filter helper for the ledger page. */
 export interface LedgerFilters {
   account?: string; // "all" or account id
-  type?: LedgerType | "all";
+  types?: LedgerType[]; // empty/undefined = all
+  confirmed?: boolean | "all"; // true = only confirmed, false = only unconfirmed, "all" = both
   search?: string;
   from?: string; // ISO date
   to?: string; // ISO date
@@ -357,7 +360,9 @@ export interface LedgerFilters {
 export function filterLedger(entries: LedgerEntry[], f: LedgerFilters): LedgerEntry[] {
   return entries.filter((e) => {
     if (f.account && f.account !== "all" && e.accountId !== f.account) return false;
-    if (f.type && f.type !== "all" && e.type !== f.type) return false;
+    if (f.types && f.types.length && !f.types.includes(e.type)) return false;
+    if (f.confirmed === true && !e.confirmed) return false;
+    if (f.confirmed === false && e.confirmed) return false;
     if (f.search) {
       const q = f.search.toLowerCase();
       const hay = `${e.description} ${e.category} ${e.accountName ?? ""}`.toLowerCase();

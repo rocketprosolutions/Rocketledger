@@ -141,6 +141,7 @@ export function emptyState(): FinanceState {
     transfers: [],
     preferences: DEFAULT_PREFS,
     demoMode: false,
+    confirmedLedgerIds: [],
   };
 }
 
