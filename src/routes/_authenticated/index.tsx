@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState, useMemo } from "react";
 import {
   Wallet,
@@ -58,6 +58,16 @@ import {
 } from "@/lib/finance/dashboard-config";
 import { AppLayout } from "@/components/finance/AppLayout";
 import { StatCard, SectionCard, EmptyState } from "@/components/finance/widgets";
+import { DashboardLinkCard } from "@/components/finance/DashboardLinkCard";
+import {
+  SavingsCard,
+  NetWorthCard,
+  CashFlowCard,
+  IncomeAfterExpensesCard,
+  SavingsRateCard,
+  DebtToIncomeCard,
+  CashRunwayCard,
+} from "@/components/finance/DashboardCards";
 import {
   IncomeExpenseBar,
   CategoryDonut,
@@ -260,7 +270,11 @@ function DashboardPage() {
         {/* Primary stats */}
         <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
           {cardVisible("cash") && (
-            <div data-tour="dash-cash">
+            <Link
+              to="/accounts"
+              data-tour="dash-cash"
+              className="block transition-transform hover:-translate-y-0.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background rounded-xl"
+            >
               <StatCard
                 label="Available Cash"
                 value={money(cash)}
@@ -272,116 +286,97 @@ function DashboardPage() {
                     : `${state.accounts.filter((a) => ["checking", "savings", "cash"].includes(a.type) && a.active).length} liquid accounts`
                 }
               />
-            </div>
+            </Link>
           )}
           {cardVisible("income") && (
-            <StatCard
-              label="Monthly Income"
-              value={money(inc.received)}
-              tone="positive"
-              icon={<TrendingUp className="h-5 w-5" />}
-              sub={`Expected: ${money(inc.expected)}`}
-            />
+            <Link
+              to="/income"
+              className="block transition-transform hover:-translate-y-0.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background rounded-xl"
+            >
+              <StatCard
+                label="Monthly Income"
+                value={money(inc.received)}
+                tone="positive"
+                icon={<TrendingUp className="h-5 w-5" />}
+                sub={`Expected: ${money(inc.expected)}`}
+              />
+            </Link>
           )}
           {cardVisible("expenses") && (
-            <StatCard
-              label="Monthly Expenses"
-              value={money(exp)}
-              tone="negative"
-              icon={<TrendingDown className="h-5 w-5" />}
-              sub={`Budget: ${money(budgetTotal(budget))}`}
-            />
+            <Link
+              to="/expenses"
+              className="block transition-transform hover:-translate-y-0.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background rounded-xl"
+            >
+              <StatCard
+                label="Monthly Expenses"
+                value={money(exp)}
+                tone="negative"
+                icon={<TrendingDown className="h-5 w-5" />}
+                sub={`Budget: ${money(budgetTotal(budget))}`}
+              />
+            </Link>
           )}
           {cardVisible("remainingBudget") && (
-            <StatCard
-              label="Remaining Budget"
-              value={money(remainingBudget)}
-              tone={remainingBudget >= 0 ? "positive" : "negative"}
-              icon={<PiggyBank className="h-5 w-5" />}
-              sub={`${budgetUtilization(state).toFixed(0)}% used`}
-            />
+            <Link
+              to="/budget"
+              className="block transition-transform hover:-translate-y-0.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background rounded-xl"
+            >
+              <StatCard
+                label="Remaining Budget"
+                value={money(remainingBudget)}
+                tone={remainingBudget >= 0 ? "positive" : "negative"}
+                icon={<PiggyBank className="h-5 w-5" />}
+                sub={`${budgetUtilization(state).toFixed(0)}% used`}
+              />
+            </Link>
           )}
         </div>
 
         <div className="mt-4 grid grid-cols-2 gap-4 lg:grid-cols-4">
           {cardVisible("upcomingBills") && (
-            <StatCard
-              label="Upcoming Bills"
-              value={money(upcoming.reduce((s, b) => s + b.amountDue, 0))}
-              tone="warning"
-              icon={<Receipt className="h-5 w-5" />}
-              sub={`${upcoming.length} due in 30 days`}
-            />
+            <Link
+              to="/bills"
+              className="block transition-transform hover:-translate-y-0.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background rounded-xl"
+            >
+              <StatCard
+                label="Upcoming Bills"
+                value={money(upcoming.reduce((s, b) => s + b.amountDue, 0))}
+                tone="warning"
+                icon={<Receipt className="h-5 w-5" />}
+                sub={`${upcoming.length} due in 30 days`}
+              />
+            </Link>
           )}
           {cardVisible("debt") && (
-            <StatCard
-              label="Total Debt"
-              value={money(debt)}
-              tone="negative"
-              icon={<CreditCard className="h-5 w-5" />}
-              sub={`${state.debts.length} active debts`}
-            />
+            <Link
+              to="/debt"
+              className="block transition-transform hover:-translate-y-0.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background rounded-xl"
+            >
+              <StatCard
+                label="Total Debt"
+                value={money(debt)}
+                tone="negative"
+                icon={<CreditCard className="h-5 w-5" />}
+                sub={`${state.debts.length} active debts`}
+              />
+            </Link>
           )}
-          {cardVisible("savings") && (
-            <StatCard
-              label="Total Savings"
-              value={money(savings)}
-              tone="positive"
-              icon={<Target className="h-5 w-5" />}
-              sub={`${state.goals.length} goals`}
-            />
-          )}
-          {cardVisible("netWorth") && (
-            <StatCard
-              label="Net Worth"
-              value={money(nw)}
-              tone={nw >= 0 ? "positive" : "negative"}
-              icon={<Wallet className="h-5 w-5" />}
-              sub="Assets − liabilities"
-            />
-          )}
+          {cardVisible("savings") && <SavingsCard value={savings} goals={state.goals.length} />}
+          {cardVisible("netWorth") && <NetWorthCard value={nw} />}
         </div>
 
         {/* Cash flow row */}
         <div className="mt-4 grid grid-cols-2 gap-4 lg:grid-cols-5">
-          {cardVisible("cashFlow") && (
-            <StatCard
-              label="Monthly Cash Flow"
-              value={money(cashFlow)}
-              tone={cashFlow >= 0 ? "positive" : "negative"}
-              icon={<TrendingUp className="h-5 w-5" />}
-            />
-          )}
+          {cardVisible("cashFlow") && <CashFlowCard value={cashFlow} />}
           {cardVisible("incomeAfterExpenses") && (
-            <StatCard
-              label="Income After Expenses"
-              value={money(inc.received - exp)}
-              tone={inc.received - exp >= 0 ? "positive" : "negative"}
-              icon={<PiggyBank className="h-5 w-5" />}
-            />
+            <IncomeAfterExpensesCard value={inc.received - exp} />
           )}
-          {cardVisible("savingsRate") && (
-            <StatCard
-              label="Savings Rate"
-              value={`${sr.toFixed(0)}%`}
-              tone={sr >= 10 ? "positive" : "warning"}
-              icon={<Target className="h-5 w-5" />}
-            />
-          )}
-          {cardVisible("debtToIncome") && (
-            <StatCard
-              label="Debt-to-Income"
-              value={`${dti.toFixed(0)}%`}
-              tone={dti <= 36 ? "positive" : "warning"}
-              icon={<CreditCard className="h-5 w-5" />}
-            />
-          )}
+          {cardVisible("savingsRate") && <SavingsRateCard value={sr} />}
+          {cardVisible("debtToIncome") && <DebtToIncomeCard value={dti} />}
           {cardVisible("cashRunway") && (
-            <StatCard
-              label="Cash Runway"
-              value={runwayLabel}
+            <CashRunwayCard
+              label={runwayLabel}
               tone={runwayTone}
-              icon={<Hourglass className="h-5 w-5" />}
               sub={runway === Infinity ? "No essential expenses" : `${money(essExp)}/mo burn`}
             />
           )}
@@ -391,7 +386,11 @@ function DashboardPage() {
         <div className="mt-6 grid gap-4 lg:grid-cols-3">
           {cardVisible("incomeVsExpenses") && (
             <SectionCard
-              title="Income vs. Expenses"
+              title={
+                <Link to="/reports" className="hover:text-primary transition-colors">
+                  Income vs. Expenses
+                </Link>
+              }
               className="lg:col-span-2"
               action={
                 <div className="flex gap-1">
@@ -440,7 +439,11 @@ function DashboardPage() {
           )}
           {cardVisible("spendingByCategory") && (
             <SectionCard
-              title="Spending by Category"
+              title={
+                <Link to="/expenses" className="hover:text-primary transition-colors">
+                  Spending by Category
+                </Link>
+              }
               action={<Badge variant="secondary">This month</Badge>}
             >
               {catData.length ? (
@@ -455,7 +458,13 @@ function DashboardPage() {
         {/* Health + budget + upcoming */}
         <div className="mt-4 grid gap-4 lg:grid-cols-3">
           {cardVisible("healthSnapshot") && (
-            <SectionCard title="Financial Health Snapshot">
+            <SectionCard
+              title={
+                <Link to="/insights" className="hover:text-primary transition-colors">
+                  Financial Health Snapshot
+                </Link>
+              }
+            >
               <div className="space-y-4">
                 <HealthRow label="Savings rate" value={`${sr.toFixed(0)}%`} good={sr >= 20} />
                 <HealthRow label="Debt-to-income" value={`${dti.toFixed(0)}%`} good={dti <= 36} />
@@ -481,7 +490,14 @@ function DashboardPage() {
           )}
 
           {cardVisible("budgetProgress") && (
-            <SectionCard title="Budget Progress" className="lg:col-span-2">
+            <SectionCard
+              title={
+                <Link to="/budget" className="hover:text-primary transition-colors">
+                  Budget Progress
+                </Link>
+              }
+              className="lg:col-span-2"
+            >
               {budgetLines.length ? (
                 <div className="space-y-3">
                   {budgetLines.map((b) => (
@@ -518,7 +534,11 @@ function DashboardPage() {
         <div className="mt-4 grid gap-4 lg:grid-cols-2">
           {cardVisible("upcomingBillsList") && (
             <SectionCard
-              title="Upcoming Bills (30 days)"
+              title={
+                <Link to="/bills" className="hover:text-primary transition-colors">
+                  Upcoming Bills (30 days)
+                </Link>
+              }
               action={<CalIcon className="h-4 w-4 text-muted-foreground" />}
             >
               {upcoming.length ? (
@@ -552,7 +572,11 @@ function DashboardPage() {
           )}
           {cardVisible("overdueAlerts") && (
             <SectionCard
-              title="Overdue & Alerts"
+              title={
+                <Link to="/bills" className="hover:text-primary transition-colors">
+                  Overdue & Alerts
+                </Link>
+              }
               action={<AlertCircle className="h-4 w-4 text-destructive" />}
             >
               {overdue.length ? (
@@ -587,7 +611,11 @@ function DashboardPage() {
         {cardVisible("forecast") && (
           <div className="mt-4">
             <SectionCard
-              title="30-Day Cash Balance Projection"
+              title={
+                <Link to="/forecast" className="hover:text-primary transition-colors">
+                  30-Day Cash Balance Projection
+                </Link>
+              }
               action={<Badge variant="secondary">Forecast</Badge>}
             >
               <CashFlowArea data={forecastData} />
