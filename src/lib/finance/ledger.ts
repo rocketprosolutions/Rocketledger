@@ -35,6 +35,7 @@ export interface LedgerEntry {
   amount: number; // absolute magnitude (always >= 0)
   refId: string; // id of the source record
   runningBalance: number | null; // per-account running balance (filled when replayed)
+  settled?: boolean; // false for scheduled (unpaid) bills — shown but not counted in balances/totals
 }
 
 const TYPE_META: Record<LedgerType, { label: string; sign: "in" | "out" | "neutral" }> = {
@@ -108,13 +109,13 @@ export function buildLedger(state: FinanceState): LedgerEntry[] {
     });
   }
 
-  // Expenses — only debit if it is NOT a bill-linked expense that hasn't
-  // been paid yet (unpaid bills don't move cash). Bill-linked expenses that
-  // ARE paid show as a real outflow.
+  // Expenses — bill-linked expenses always appear in the ledger. Paid bills
+  // are settled (counted in balances/totals); unpaid bills are shown as
+  // scheduled obligations but excluded from running balances and totals so
+  // they don't move cash that hasn't been spent yet.
   for (const e of state.expenses) {
     const isBill = !!e.billId;
     const billPaid = isBill && state.bills.find((b) => b.id === e.billId)?.status === "paid";
-    if (isBill && !billPaid) continue; // scheduled, not yet paid — no cash moved
     entries.push({
       id: `expense-${e.id}`,
       type: isBill ? "bill" : "expense",
@@ -123,10 +124,11 @@ export function buildLedger(state: FinanceState): LedgerEntry[] {
       category: state.categories.find((c) => c.id === e.categoryId)?.name ?? "Uncategorized",
       accountId: e.accountId,
       accountName: accountName(state, e.accountId),
-      delta: -e.amount,
+      delta: isBill && !billPaid ? 0 : -e.amount,
       amount: e.amount,
       refId: e.id,
       runningBalance: null,
+      settled: isBill ? billPaid : true,
     });
   }
 
@@ -261,7 +263,8 @@ export function withRunningBalances(state: FinanceState, entries: LedgerEntry[])
     }
     const prev = balances.get(accId) ?? 0;
     // Opening balance resets the running balance to the opening value.
-    const next = e.type === "opening" ? e.delta : prev + e.delta;
+    // Unsettled (scheduled) entries are shown but don't move the balance.
+    const next = e.type === "opening" ? e.delta : e.settled === false ? prev : prev + e.delta;
     balances.set(accId, next);
     return {
       ...e,
@@ -284,6 +287,7 @@ export function ledgerSummary(entries: LedgerEntry[]): LedgerSummary {
   let totalOut = 0;
   for (const e of entries) {
     if (e.type === "opening" || e.type === "adjustment") continue;
+    if (e.settled === false) continue; // scheduled bills — not yet paid
     if (e.delta > 0) totalIn += e.delta;
     else if (e.delta < 0) totalOut += -e.delta;
   }

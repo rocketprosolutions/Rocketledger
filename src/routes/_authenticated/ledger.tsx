@@ -293,18 +293,34 @@ function LedgerPage() {
                 </thead>
                 <tbody>
                   {filtered.map((e) => {
+                    const scheduled = e.settled === false;
                     return (
-                      <tr key={e.id} className="border-b border-border/60 last:border-0">
+                      <tr
+                        key={e.id}
+                        className={`border-b border-border/60 last:border-0 ${
+                          scheduled ? "bg-muted/30" : ""
+                        }`}
+                      >
                         <td className="whitespace-nowrap px-2 py-2 text-muted-foreground">
                           {shortDate(e.date)}
                         </td>
                         <td className="px-2 py-2">
-                          <Badge
-                            variant="secondary"
-                            className={`text-[10px] ${TYPE_BADGE[e.type]}`}
-                          >
-                            {ledgerTypeLabel(e.type)}
-                          </Badge>
+                          <div className="flex items-center gap-1.5">
+                            <Badge
+                              variant="secondary"
+                              className={`text-[10px] ${TYPE_BADGE[e.type]}`}
+                            >
+                              {ledgerTypeLabel(e.type)}
+                            </Badge>
+                            {scheduled && (
+                              <Badge
+                                variant="outline"
+                                className="text-[9px] border-warning/40 text-warning"
+                              >
+                                Scheduled
+                              </Badge>
+                            )}
+                          </div>
                         </td>
                         <td className="px-2 py-2">
                           <div className="font-medium text-foreground">{e.description}</div>
@@ -315,7 +331,7 @@ function LedgerPage() {
                           {e.delta > 0 ? money(e.delta) : ""}
                         </td>
                         <td className="whitespace-nowrap px-2 py-2 text-right tabular-nums text-destructive">
-                          {e.delta < 0 ? money(-e.delta) : ""}
+                          {e.delta < 0 ? money(-e.delta) : scheduled ? money(e.amount) : ""}
                         </td>
                         <td className="whitespace-nowrap px-2 py-2 text-right tabular-nums font-medium text-foreground">
                           {e.runningBalance !== null ? money(e.runningBalance) : "—"}
