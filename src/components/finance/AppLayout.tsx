@@ -4,6 +4,7 @@ import { supabase } from "@/integrations/supabase/client";
 import {
   LayoutDashboard,
   Wallet,
+  BookOpen,
   TrendingUp,
   TrendingDown,
   PiggyBank,
@@ -31,6 +32,7 @@ import { GlobalSearch } from "@/components/finance/GlobalSearch";
 const NAV = [
   { to: "/", label: "Dashboard", icon: LayoutDashboard },
   { to: "/accounts", label: "My Accounts", icon: Wallet },
+  { to: "/ledger", label: "Transaction Ledger", icon: BookOpen },
   { to: "/income", label: "Income Manager", icon: TrendingUp },
   { to: "/expenses", label: "Expense Tracker", icon: TrendingDown },
   { to: "/budget", label: "Monthly Budget", icon: PiggyBank },

@@ -1,0 +1,334 @@
+// Transaction ledger — a unified, chronological log of every financial
+// movement across all accounts. Each entry is *derived* from existing
+// records (income, expenses, bills, transfers, debt payments, savings
+// contributions, tax payments, and balance adjustments) so there is a
+// single source of truth and no duplicate storage.
+//
+// Entries are normalized to a common shape with a signed `delta` (positive
+// = money in, negative = money out) relative to the linked account, plus a
+// running balance per account when replayed in chronological order.
+
+import type { FinanceState, Account } from "./types";
+import { isSameMonth } from "./money";
+
+export type LedgerType =
+  | "income"
+  | "expense"
+  | "bill"
+  | "transfer-in"
+  | "transfer-out"
+  | "debt-payment"
+  | "savings"
+  | "tax"
+  | "adjustment"
+  | "opening";
+
+export interface LedgerEntry {
+  id: string;
+  type: LedgerType;
+  date: string; // ISO date (YYYY-MM-DD)
+  description: string;
+  category: string;
+  accountId: string | null;
+  accountName: string | null;
+  delta: number; // signed cents relative to the account (in = +, out = -)
+  amount: number; // absolute magnitude (always >= 0)
+  refId: string; // id of the source record
+  runningBalance: number | null; // per-account running balance (filled when replayed)
+}
+
+const TYPE_META: Record<LedgerType, { label: string; sign: "in" | "out" | "neutral" }> = {
+  income: { label: "Income", sign: "in" },
+  expense: { label: "Expense", sign: "out" },
+  bill: { label: "Bill", sign: "out" },
+  "transfer-in": { label: "Transfer In", sign: "in" },
+  "transfer-out": { label: "Transfer Out", sign: "out" },
+  "debt-payment": { label: "Debt Payment", sign: "out" },
+  savings: { label: "Savings", sign: "out" },
+  tax: { label: "Tax Payment", sign: "out" },
+  adjustment: { label: "Adjustment", sign: "neutral" },
+  opening: { label: "Opening Balance", sign: "neutral" },
+};
+
+export function ledgerTypeLabel(t: LedgerType): string {
+  return TYPE_META[t].label;
+}
+export function ledgerTypeSign(t: LedgerType): "in" | "out" | "neutral" {
+  return TYPE_META[t].sign;
+}
+
+function accountName(state: FinanceState, id: string | null): string | null {
+  if (!id) return null;
+  return state.accounts.find((a) => a.id === id)?.name ?? null;
+}
+
+/**
+ * Build the full ledger from the finance state. Entries are sorted
+ * chronologically (then by creation timestamp for same-day stability).
+ * Running balances are NOT computed here — call `withRunningBalances`.
+ */
+export function buildLedger(state: FinanceState): LedgerEntry[] {
+  const entries: LedgerEntry[] = [];
+
+  // Opening balances — seed each account at its opening balance date.
+  // Use createdAt as the date if balanceAsOf is missing.
+  for (const a of state.accounts) {
+    entries.push({
+      id: `opening-${a.id}`,
+      type: "opening",
+      date: a.balanceAsOf || a.createdAt.slice(0, 10),
+      description: `Opening balance — ${a.name}`,
+      category: "Opening",
+      accountId: a.id,
+      accountName: a.name,
+      delta: a.openingBalance,
+      amount: Math.abs(a.openingBalance),
+      refId: a.id,
+      runningBalance: null,
+    });
+  }
+
+  // Income (received only — expected income is not cash yet)
+  for (const i of state.income) {
+    if (i.status !== "received") continue;
+    const date = i.actualDate || i.expectedDate;
+    const net = i.grossAmount - i.taxesWithheld - i.otherDeductions;
+    entries.push({
+      id: `income-${i.id}`,
+      type: "income",
+      date,
+      description: i.source,
+      category: i.category,
+      accountId: i.accountId,
+      accountName: accountName(state, i.accountId),
+      delta: net,
+      amount: Math.abs(net),
+      refId: i.id,
+      runningBalance: null,
+    });
+  }
+
+  // Expenses — only debit if it is NOT a bill-linked expense that hasn't
+  // been paid yet (unpaid bills don't move cash). Bill-linked expenses that
+  // ARE paid show as a real outflow.
+  for (const e of state.expenses) {
+    const isBill = !!e.billId;
+    const billPaid = isBill && state.bills.find((b) => b.id === e.billId)?.status === "paid";
+    if (isBill && !billPaid) continue; // scheduled, not yet paid — no cash moved
+    entries.push({
+      id: `expense-${e.id}`,
+      type: isBill ? "bill" : "expense",
+      date: e.date,
+      description: e.name,
+      category: state.categories.find((c) => c.id === e.categoryId)?.name ?? "Uncategorized",
+      accountId: e.accountId,
+      accountName: accountName(state, e.accountId),
+      delta: -e.amount,
+      amount: e.amount,
+      refId: e.id,
+      runningBalance: null,
+    });
+  }
+
+  // Transfers — two entries (out of source, into destination)
+  for (const t of state.transfers) {
+    entries.push({
+      id: `transfer-out-${t.id}`,
+      type: "transfer-out",
+      date: t.date,
+      description: t.notes ? `Transfer — ${t.notes}` : "Transfer",
+      category: "Transfer",
+      accountId: t.fromAccountId,
+      accountName: accountName(state, t.fromAccountId),
+      delta: -t.amount,
+      amount: t.amount,
+      refId: t.id,
+      runningBalance: null,
+    });
+    entries.push({
+      id: `transfer-in-${t.id}`,
+      type: "transfer-in",
+      date: t.date,
+      description: t.notes ? `Transfer — ${t.notes}` : "Transfer",
+      category: "Transfer",
+      accountId: t.toAccountId,
+      accountName: accountName(state, t.toAccountId),
+      delta: t.amount,
+      amount: t.amount,
+      refId: t.id,
+      runningBalance: null,
+    });
+  }
+
+  // Debt payments
+  for (const p of state.debtPayments) {
+    const debt = state.debts.find((d) => d.id === p.debtId);
+    entries.push({
+      id: `debt-${p.id}`,
+      type: "debt-payment",
+      date: p.date,
+      description: debt ? `Debt payment — ${debt.nickname}` : "Debt payment",
+      category: "Debt Payment",
+      accountId: null, // debt payments debit the default checking account
+      accountName: null,
+      delta: -p.amount,
+      amount: p.amount,
+      refId: p.id,
+      runningBalance: null,
+    });
+  }
+
+  // Savings contributions
+  for (const c of state.savingsContributions) {
+    const goal = state.goals.find((g) => g.id === c.goalId);
+    entries.push({
+      id: `savings-${c.id}`,
+      type: "savings",
+      date: c.date,
+      description: goal ? `Savings — ${goal.name}` : "Savings contribution",
+      category: "Savings",
+      accountId: goal?.accountId ?? null,
+      accountName: accountName(state, goal?.accountId ?? null),
+      delta: -c.amount,
+      amount: c.amount,
+      refId: c.id,
+      runningBalance: null,
+    });
+  }
+
+  // Tax payments
+  for (const t of state.taxPayments) {
+    entries.push({
+      id: `tax-${t.id}`,
+      type: "tax",
+      date: t.date,
+      description: `Tax payment (${t.type}) — ${t.year}`,
+      category: "Tax",
+      accountId: null,
+      accountName: null,
+      delta: -t.amount,
+      amount: t.amount,
+      refId: t.id,
+      runningBalance: null,
+    });
+  }
+
+  // Balance adjustments (from snapshots with source "adjustment")
+  for (const a of state.accounts) {
+    for (const s of a.balanceHistory ?? []) {
+      if (s.source !== "adjustment") continue;
+      const delta = s.balance - a.currentBalance; // not exact; treat as standalone
+      void delta;
+      entries.push({
+        id: `adj-${s.id}`,
+        type: "adjustment",
+        date: s.date,
+        description: s.note || "Balance adjustment",
+        category: "Adjustment",
+        accountId: a.id,
+        accountName: a.name,
+        delta: 0, // adjustment snapshots don't carry a reliable delta here
+        amount: 0,
+        refId: s.id,
+        runningBalance: null,
+      });
+    }
+  }
+
+  // Sort: date asc, then creation-stable tiebreak via id
+  entries.sort((a, b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id));
+  return entries;
+}
+
+/**
+ * Replay the ledger per account to compute running balances. The opening
+ * balance entry seeds each account; subsequent entries adjust it. Entries
+ * with no accountId (debt/tax payments debiting the default checking
+ * account) are attributed to the first active checking account if one
+ * exists, so they still affect a running balance.
+ */
+export function withRunningBalances(state: FinanceState, entries: LedgerEntry[]): LedgerEntry[] {
+  const balances = new Map<string, number>();
+  const defaultChecking = state.accounts.find((a) => a.type === "checking" && a.active);
+
+  return entries.map((e) => {
+    let accId = e.accountId;
+    if (!accId && (e.type === "debt-payment" || e.type === "tax")) {
+      accId = defaultChecking?.id ?? null;
+    }
+    if (!accId) {
+      return { ...e, runningBalance: null };
+    }
+    const prev = balances.get(accId) ?? 0;
+    // Opening balance resets the running balance to the opening value.
+    const next = e.type === "opening" ? e.delta : prev + e.delta;
+    balances.set(accId, next);
+    return {
+      ...e,
+      runningBalance: next,
+      accountId: accId,
+      accountName: e.accountName ?? accountName(state, accId),
+    };
+  });
+}
+
+export interface LedgerSummary {
+  totalIn: number;
+  totalOut: number;
+  net: number;
+  count: number;
+}
+
+export function ledgerSummary(entries: LedgerEntry[]): LedgerSummary {
+  let totalIn = 0;
+  let totalOut = 0;
+  for (const e of entries) {
+    if (e.type === "opening" || e.type === "adjustment") continue;
+    if (e.delta > 0) totalIn += e.delta;
+    else if (e.delta < 0) totalOut += -e.delta;
+  }
+  return { totalIn, totalOut, net: totalIn - totalOut, count: entries.length };
+}
+
+/** Filter helper for the ledger page. */
+export interface LedgerFilters {
+  account?: string; // "all" or account id
+  type?: LedgerType | "all";
+  search?: string;
+  from?: string; // ISO date
+  to?: string; // ISO date
+}
+
+export function filterLedger(entries: LedgerEntry[], f: LedgerFilters): LedgerEntry[] {
+  return entries.filter((e) => {
+    if (f.account && f.account !== "all" && e.accountId !== f.account) return false;
+    if (f.type && f.type !== "all" && e.type !== f.type) return false;
+    if (f.search) {
+      const q = f.search.toLowerCase();
+      const hay = `${e.description} ${e.category} ${e.accountName ?? ""}`.toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
+    if (f.from && e.date < f.from) return false;
+    if (f.to && e.date > f.to) return false;
+    return true;
+  });
+}
+
+/** Per-account movement totals for the current month (for the summary cards). */
+export function accountMonthlyMovement(state: FinanceState, account: Account) {
+  const { year, month } =
+    new Date().getFullYear() === 0
+      ? { year: new Date().getFullYear(), month: new Date().getMonth() }
+      : { year: new Date().getFullYear(), month: new Date().getMonth() };
+  const ledger = buildLedger(state);
+  let inflow = 0;
+  let outflow = 0;
+  for (const e of ledger) {
+    if (e.accountId !== account.id) continue;
+    if (!isSameMonth(e.date, year, month)) continue;
+    if (e.type === "opening" || e.type === "adjustment") continue;
+    if (e.delta > 0) inflow += e.delta;
+    else if (e.delta < 0) outflow += -e.delta;
+  }
+  return { inflow, outflow, net: inflow - outflow };
+}
