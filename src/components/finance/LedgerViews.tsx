@@ -98,13 +98,14 @@ export function ConfirmButton({
 export function DetailView({
   entries,
   columns,
+  today,
   onConfirm,
   onUnconfirm,
   onEdit,
   onNote,
   noteFor,
   tagsFor,
-}: RowHandlers & { entries: LedgerEntry[]; columns: ColumnToggles }) {
+}: RowHandlers & { entries: LedgerEntry[]; columns: ColumnToggles; today?: string }) {
   return (
     <div className="-mx-2 overflow-x-auto sm:mx-0">
       <table className="w-full min-w-[640px] text-sm">
@@ -129,6 +130,7 @@ export function DetailView({
         <tbody>
           {entries.map((e) => {
             const scheduled = e.settled === false;
+            const isToday = !!today && e.date === today;
             const tags = tagsFor(e.id);
             const note = noteFor(e.id);
             return (
@@ -136,7 +138,13 @@ export function DetailView({
                 key={e.id}
                 className={`border-b border-border/60 last:border-0 ${
                   e.confirmed ? "" : "opacity-60"
-                } ${scheduled ? "bg-muted/30" : ""}`}
+                } ${
+                  isToday
+                    ? "bg-primary/10 ring-1 ring-inset ring-primary/30"
+                    : scheduled
+                      ? "bg-muted/30"
+                      : ""
+                }`}
               >
                 <td className="px-2 py-2">
                   <ConfirmButton
@@ -272,13 +280,14 @@ function ReconcileDiff({ actual, computed }: { actual: number; computed: number 
 
 export function CompactView({
   entries,
+  today,
   onConfirm,
   onUnconfirm,
   onEdit,
   onNote,
   noteFor,
   tagsFor,
-}: RowHandlers & { entries: LedgerEntry[] }) {
+}: RowHandlers & { entries: LedgerEntry[]; today?: string }) {
   return (
     <div className="divide-y divide-border/60">
       {entries.map((e) => {
@@ -287,7 +296,11 @@ export function CompactView({
         return (
           <div
             key={e.id}
-            className={`flex items-center gap-2 py-2 ${e.confirmed ? "" : "opacity-60"}`}
+            className={`flex items-center gap-2 rounded-md py-2 pl-2 -ml-2 ${
+              e.confirmed ? "" : "opacity-60"
+            } ${
+              !!today && e.date === today ? "bg-primary/10 ring-1 ring-inset ring-primary/30" : ""
+            }`}
           >
             <ConfirmButton
               confirmed={!!e.confirmed}
@@ -345,13 +358,14 @@ export function CompactView({
 
 export function GroupedView({
   entries,
+  today,
   onConfirm,
   onUnconfirm,
   onEdit,
   onNote,
   noteFor,
   tagsFor,
-}: RowHandlers & { entries: LedgerEntry[] }) {
+}: RowHandlers & { entries: LedgerEntry[]; today?: string }) {
   const byDay = useMemo(() => {
     const m = new Map<string, LedgerEntry[]>();
     for (const e of entries) {
@@ -364,74 +378,89 @@ export function GroupedView({
 
   return (
     <div className="space-y-4">
-      {byDay.map(([day, dayEntries]) => (
-        <div key={day}>
-          <div className="mb-2 flex items-center justify-between border-b border-border pb-1.5">
-            <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-              {shortDate(day)}
-            </span>
-            <span className="text-xs text-muted-foreground">{dayEntries.length} entries</span>
-          </div>
-          <div className="divide-y divide-border/60">
-            {dayEntries.map((e) => {
-              const tags = tagsFor(e.id);
-              const note = noteFor(e.id);
-              return (
-                <div
-                  key={e.id}
-                  className={`flex items-center gap-2 py-2 ${e.confirmed ? "" : "opacity-60"}`}
-                >
-                  <ConfirmButton
-                    confirmed={!!e.confirmed}
-                    onConfirm={() => onConfirm(e.id)}
-                    onUnconfirm={() => onUnconfirm(e.id)}
-                  />
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-1.5">
-                      <span className="truncate font-medium text-foreground">{e.description}</span>
-                      {note && (
-                        <StickyNote
-                          className="h-3 w-3 shrink-0 text-warning"
-                          aria-label="Has note"
-                        />
+      {byDay.map(([day, dayEntries]) => {
+        const isToday = !!today && day === today;
+        return (
+          <div
+            key={day}
+            className={
+              isToday ? "rounded-lg bg-primary/5 p-2 -mx-2 ring-1 ring-inset ring-primary/20" : ""
+            }
+          >
+            <div className="mb-2 flex items-center justify-between border-b border-border pb-1.5">
+              <span className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                {shortDate(day)}
+                {isToday && (
+                  <Badge variant="secondary" className="bg-primary/15 text-primary">
+                    Today
+                  </Badge>
+                )}
+              </span>
+              <span className="text-xs text-muted-foreground">{dayEntries.length} entries</span>
+            </div>
+            <div className="divide-y divide-border/60">
+              {dayEntries.map((e) => {
+                const tags = tagsFor(e.id);
+                const note = noteFor(e.id);
+                return (
+                  <div
+                    key={e.id}
+                    className={`flex items-center gap-2 py-2 ${e.confirmed ? "" : "opacity-60"}`}
+                  >
+                    <ConfirmButton
+                      confirmed={!!e.confirmed}
+                      onConfirm={() => onConfirm(e.id)}
+                      onUnconfirm={() => onUnconfirm(e.id)}
+                    />
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-1.5">
+                        <span className="truncate font-medium text-foreground">
+                          {e.description}
+                        </span>
+                        {note && (
+                          <StickyNote
+                            className="h-3 w-3 shrink-0 text-warning"
+                            aria-label="Has note"
+                          />
+                        )}
+                      </div>
+                      <div className="truncate text-xs text-muted-foreground">{e.category}</div>
+                      {tags.length > 0 && (
+                        <div className="mt-1">
+                          <LedgerTags tags={tags} />
+                        </div>
                       )}
                     </div>
-                    <div className="truncate text-xs text-muted-foreground">{e.category}</div>
-                    {tags.length > 0 && (
-                      <div className="mt-1">
-                        <LedgerTags tags={tags} />
-                      </div>
-                    )}
-                  </div>
-                  <div className="shrink-0 text-right tabular-nums">
-                    <AmountCell e={e} />
-                  </div>
-                  <Button
-                    size="icon"
-                    variant="ghost"
-                    className="h-7 w-7 shrink-0"
-                    onClick={() => onNote(e)}
-                    title="Note & tags"
-                  >
-                    <StickyNote className="h-3.5 w-3.5" />
-                  </Button>
-                  {e.type !== "opening" && e.type !== "adjustment" && (
+                    <div className="shrink-0 text-right tabular-nums">
+                      <AmountCell e={e} />
+                    </div>
                     <Button
                       size="icon"
                       variant="ghost"
                       className="h-7 w-7 shrink-0"
-                      onClick={() => onEdit(e)}
-                      title="Edit / Delete"
+                      onClick={() => onNote(e)}
+                      title="Note & tags"
                     >
-                      <Pencil className="h-3.5 w-3.5" />
+                      <StickyNote className="h-3.5 w-3.5" />
                     </Button>
-                  )}
-                </div>
-              );
-            })}
+                    {e.type !== "opening" && e.type !== "adjustment" && (
+                      <Button
+                        size="icon"
+                        variant="ghost"
+                        className="h-7 w-7 shrink-0"
+                        onClick={() => onEdit(e)}
+                        title="Edit / Delete"
+                      >
+                        <Pencil className="h-3.5 w-3.5" />
+                      </Button>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
           </div>
-        </div>
-      ))}
+        );
+      })}
     </div>
   );
 }

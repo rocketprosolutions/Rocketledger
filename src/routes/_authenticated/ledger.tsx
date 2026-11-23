@@ -19,6 +19,7 @@ import {
   Undo2,
   Columns3,
   SlidersHorizontal,
+  CalendarDays,
 } from "lucide-react";
 import { useFinance } from "@/lib/finance/store";
 import { money, todayISO } from "@/lib/finance/money";
@@ -118,6 +119,7 @@ const TYPE_OPTIONS: LedgerType[] = [
 
 function LedgerPage() {
   const { state, setState } = useFinance();
+  const today = todayISO();
   const [account, setAccount] = useState<string>("all");
   const [types, setTypes] = useState<LedgerType[]>([]);
   const [confirmFilter, setConfirmFilter] = useState<ConfirmFilter>("all");
@@ -330,11 +332,7 @@ function LedgerPage() {
           >
             <CheckCheck className="h-4 w-4" /> Confirm all visible
           </Button>
-          <Button
-            size="sm"
-            variant="outline"
-            onClick={() => setReconcileOpen(true)}
-          >
+          <Button size="sm" variant="outline" onClick={() => setReconcileOpen(true)}>
             <Scale className="h-4 w-4" /> Reconcile
           </Button>
           <Button
@@ -498,14 +496,21 @@ function LedgerPage() {
       </SectionCard>
 
       <div className="mt-4">
-        <SectionCard title={`Ledger (${filtered.length})`}>
+        <SectionCard
+          title={`Ledger (${filtered.length})`}
+          action={
+            <Button size="sm" variant="ghost" onClick={() => setFrom(today)} title="Jump to today">
+              <CalendarDays className="h-4 w-4" /> Today
+            </Button>
+          }
+        >
           {filtered.length ? (
             view === "grouped" ? (
-              <GroupedView entries={filtered} {...rowHandlers} />
+              <GroupedView entries={filtered} today={today} {...rowHandlers} />
             ) : view === "compact" ? (
-              <CompactView entries={filtered} {...rowHandlers} />
+              <CompactView entries={filtered} today={today} {...rowHandlers} />
             ) : (
-              <DetailView entries={filtered} columns={columns} {...rowHandlers} />
+              <DetailView entries={filtered} columns={columns} today={today} {...rowHandlers} />
             )
           ) : (
             <EmptyState

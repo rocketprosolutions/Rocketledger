@@ -41,9 +41,7 @@ export function RefundDialog({
   presetAccountId?: string | null;
 }) {
   const { state, addRefund } = useFinance();
-  const linked = linkedExpenseId
-    ? state.expenses.find((e) => e.id === linkedExpenseId)
-    : null;
+  const linked = linkedExpenseId ? state.expenses.find((e) => e.id === linkedExpenseId) : null;
 
   const [description, setDescription] = useState(linked ? `Refund — ${linked.name}` : "");
   const [amount, setAmount] = useState(linked ? linked.amount / 100 : 0);
@@ -131,7 +129,9 @@ export function RefundDialog({
             </div>
           </div>
           <div className="space-y-1.5">
-            <Label className="text-xs font-medium">Category (optional — nets against spending)</Label>
+            <Label className="text-xs font-medium">
+              Category (optional — nets against spending)
+            </Label>
             <Select
               value={categoryId || "none"}
               onValueChange={(v) => setCategoryId(v === "none" ? null : v)}

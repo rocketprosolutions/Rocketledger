@@ -82,10 +82,7 @@ export function ReconcileLedgerDialog({
               const enteredCents = Math.round((parseFloat(val) || 0) * 100);
               const newDiff = val ? enteredCents - c.computed : c.diff;
               return (
-                <div
-                  key={c.account.id}
-                  className="rounded-lg border border-border p-3"
-                >
+                <div key={c.account.id} className="rounded-lg border border-border p-3">
                   <div className="mb-2 flex items-center justify-between">
                     <span className="font-medium text-foreground">{c.account.name}</span>
                     <Badge
