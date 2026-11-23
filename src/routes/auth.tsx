@@ -69,8 +69,8 @@ function AuthPage() {
         <div className="mb-8 flex flex-col items-center text-center">
           <div className="mb-4 flex h-20 w-20 items-center justify-center rounded-2xl bg-black p-1 shadow-xl ring-2 ring-primary/40">
             <img
-              src="https://vibe.filesafe.space/1794182658360137575/attachments/d29d9ef2-5962-48b4-83c7-0f781e561bd5.jpg"
-              alt="RocketPro Solutions"
+              src="https://vibe.filesafe.space/1794182658360137575/attachments/27f8abec-b6e5-46b0-a737-ccaf8237b8fa.webp"
+              alt="RocketLedger"
               className="h-full w-full rounded-xl object-contain"
             />
           </div>

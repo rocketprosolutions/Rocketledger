@@ -83,8 +83,8 @@ export function AppLayout({
       >
         <div className="flex h-16 items-center gap-2.5 border-b border-sidebar-border px-4">
           <img
-            src="https://vibe.filesafe.space/1794182658360137575/attachments/d29d9ef2-5962-48b4-83c7-0f781e561bd5.jpg"
-            alt="RocketPro Solutions Logo"
+            src="https://vibe.filesafe.space/1794182658360137575/attachments/27f8abec-b6e5-46b0-a737-ccaf8237b8fa.webp"
+            alt="RocketLedger Logo"
             className="h-10 w-10 shrink-0 rounded-lg object-contain bg-black p-0.5 shadow-sm border border-sidebar-border"
           />
           <div className="min-w-0 flex-1">
