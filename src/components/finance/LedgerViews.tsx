@@ -210,10 +210,7 @@ export function DetailView({
                     e.actualBalance !== undefined &&
                     e.netRunningBalance !== null &&
                     e.netRunningBalance !== undefined ? (
-                      <ReconcileDiff
-                        actual={e.actualBalance}
-                        computed={e.netRunningBalance}
-                      />
+                      <ReconcileDiff actual={e.actualBalance} computed={e.netRunningBalance} />
                     ) : (
                       "—"
                     )}

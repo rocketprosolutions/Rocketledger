@@ -113,8 +113,7 @@ function DashboardPage() {
   }, [state.confirmedLedgerIds, state.accounts.length]);
   const cash = hasConfirmed && ledgerBalance !== 0 ? ledgerBalance : availableCash(state);
   const cardConfig = useMemo(() => getDashboardCards(state), [state]);
-  const cardVisible = (id: DashboardCardId) =>
-    cardConfig.find((c) => c.id === id)?.visible ?? true;
+  const cardVisible = (id: DashboardCardId) => cardConfig.find((c) => c.id === id)?.visible ?? true;
   const inc = monthIncome(state, year, month);
   const exp = monthExpenses(state, year, month);
   const nw = netWorth(state);
@@ -425,7 +424,9 @@ function DashboardPage() {
                   </div>
                 </div>
                 <div>
-                  <div className="text-[10px] uppercase tracking-wide text-muted-foreground">Net</div>
+                  <div className="text-[10px] uppercase tracking-wide text-muted-foreground">
+                    Net
+                  </div>
                   <div
                     className={`text-sm font-semibold tabular-nums ${periodNet >= 0 ? "text-success" : "text-destructive"}`}
                   >
@@ -555,28 +556,28 @@ function DashboardPage() {
               {overdue.length ? (
                 <div className="space-y-2">
                   {overdue.map((b) => (
-                  <div
-                    key={b.id}
-                    className="flex items-center justify-between rounded-lg border border-destructive/30 bg-destructive/5 px-3 py-2"
-                  >
-                    <div>
-                      <div className="text-sm font-medium text-foreground">{b.name}</div>
-                      <div className="text-xs text-destructive">
-                        Overdue · {shortDate(b.dueDate)}
+                    <div
+                      key={b.id}
+                      className="flex items-center justify-between rounded-lg border border-destructive/30 bg-destructive/5 px-3 py-2"
+                    >
+                      <div>
+                        <div className="text-sm font-medium text-foreground">{b.name}</div>
+                        <div className="text-xs text-destructive">
+                          Overdue · {shortDate(b.dueDate)}
+                        </div>
+                      </div>
+                      <div className="text-sm font-semibold tabular-nums text-destructive">
+                        {money(b.amountDue)}
                       </div>
                     </div>
-                    <div className="text-sm font-semibold tabular-nums text-destructive">
-                      {money(b.amountDue)}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            ) : (
-              <div className="flex items-center gap-2 rounded-lg border border-border px-3 py-3 text-sm text-muted-foreground">
-                <CheckCircle2 className="h-4 w-4 text-success" /> No overdue bills. Nice work.
-              </div>
-            )}
-          </SectionCard>
+                  ))}
+                </div>
+              ) : (
+                <div className="flex items-center gap-2 rounded-lg border border-border px-3 py-3 text-sm text-muted-foreground">
+                  <CheckCircle2 className="h-4 w-4 text-success" /> No overdue bills. Nice work.
+                </div>
+              )}
+            </SectionCard>
           )}
         </div>
 
@@ -616,8 +617,12 @@ function DashboardPage() {
         open={customize}
         onOpenChange={setCustomize}
         cards={cardConfig}
-        onToggle={(id, v) => setState((s) => ({ ...s, dashboardCards: setCardVisible(s, id, v) }))}
-        onMove={(id, dir) => setState((s) => ({ ...s, dashboardCards: moveCard(s, id, dir) }))}
+        onToggle={(id, v) =>
+          setState((s) => ({ ...s, dashboardCards: setCardVisible(s, id as DashboardCardId, v) }))
+        }
+        onMove={(id, dir) =>
+          setState((s) => ({ ...s, dashboardCards: moveCard(s, id as DashboardCardId, dir) }))
+        }
         onReset={() => setState((s) => ({ ...s, dashboardCards: resetDashboardCards() }))}
       />
     </>
