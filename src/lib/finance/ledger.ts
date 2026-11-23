@@ -35,7 +35,8 @@ export interface LedgerEntry {
   amount: number; // absolute magnitude (always >= 0)
   refId: string; // id of the source record
   runningBalance: number | null; // per-account running balance (filled when replayed)
-  settled?: boolean; // false for scheduled (unpaid) bills — shown but not counted in balances/totals
+  netRunningBalance?: number | null; // cumulative net balance across all settled entries
+  settled?: boolean; // false for scheduled (unpaid) bills / expected income — shown but not counted in balances/totals
 }
 
 const TYPE_META: Record<LedgerType, { label: string; sign: "in" | "out" | "neutral" }> = {
@@ -89,10 +90,13 @@ export function buildLedger(state: FinanceState): LedgerEntry[] {
     });
   }
 
-  // Income (received only — expected income is not cash yet)
+  // Income — include all income records. Received income is a settled inflow;
+  // expected/overdue income is shown as "Scheduled" (not yet received) so it
+  // still appears in the ledger but doesn't move the running balance.
   for (const i of state.income) {
-    if (i.status !== "received") continue;
-    const date = i.actualDate || i.expectedDate;
+    if (i.status === "canceled") continue;
+    const received = i.status === "received";
+    const date = received ? i.actualDate || i.expectedDate : i.expectedDate;
     const net = i.grossAmount - i.taxesWithheld - i.otherDeductions;
     entries.push({
       id: `income-${i.id}`,
@@ -102,10 +106,11 @@ export function buildLedger(state: FinanceState): LedgerEntry[] {
       category: i.category,
       accountId: i.accountId,
       accountName: accountName(state, i.accountId),
-      delta: net,
+      delta: received ? net : 0,
       amount: Math.abs(net),
       refId: i.id,
       runningBalance: null,
+      settled: received,
     });
   }
 
@@ -278,25 +283,32 @@ export function buildLedger(state: FinanceState): LedgerEntry[] {
 export function withRunningBalances(state: FinanceState, entries: LedgerEntry[]): LedgerEntry[] {
   const balances = new Map<string, number>();
   const defaultChecking = state.accounts.find((a) => a.type === "checking" && a.active);
+  let net = 0; // cumulative net across all settled entries (transfers net to 0)
 
   return entries.map((e) => {
     let accId = e.accountId;
     if (!accId && (e.type === "debt-payment" || e.type === "tax")) {
       accId = defaultChecking?.id ?? null;
     }
-    if (!accId) {
-      return { ...e, runningBalance: null };
+    // Per-account running balance
+    let perAcct: number | null = null;
+    if (accId) {
+      const prev = balances.get(accId) ?? 0;
+      const next = e.type === "opening" ? e.delta : e.settled === false ? prev : prev + e.delta;
+      balances.set(accId, next);
+      perAcct = next;
     }
-    const prev = balances.get(accId) ?? 0;
-    // Opening balance resets the running balance to the opening value.
-    // Unsettled (scheduled) entries are shown but don't move the balance.
-    const next = e.type === "opening" ? e.delta : e.settled === false ? prev : prev + e.delta;
-    balances.set(accId, next);
+    // Cumulative net balance — opening/adjustment don't move it; scheduled
+    // (unsettled) entries don't either since their delta is 0.
+    if (e.type !== "opening" && e.type !== "adjustment" && e.settled !== false) {
+      net += e.delta;
+    }
     return {
       ...e,
-      runningBalance: next,
-      accountId: accId,
-      accountName: e.accountName ?? accountName(state, accId),
+      runningBalance: perAcct,
+      netRunningBalance: net,
+      accountId: accId ?? e.accountId,
+      accountName: e.accountName ?? (accId ? accountName(state, accId) : null),
     };
   });
 }

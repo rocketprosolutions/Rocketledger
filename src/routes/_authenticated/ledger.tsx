@@ -136,7 +136,9 @@ function LedgerPage() {
         e.accountName ?? "",
         e.delta > 0 ? (e.delta / 100).toFixed(2) : "",
         e.delta < 0 ? (-e.delta / 100).toFixed(2) : "",
-        e.runningBalance !== null ? (e.runningBalance / 100).toFixed(2) : "",
+        e.netRunningBalance !== null && e.netRunningBalance !== undefined
+          ? (e.netRunningBalance / 100).toFixed(2)
+          : "",
       ]),
     ];
     const csv = rows
@@ -287,7 +289,7 @@ function LedgerPage() {
                     <th className="px-2 py-2 font-medium">Account</th>
                     <th className="px-2 py-2 text-right font-medium">In</th>
                     <th className="px-2 py-2 text-right font-medium">Out</th>
-                    <th className="px-2 py-2 text-right font-medium">Balance</th>
+                    <th className="px-2 py-2 text-right font-medium">Running Balance</th>
                     <th className="px-2 py-2 text-right font-medium">Actions</th>
                   </tr>
                 </thead>
@@ -334,7 +336,9 @@ function LedgerPage() {
                           {e.delta < 0 ? money(-e.delta) : scheduled ? money(e.amount) : ""}
                         </td>
                         <td className="whitespace-nowrap px-2 py-2 text-right tabular-nums font-medium text-foreground">
-                          {e.runningBalance !== null ? money(e.runningBalance) : "—"}
+                          {e.netRunningBalance !== null && e.netRunningBalance !== undefined
+                            ? money(e.netRunningBalance)
+                            : "—"}
                         </td>
                         <td className="whitespace-nowrap px-2 py-2 text-right">
                           {e.type !== "opening" && e.type !== "adjustment" && (
