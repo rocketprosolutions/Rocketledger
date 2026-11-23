@@ -76,7 +76,7 @@ const TYPE_LABELS: Record<AccountType, string> = {
 
 function AccountsPage() {
   const { state, addAccount, updateAccount, deleteAccount, setState } = useFinance();
-  const [editing, setEditing] = useState<null | { id?: string }>({});
+  const [editing, setEditing] = useState<null | { id?: string }>(null);
   const [transferOpen, setTransferOpen] = useState(false);
   const [confirmDel, setConfirmDel] = useState<string | null>(null);
   const [historyAcc, setHistoryAcc] = useState<Account | null>(null);
