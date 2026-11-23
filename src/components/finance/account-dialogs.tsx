@@ -61,6 +61,7 @@ export function AccountDialog({
   const [institution, setInstitution] = useState(existing?.institution || "");
   const [type, setType] = useState<AccountType>(existing?.type || "checking");
   const [balance, setBalance] = useState(existing?.currentBalance || 0);
+  const [opening, setOpening] = useState(existing?.openingBalance ?? 0);
   const [includeInNetWorth, setIncludeInNetWorth] = useState(existing?.includeInNetWorth ?? true);
 
   return (
@@ -116,6 +117,22 @@ export function AccountDialog({
               />
             </div>
           </div>
+          {editing?.id && (
+            <div className="space-y-1.5">
+              <Label className="text-xs font-medium">Opening Balance (ledger start) *</Label>
+              <Input
+                type="number"
+                step="0.01"
+                value={opening ? opening / 100 : ""}
+                onChange={(e) => setOpening(Math.round((parseFloat(e.target.value) || 0) * 100))}
+                placeholder="0.00"
+              />
+              <p className="text-xs text-muted-foreground">
+                This is the balance the Transaction Ledger uses as its starting point for this
+                account. Change it to adjust what the ledger shows at the top.
+              </p>
+            </div>
+          )}
           <label className="flex items-center gap-2 text-sm">
             <input
               type="checkbox"
@@ -140,7 +157,7 @@ export function AccountDialog({
                 name,
                 institution,
                 type,
-                openingBalance: existing?.openingBalance ?? balance,
+                openingBalance: editing?.id ? opening : (existing?.openingBalance ?? balance),
                 currentBalance: balance,
                 includeInNetWorth,
                 active: existing?.active ?? true,
