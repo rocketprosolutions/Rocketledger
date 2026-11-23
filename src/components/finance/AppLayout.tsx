@@ -30,21 +30,21 @@ import { NotificationBell } from "@/components/finance/NotificationBell";
 import { GlobalSearch } from "@/components/finance/GlobalSearch";
 
 const NAV = [
-  { to: "/", label: "Dashboard", icon: LayoutDashboard },
-  { to: "/accounts", label: "My Accounts", icon: Wallet },
-  { to: "/ledger", label: "Transaction Ledger", icon: BookOpen },
-  { to: "/income", label: "Income Manager", icon: TrendingUp },
-  { to: "/expenses", label: "Expense Tracker", icon: TrendingDown },
-  { to: "/budget", label: "Monthly Budget", icon: PiggyBank },
-  { to: "/bills", label: "Bills", icon: Receipt },
-  { to: "/debt", label: "Debt Manager", icon: CreditCard },
-  { to: "/savings", label: "Savings & Goals", icon: PiggyBank },
-  { to: "/calendar", label: "Financial Calendar", icon: Calendar },
-  { to: "/forecast", label: "Cash Flow Forecast", icon: LineChart },
-  { to: "/tax", label: "Tax Planning", icon: Landmark },
-  { to: "/reports", label: "Reports & Analytics", icon: FileBarChart },
-  { to: "/insights", label: "Financial Insights", icon: Lightbulb },
-  { to: "/settings", label: "Settings", icon: Settings },
+  { to: "/", label: "Dashboard", icon: LayoutDashboard, tour: "nav-dashboard" },
+  { to: "/accounts", label: "My Accounts", icon: Wallet, tour: "nav-accounts" },
+  { to: "/ledger", label: "Transaction Ledger", icon: BookOpen, tour: "nav-ledger" },
+  { to: "/income", label: "Income Manager", icon: TrendingUp, tour: "nav-income" },
+  { to: "/expenses", label: "Expense Tracker", icon: TrendingDown, tour: "nav-expenses" },
+  { to: "/budget", label: "Monthly Budget", icon: PiggyBank, tour: "nav-budget" },
+  { to: "/bills", label: "Bills", icon: Receipt, tour: "nav-bills" },
+  { to: "/debt", label: "Debt Manager", icon: CreditCard, tour: "nav-debt" },
+  { to: "/savings", label: "Savings & Goals", icon: PiggyBank, tour: "nav-savings" },
+  { to: "/calendar", label: "Financial Calendar", icon: Calendar, tour: "nav-calendar" },
+  { to: "/forecast", label: "Cash Flow Forecast", icon: LineChart, tour: "nav-forecast" },
+  { to: "/tax", label: "Tax Planning", icon: Landmark, tour: "nav-tax" },
+  { to: "/reports", label: "Reports & Analytics", icon: FileBarChart, tour: "nav-reports" },
+  { to: "/insights", label: "Financial Insights", icon: Lightbulb, tour: "nav-insights" },
+  { to: "/settings", label: "Settings", icon: Settings, tour: "nav-settings" },
 ];
 
 export function AppLayout({
@@ -103,6 +103,7 @@ export function AppLayout({
                 key={item.to}
                 to={item.to}
                 onClick={() => setMobileOpen(false)}
+                data-tour={item.tour}
                 className={cn(
                   "flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors",
                   active

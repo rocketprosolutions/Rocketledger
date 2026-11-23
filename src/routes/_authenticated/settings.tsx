@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
+import { useTour } from "@/components/finance/Tour";
 import {
   Settings as SettingsIcon,
   Download,
@@ -11,6 +12,7 @@ import {
   DatabaseBackup,
   RotateCcw,
   AlertTriangle,
+  GraduationCap,
 } from "lucide-react";
 import { useFinance } from "@/lib/finance/store";
 import { AppLayout } from "@/components/finance/AppLayout";
@@ -54,6 +56,7 @@ export const Route = createFileRoute("/_authenticated/settings")({
 
 function SettingsPage() {
   const { state, updatePreferences, exportData, importData, loadDemo, clearAll } = useFinance();
+  const tour = useTour();
   const p = state.preferences;
   const [confirmClear, setConfirmClear] = useState(false);
   const [pendingImport, setPendingImport] = useState<string | null>(null);
@@ -323,6 +326,21 @@ function SettingsPage() {
           <p className="mt-3 text-xs text-muted-foreground">
             Download a backup before clearing — this replaces all local records.
           </p>
+        </SectionCard>
+
+        <SectionCard
+          title="Help & Tour"
+          action={<GraduationCap className="h-4 w-4 text-muted-foreground" />}
+        >
+          <div className="space-y-3">
+            <p className="text-sm text-muted-foreground">
+              New to MyFinance Pro? Replay the guided walkthrough to relearn where everything lives
+              — dashboard, accounts, ledger, income, budgets, bills, debt, savings, and forecasting.
+            </p>
+            <Button variant="outline" onClick={tour.start}>
+              <GraduationCap className="h-4 w-4" /> Replay guided tour
+            </Button>
+          </div>
         </SectionCard>
 
         <SectionCard title="About" action={<Sparkles className="h-4 w-4 text-muted-foreground" />}>

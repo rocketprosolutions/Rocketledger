@@ -218,7 +218,7 @@ function DashboardPage() {
         }
       >
         {/* Quick actions */}
-        <div className="mb-6 flex flex-wrap gap-2">
+        <div className="mb-6 flex flex-wrap gap-2" data-tour="dash-quickactions">
           <QuickActionBtn
             icon={TrendingUp}
             label="Add Income"
@@ -260,17 +260,19 @@ function DashboardPage() {
         {/* Primary stats */}
         <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
           {cardVisible("cash") && (
-            <StatCard
-              label="Available Cash"
-              value={money(cash)}
-              tone="info"
-              icon={<Wallet className="h-5 w-5" />}
-              sub={
-                hasConfirmed && ledgerBalance !== 0
-                  ? "Per ledger (confirmed)"
-                  : `${state.accounts.filter((a) => ["checking", "savings", "cash"].includes(a.type) && a.active).length} liquid accounts`
-              }
-            />
+            <div data-tour="dash-cash">
+              <StatCard
+                label="Available Cash"
+                value={money(cash)}
+                tone="info"
+                icon={<Wallet className="h-5 w-5" />}
+                sub={
+                  hasConfirmed && ledgerBalance !== 0
+                    ? "Per ledger (confirmed)"
+                    : `${state.accounts.filter((a) => ["checking", "savings", "cash"].includes(a.type) && a.active).length} liquid accounts`
+                }
+              />
+            </div>
           )}
           {cardVisible("income") && (
             <StatCard
