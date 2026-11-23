@@ -236,3 +236,48 @@
 @utility orbit-twinkle {
   animation: rl-twinkle 3.2s ease-in-out infinite;
 }
+
+/* ===== Rocket Launch Trail ===== */
+@keyframes rl-trail-particle {
+  0% {
+    transform: translate(0, 0) scale(1);
+    opacity: 0.9;
+  }
+  100% {
+    transform: translate(var(--rl-dx, 40px), var(--rl-dy, -120px)) scale(0.2);
+    opacity: 0;
+  }
+}
+@utility trail-particle {
+  animation: rl-trail-particle 1.4s cubic-bezier(0.22, 0.61, 0.36, 1) forwards;
+}
+
+@keyframes rl-launch-burst {
+  0% {
+    transform: scale(0.6);
+    opacity: 0.9;
+  }
+  60% {
+    opacity: 0.5;
+  }
+  100% {
+    transform: scale(2.4);
+    opacity: 0;
+  }
+}
+@utility launch-burst {
+  animation: rl-launch-burst 0.9s ease-out forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .orbit-spin,
+  .orbit-spin-reverse,
+  .orbit-spin-slow,
+  .orbit-float,
+  .orbit-pulse,
+  .orbit-twinkle,
+  .trail-particle,
+  .launch-burst {
+    animation: none !important;
+  }
+}

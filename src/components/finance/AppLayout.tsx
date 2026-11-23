@@ -28,6 +28,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { NotificationBell } from "@/components/finance/NotificationBell";
 import { GlobalSearch } from "@/components/finance/GlobalSearch";
+import { LaunchTrail } from "@/components/finance/LaunchTrail";
 
 const NAV = [
   { to: "/", label: "Dashboard", icon: LayoutDashboard, tour: "nav-dashboard" },
