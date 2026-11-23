@@ -64,7 +64,7 @@ function AuthPage() {
   };
 
   return (
-    <div className="relative flex min-h-screen items-center justify-center overflow-hidden bg-gradient-to-br from-sidebar via-background to-sidebar p-4">
+    <div className="dark relative flex min-h-screen items-center justify-center overflow-hidden bg-gradient-to-br from-[oklch(0.12_0.03_260)] via-[oklch(0.14_0.035_260)] to-[oklch(0.1_0.03_260)] p-4 text-foreground">
       {/* Orbiting background stars */}
       <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
         {[
