@@ -1,6 +1,18 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
-import { BookOpen, Download, ArrowDownToLine, ArrowUpFromLine } from "lucide-react";
+import {
+  BookOpen,
+  Download,
+  ArrowDownToLine,
+  ArrowUpFromLine,
+  Plus,
+  TrendingUp,
+  TrendingDown,
+  Receipt,
+  ArrowLeftRight,
+  CreditCard,
+  PiggyBank,
+} from "lucide-react";
 import { useFinance } from "@/lib/finance/store";
 import { money, shortDate, todayISO } from "@/lib/finance/money";
 import {
@@ -13,6 +25,14 @@ import {
 } from "@/lib/finance/ledger";
 import { AppLayout } from "@/components/finance/AppLayout";
 import { StatCard, SectionCard, EmptyState } from "@/components/finance/widgets";
+import {
+  QuickAddIncome,
+  QuickAddExpense,
+  QuickAddBill,
+  QuickAddTransfer,
+  QuickAddDebt,
+  QuickAddGoal,
+} from "@/components/finance/quick-add";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
@@ -78,6 +98,14 @@ function LedgerPage() {
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
 
+  // Quick-add dialog state
+  const [addIncome, setAddIncome] = useState(false);
+  const [addExpense, setAddExpense] = useState(false);
+  const [addBill, setAddBill] = useState(false);
+  const [addTransfer, setAddTransfer] = useState(false);
+  const [addDebt, setAddDebt] = useState(false);
+  const [addGoal, setAddGoal] = useState(false);
+
   const allEntries = useMemo(() => withRunningBalances(state, buildLedger(state)), [state]);
   const filtered = useMemo(() => {
     const filters: Parameters<typeof filterLedger>[1] = {
@@ -127,6 +155,33 @@ function LedgerPage() {
 
   return (
     <AppLayout title="Transaction Ledger" description="Unified log of every financial movement">
+      {/* Quick add actions */}
+      <div className="mb-4 flex flex-wrap gap-2">
+        <Button size="sm" onClick={() => setAddIncome(true)}>
+          <TrendingUp className="h-4 w-4" /> Add Income
+        </Button>
+        <Button size="sm" variant="secondary" onClick={() => setAddExpense(true)}>
+          <TrendingDown className="h-4 w-4" /> Add Expense
+        </Button>
+        <Button size="sm" variant="secondary" onClick={() => setAddBill(true)}>
+          <Receipt className="h-4 w-4" /> Add Bill
+        </Button>
+        <Button size="sm" variant="secondary" onClick={() => setAddTransfer(true)}>
+          <ArrowLeftRight className="h-4 w-4" /> Transfer
+        </Button>
+        <Button size="sm" variant="secondary" onClick={() => setAddDebt(true)}>
+          <CreditCard className="h-4 w-4" /> Add Debt
+        </Button>
+        <Button size="sm" variant="secondary" onClick={() => setAddGoal(true)}>
+          <PiggyBank className="h-4 w-4" /> Set Goal
+        </Button>
+      </div>
+      <QuickAddIncome open={addIncome} onOpenChange={setAddIncome} />
+      <QuickAddExpense open={addExpense} onOpenChange={setAddExpense} />
+      <QuickAddBill open={addBill} onOpenChange={setAddBill} />
+      <QuickAddTransfer open={addTransfer} onOpenChange={setAddTransfer} />
+      <QuickAddDebt open={addDebt} onOpenChange={setAddDebt} />
+      <QuickAddGoal open={addGoal} onOpenChange={setAddGoal} />
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
         <StatCard
           label="Total Inflow"
