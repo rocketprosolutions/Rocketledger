@@ -15,12 +15,12 @@ import { Badge } from "@/components/ui/badge";
 export const Route = createFileRoute("/_authenticated/forecast")({
   head: () => ({
     meta: [
-      { title: "Cash Flow Forecast — MyFinance Pro" },
+      { title: "Cash Flow Forecast — RocketLedger" },
       {
         name: "description",
         content: "Project your cash balance over 7-90 days and model financial scenarios.",
       },
-      { property: "og:title", content: "Cash Flow Forecast — MyFinance Pro" },
+      { property: "og:title", content: "Cash Flow Forecast — RocketLedger" },
       { property: "og:description", content: "Project your cash flow and model scenarios." },
     ],
   }),

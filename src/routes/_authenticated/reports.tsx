@@ -48,12 +48,12 @@ const BILL_STATUS_META: Record<string, { label: string; cls: string }> = {
 export const Route = createFileRoute("/_authenticated/reports")({
   head: () => ({
     meta: [
-      { title: "Reports & Analytics — MyFinance Pro" },
+      { title: "Reports & Analytics — RocketLedger" },
       {
         name: "description",
         content: "Interactive financial reports with charts, comparisons, and CSV export.",
       },
-      { property: "og:title", content: "Reports & Analytics — MyFinance Pro" },
+      { property: "og:title", content: "Reports & Analytics — RocketLedger" },
       { property: "og:description", content: "Financial reports and analytics." },
     ],
   }),

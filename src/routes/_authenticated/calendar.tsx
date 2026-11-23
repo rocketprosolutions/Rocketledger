@@ -14,13 +14,13 @@ import type { CalEvent } from "@/lib/finance/selectors";
 export const Route = createFileRoute("/_authenticated/calendar")({
   head: () => ({
     meta: [
-      { title: "Financial Calendar — MyFinance Pro" },
+      { title: "Financial Calendar — RocketLedger" },
       {
         name: "description",
         content:
           "View paydays, bill due dates, debt payments, and savings contributions on a calendar.",
       },
-      { property: "og:title", content: "Financial Calendar — MyFinance Pro" },
+      { property: "og:title", content: "Financial Calendar — RocketLedger" },
       { property: "og:description", content: "Financial calendar of upcoming events." },
     ],
   }),

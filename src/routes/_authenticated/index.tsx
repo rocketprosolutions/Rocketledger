@@ -80,13 +80,13 @@ import { Badge } from "@/components/ui/badge";
 export const Route = createFileRoute("/_authenticated/")({
   head: () => ({
     meta: [
-      { title: "Dashboard — MyFinance Pro" },
+      { title: "Dashboard — RocketLedger" },
       {
         name: "description",
         content:
           "Your personal financial command center: cash, income, expenses, bills, debt, and savings at a glance.",
       },
-      { property: "og:title", content: "Dashboard — MyFinance Pro" },
+      { property: "og:title", content: "Dashboard — RocketLedger" },
       { property: "og:description", content: "Your personal financial command center." },
     ],
   }),
@@ -177,7 +177,7 @@ function DashboardPage() {
     return (
       <AppLayout title="Dashboard" description="Your financial command center">
         <EmptyState
-          title="Welcome to MyFinance Pro"
+          title="Welcome to RocketLedger"
           description="Start by adding your financial accounts, or load demo data to explore the platform. All data is stored privately in your browser."
           action={
             <div className="flex gap-2">

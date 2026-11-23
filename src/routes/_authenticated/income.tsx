@@ -34,13 +34,13 @@ import type { IncomeRecord, IncomeStatus, Frequency } from "@/lib/finance/types"
 export const Route = createFileRoute("/_authenticated/income")({
   head: () => ({
     meta: [
-      { title: "Income Manager — MyFinance Pro" },
+      { title: "Income Manager — RocketLedger" },
       {
         name: "description",
         content:
           "Track salary, commissions, freelance and other income with forecasting scenarios.",
       },
-      { property: "og:title", content: "Income Manager — MyFinance Pro" },
+      { property: "og:title", content: "Income Manager — RocketLedger" },
       { property: "og:description", content: "Track and forecast your income." },
     ],
   }),

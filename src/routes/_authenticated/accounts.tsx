@@ -47,12 +47,12 @@ import { toast } from "sonner";
 export const Route = createFileRoute("/_authenticated/accounts")({
   head: () => ({
     meta: [
-      { title: "My Accounts — MyFinance Pro" },
+      { title: "My Accounts — RocketLedger" },
       {
         name: "description",
         content: "Manage your financial accounts, balance history, reconciliation, and net worth.",
       },
-      { property: "og:title", content: "My Accounts — MyFinance Pro" },
+      { property: "og:title", content: "My Accounts — RocketLedger" },
       {
         property: "og:description",
         content: "Manage your accounts, balance history, and net worth.",

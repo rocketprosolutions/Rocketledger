@@ -11,10 +11,10 @@ export const Route = createFileRoute("/auth")({
   ssr: false,
   head: () => ({
     meta: [
-      { title: "Sign in — MyFinance Pro" },
+      { title: "Sign in — RocketLedger" },
       {
         name: "description",
-        content: "Sign in to your private MyFinance Pro finance dashboard.",
+        content: "Sign in to your private RocketLedger finance dashboard.",
       },
     ],
   }),
@@ -71,7 +71,7 @@ function AuthPage() {
             <Sparkles className="h-7 w-7" />
           </div>
           <h1 className="font-display text-3xl font-bold tracking-tight text-foreground">
-            MyFinance Pro
+            RocketLedger
           </h1>
           <p className="mt-2 text-sm text-muted-foreground">
             Your private financial life, all in one place.

@@ -47,13 +47,13 @@ import type { Expense } from "@/lib/finance/types";
 export const Route = createFileRoute("/_authenticated/expenses")({
   head: () => ({
     meta: [
-      { title: "Expense Tracker — MyFinance Pro" },
+      { title: "Expense Tracker — RocketLedger" },
       {
         name: "description",
         content:
           "Track spending by category, find duplicates, and export your expense history to CSV.",
       },
-      { property: "og:title", content: "Expense Tracker — MyFinance Pro" },
+      { property: "og:title", content: "Expense Tracker — RocketLedger" },
       { property: "og:description", content: "Track and categorize your spending." },
     ],
   }),

@@ -43,13 +43,13 @@ import type { Debt, DebtType } from "@/lib/finance/types";
 export const Route = createFileRoute("/_authenticated/debt")({
   head: () => ({
     meta: [
-      { title: "Debt Manager — MyFinance Pro" },
+      { title: "Debt Manager — RocketLedger" },
       {
         name: "description",
         content:
           "Track debts, model snowball and avalanche payoff strategies, and simulate extra payments.",
       },
-      { property: "og:title", content: "Debt Manager — MyFinance Pro" },
+      { property: "og:title", content: "Debt Manager — RocketLedger" },
       { property: "og:description", content: "Track and plan debt payoff." },
     ],
   }),

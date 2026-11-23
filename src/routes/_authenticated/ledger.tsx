@@ -85,13 +85,13 @@ import {
 export const Route = createFileRoute("/_authenticated/ledger")({
   head: () => ({
     meta: [
-      { title: "Transaction Ledger — MyFinance Pro" },
+      { title: "Transaction Ledger — RocketLedger" },
       {
         name: "description",
         content:
           "A unified chronological ledger of every income, expense, bill, transfer, debt and savings movement across your accounts.",
       },
-      { property: "og:title", content: "Transaction Ledger — MyFinance Pro" },
+      { property: "og:title", content: "Transaction Ledger — RocketLedger" },
       {
         property: "og:description",
         content: "Unified transaction log with a confirm-to-balance running balance.",

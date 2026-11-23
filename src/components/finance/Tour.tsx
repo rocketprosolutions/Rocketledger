@@ -25,7 +25,7 @@ export interface TourStep {
 const STEPS: TourStep[] = [
   {
     id: "welcome",
-    title: "Welcome to MyFinance Pro",
+    title: "Welcome to RocketLedger",
     body: "Your private personal finance command center. Let's take a quick tour of what's here. You can skip anytime — replay it later from Settings.",
     placement: "center",
   },

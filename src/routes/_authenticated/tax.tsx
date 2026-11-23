@@ -29,13 +29,13 @@ import { toast } from "sonner";
 export const Route = createFileRoute("/_authenticated/tax")({
   head: () => ({
     meta: [
-      { title: "Tax Planning — MyFinance Pro" },
+      { title: "Tax Planning — RocketLedger" },
       {
         name: "description",
         content:
           "Track self-employment income, estimate tax reserves, and record quarterly payments.",
       },
-      { property: "og:title", content: "Tax Planning — MyFinance Pro" },
+      { property: "og:title", content: "Tax Planning — RocketLedger" },
       { property: "og:description", content: "Plan and track tax reserves." },
     ],
   }),

@@ -87,7 +87,7 @@ export function AppLayout({
           </div>
           <div>
             <div className="font-display text-base font-bold leading-tight text-sidebar-foreground">
-              MyFinance Pro
+              RocketLedger
             </div>
             <div className="text-[10px] uppercase tracking-wider text-muted-foreground">
               Personal Finance

@@ -31,13 +31,13 @@ import { toast } from "sonner";
 export const Route = createFileRoute("/_authenticated/budget")({
   head: () => ({
     meta: [
-      { title: "Monthly Budget — MyFinance Pro" },
+      { title: "Monthly Budget — RocketLedger" },
       {
         name: "description",
         content:
           "Plan your monthly budget by category, track planned vs actual, and copy previous months.",
       },
-      { property: "og:title", content: "Monthly Budget — MyFinance Pro" },
+      { property: "og:title", content: "Monthly Budget — RocketLedger" },
       { property: "og:description", content: "Plan and track your monthly budget." },
     ],
   }),

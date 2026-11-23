@@ -49,12 +49,12 @@ import type { Bill, Frequency } from "@/lib/finance/types";
 export const Route = createFileRoute("/_authenticated/bills")({
   head: () => ({
     meta: [
-      { title: "Bills — MyFinance Pro" },
+      { title: "Bills — RocketLedger" },
       {
         name: "description",
         content: "Track recurring bills, autopay, due dates, and projected cash remaining.",
       },
-      { property: "og:title", content: "Bills — MyFinance Pro" },
+      { property: "og:title", content: "Bills — RocketLedger" },
       { property: "og:description", content: "Manage bills and due dates." },
     ],
   }),

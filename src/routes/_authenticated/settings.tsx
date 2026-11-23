@@ -42,12 +42,12 @@ import { money } from "@/lib/finance/money";
 export const Route = createFileRoute("/_authenticated/settings")({
   head: () => ({
     meta: [
-      { title: "Settings — MyFinance Pro" },
+      { title: "Settings — RocketLedger" },
       {
         name: "description",
         content: "Configure currency, budget method, tax reserve, theme, and manage your data.",
       },
-      { property: "og:title", content: "Settings — MyFinance Pro" },
+      { property: "og:title", content: "Settings — RocketLedger" },
       { property: "og:description", content: "App settings and data management." },
     ],
   }),
@@ -334,8 +334,8 @@ function SettingsPage() {
         >
           <div className="space-y-3">
             <p className="text-sm text-muted-foreground">
-              New to MyFinance Pro? Replay the guided walkthrough to relearn where everything lives
-              — dashboard, accounts, ledger, income, budgets, bills, debt, savings, and forecasting.
+              New to RocketLedger? Replay the guided walkthrough to relearn where everything lives —
+              dashboard, accounts, ledger, income, budgets, bills, debt, savings, and forecasting.
             </p>
             <Button variant="outline" onClick={tour.start}>
               <GraduationCap className="h-4 w-4" /> Replay guided tour
@@ -346,8 +346,8 @@ function SettingsPage() {
         <SectionCard title="About" action={<Sparkles className="h-4 w-4 text-muted-foreground" />}>
           <div className="space-y-2 text-sm text-muted-foreground">
             <p>
-              <strong className="text-foreground">MyFinance Pro</strong> — a private personal
-              finance platform.
+              <strong className="text-foreground">RocketLedger</strong> — a private personal finance
+              platform.
             </p>
             <p>
               Accounts: {state.accounts.length} · Income: {state.income.length} · Expenses:{" "}

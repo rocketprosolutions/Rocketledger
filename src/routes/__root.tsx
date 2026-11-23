@@ -81,14 +81,14 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: "MyFinance Pro — Personal Finance Manager" },
+      { title: "RocketLedger — Personal Finance Manager" },
       {
         name: "description",
         content:
           "Manage your money, budget, bills, debt, savings, taxes and forecasts in one private dashboard.",
       },
-      { name: "author", content: "MyFinance Pro" },
-      { property: "og:title", content: "MyFinance Pro — Personal Finance Manager" },
+      { name: "author", content: "RocketLedger" },
+      { property: "og:title", content: "RocketLedger — Personal Finance Manager" },
       {
         property: "og:description",
         content:

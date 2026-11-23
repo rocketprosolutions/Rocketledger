@@ -26,12 +26,12 @@ import type { SavingsGoal } from "@/lib/finance/types";
 export const Route = createFileRoute("/_authenticated/savings")({
   head: () => ({
     meta: [
-      { title: "Savings & Goals — MyFinance Pro" },
+      { title: "Savings & Goals — RocketLedger" },
       {
         name: "description",
         content: "Set savings goals, track progress, and calculate emergency fund coverage.",
       },
-      { property: "og:title", content: "Savings & Goals — MyFinance Pro" },
+      { property: "og:title", content: "Savings & Goals — RocketLedger" },
       { property: "og:description", content: "Track savings goals and progress." },
     ],
   }),

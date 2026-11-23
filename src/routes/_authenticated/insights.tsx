@@ -19,13 +19,13 @@ import { Badge } from "@/components/ui/badge";
 export const Route = createFileRoute("/_authenticated/insights")({
   head: () => ({
     meta: [
-      { title: "Financial Insights — MyFinance Pro" },
+      { title: "Financial Insights — RocketLedger" },
       {
         name: "description",
         content:
           "AI-assisted insights generated from your real financial data, clearly labeled as estimates.",
       },
-      { property: "og:title", content: "Financial Insights — MyFinance Pro" },
+      { property: "og:title", content: "Financial Insights — RocketLedger" },
       { property: "og:description", content: "Insights from your financial data." },
     ],
   }),
