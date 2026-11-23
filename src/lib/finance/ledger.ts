@@ -306,9 +306,15 @@ export function withRunningBalances(state: FinanceState, entries: LedgerEntry[])
     }
     // Cumulative running balance: opening entries seed it, settled entries
     // adjust it (expenses/ bills/ debt reduce; income increases), adjustments
-    // are informational only, scheduled entries have a 0 delta.
+    // are informational only. Scheduled (unpaid) bills are projected
+    // outflows — they reduce the projected balance so the column reflects
+    // upcoming obligations. Expected (unreceived) income is NOT counted
+    // until it arrives, giving a conservative projected-cash view.
     if (e.type !== "adjustment" && e.settled !== false) {
       net += e.delta;
+    }
+    if (e.type === "bill" && e.settled === false) {
+      net -= e.amount;
     }
     return {
       ...e,
