@@ -283,7 +283,13 @@ export function buildLedger(state: FinanceState): LedgerEntry[] {
 export function withRunningBalances(state: FinanceState, entries: LedgerEntry[]): LedgerEntry[] {
   const balances = new Map<string, number>();
   const defaultChecking = state.accounts.find((a) => a.type === "checking" && a.active);
-  let net = 0; // cumulative net across all settled entries (transfers net to 0)
+  // Seed the cumulative running balance with the sum of every account's
+  // opening balance so the column reflects real money (not 0). Opening
+  // entries are sorted first chronologically and add their delta to `net`,
+  // so by the time real transactions arrive the balance already equals the
+  // total starting position. Transfers net to zero (in + out). Scheduled
+  // (unsettled) entries have delta 0 and don't move it.
+  let net = 0;
 
   return entries.map((e) => {
     let accId = e.accountId;
@@ -298,9 +304,10 @@ export function withRunningBalances(state: FinanceState, entries: LedgerEntry[])
       balances.set(accId, next);
       perAcct = next;
     }
-    // Cumulative net balance — opening/adjustment don't move it; scheduled
-    // (unsettled) entries don't either since their delta is 0.
-    if (e.type !== "opening" && e.type !== "adjustment" && e.settled !== false) {
+    // Cumulative running balance: opening entries seed it, settled entries
+    // adjust it (expenses/ bills/ debt reduce; income increases), adjustments
+    // are informational only, scheduled entries have a 0 delta.
+    if (e.type !== "adjustment" && e.settled !== false) {
       net += e.delta;
     }
     return {
