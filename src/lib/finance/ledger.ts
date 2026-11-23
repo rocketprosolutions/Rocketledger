@@ -36,6 +36,7 @@ export interface LedgerEntry {
   refId: string; // id of the source record
   runningBalance: number | null; // per-account running balance (filled when replayed)
   netRunningBalance?: number | null; // cumulative net balance across all confirmed entries
+  actualBalance?: number | null; // the real account currentBalance (for reconciliation diff)
   settled?: boolean; // false for scheduled (unpaid) bills / expected income — shown but not counted in balances/totals
   confirmed?: boolean; // true when the user has confirmed this row (only confirmed rows move the running balance)
 }
@@ -322,15 +323,35 @@ export function withRunningBalances(state: FinanceState, entries: LedgerEntry[])
     } else if (confirmed && e.type === "opening") {
       net += e.delta;
     }
+    // Actual balance: the real currentBalance of the linked account, for
+    // reconciliation comparison against the computed running balance.
+    const actual = accId
+      ? (state.accounts.find((a) => a.id === accId)?.currentBalance ?? null)
+      : null;
     return {
       ...e,
       confirmed,
       runningBalance: perAcct,
       netRunningBalance: net,
+      actualBalance: actual,
       accountId: accId ?? e.accountId,
       accountName: e.accountName ?? (accId ? accountName(state, accId) : null),
     };
   });
+}
+
+/**
+ * The last confirmed net running balance across the full ledger (not filtered).
+ * This is the "true" available cash according to the ledger — the figure the
+ * dashboard's Available Cash card should show.
+ */
+export function lastConfirmedBalance(state: FinanceState): number {
+  const entries = withRunningBalances(state, buildLedger(state));
+  for (let i = entries.length - 1; i >= 0; i--) {
+    const nb = entries[i]?.netRunningBalance;
+    if (nb !== null && nb !== undefined) return nb;
+  }
+  return 0;
 }
 
 export interface LedgerSummary {

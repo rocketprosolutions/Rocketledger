@@ -20,6 +20,7 @@ export interface ColumnToggles {
   in: boolean;
   out: boolean;
   balance: boolean;
+  actual: boolean;
 }
 
 export const DEFAULT_COLUMNS: ColumnToggles = {
@@ -31,6 +32,7 @@ export const DEFAULT_COLUMNS: ColumnToggles = {
   in: true,
   out: true,
   balance: true,
+  actual: false,
 };
 
 export const VIEW_MODES: { value: ViewMode; label: string; icon: typeof Rows3 }[] = [
@@ -118,6 +120,8 @@ export function DetailView({
             {columns.balance && (
               <th className="px-2 py-2 text-right font-medium">Running Balance</th>
             )}
+            {columns.actual && <th className="px-2 py-2 text-right font-medium">Actual Bal.</th>}
+            {columns.actual && <th className="px-2 py-2 text-right font-medium">Diff</th>}
             <th className="px-2 py-2 text-right font-medium">Actions</th>
           </tr>
         </thead>
@@ -193,6 +197,28 @@ export function DetailView({
                       : "—"}
                   </td>
                 )}
+                {columns.actual && (
+                  <td className="whitespace-nowrap px-2 py-2 text-right tabular-nums text-muted-foreground">
+                    {e.actualBalance !== null && e.actualBalance !== undefined
+                      ? money(e.actualBalance)
+                      : "—"}
+                  </td>
+                )}
+                {columns.actual && (
+                  <td className="whitespace-nowrap px-2 py-2 text-right tabular-nums">
+                    {e.actualBalance !== null &&
+                    e.actualBalance !== undefined &&
+                    e.netRunningBalance !== null &&
+                    e.netRunningBalance !== undefined ? (
+                      <ReconcileDiff
+                        actual={e.actualBalance}
+                        computed={e.netRunningBalance}
+                      />
+                    ) : (
+                      "—"
+                    )}
+                  </td>
+                )}
                 <td className="whitespace-nowrap px-2 py-2 text-right">
                   <div className="flex items-center justify-end gap-0.5">
                     <Button
@@ -233,6 +259,17 @@ function AmountCell({ e }: { e: LedgerEntry }) {
   if (e.settled === false)
     return <div className="text-sm font-medium text-muted-foreground">{money(e.amount)}</div>;
   return null;
+}
+
+function ReconcileDiff({ actual, computed }: { actual: number; computed: number }) {
+  const diff = actual - computed;
+  if (Math.abs(diff) < 1) return <span className="text-success">✓</span>;
+  return (
+    <span className={diff > 0 ? "text-success" : "text-destructive"}>
+      {diff > 0 ? "+" : ""}
+      {money(diff)}
+    </span>
+  );
 }
 
 export function CompactView({

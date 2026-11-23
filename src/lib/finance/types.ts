@@ -227,6 +227,16 @@ export interface UserPreferences {
   warningThreshold: number; // percent for "approaching"
 }
 
+export interface SpendingAlertLimit {
+  categoryId: string;
+  limit: number; // cents per month
+}
+
+export interface DashboardCardConfig {
+  id: string;
+  visible: boolean;
+}
+
 export interface FinanceState {
   accounts: Account[];
   income: IncomeRecord[];
@@ -251,4 +261,8 @@ export interface FinanceState {
   ledgerNotes?: Record<string, string>;
   // Ledger-only: user-defined tags attached to a derived ledger entry.
   ledgerTags?: Record<string, string[]>;
+  // Per-category monthly spending alert limits (independent of budgets).
+  spendingAlerts?: SpendingAlertLimit[];
+  // Dashboard card visibility/order customization.
+  dashboardCards?: DashboardCardConfig[];
 }

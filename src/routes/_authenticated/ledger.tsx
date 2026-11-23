@@ -468,7 +468,9 @@ function LedgerPage() {
                         ? "Out"
                         : k === "balance"
                           ? "Running balance"
-                          : k}
+                          : k === "actual"
+                            ? "Actual balance + diff"
+                            : k}
                   </DropdownMenuItem>
                 ))}
               </DropdownMenuContent>

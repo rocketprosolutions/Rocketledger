@@ -14,6 +14,13 @@ import {
   AlertCircle,
   CheckCircle2,
   Hourglass,
+  SlidersHorizontal,
+  LayoutDashboard,
+  Eye,
+  EyeOff,
+  ChevronUp,
+  ChevronDown,
+  RotateCcw,
 } from "lucide-react";
 import { useFinance } from "@/lib/finance/store";
 import { money, moneyShort, shortDate, daysBetween, todayISO } from "@/lib/finance/money";
@@ -40,6 +47,15 @@ import {
   budgetLineStatus,
 } from "@/lib/finance/selectors";
 import { cashRunwayDays, cashRunwayLabel } from "@/lib/finance/cash-runway";
+import { lastConfirmedBalance } from "@/lib/finance/ledger";
+import {
+  getDashboardCards,
+  setCardVisible,
+  moveCard,
+  resetDashboardCards,
+  CARD_LABELS,
+  type DashboardCardId,
+} from "@/lib/finance/dashboard-config";
 import { AppLayout } from "@/components/finance/AppLayout";
 import { StatCard, SectionCard, EmptyState } from "@/components/finance/widgets";
 import {
@@ -56,6 +72,7 @@ import {
   QuickAddTransfer,
   QuickAddGoal,
 } from "@/components/finance/quick-add";
+import { CustomizeDashboardDialog } from "@/components/finance/CustomizeDashboardDialog";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { Badge } from "@/components/ui/badge";
@@ -77,15 +94,27 @@ export const Route = createFileRoute("/_authenticated/")({
 });
 
 function DashboardPage() {
-  const { state, loadDemo } = useFinance();
+  const { state, setState, loadDemo } = useFinance();
   const [quick, setQuick] = useState<
     null | "income" | "expense" | "bill" | "debt" | "transfer" | "goal"
   >(null);
   const [period, setPeriod] = useState<3 | 6 | 12>(6);
+  const [customize, setCustomize] = useState(false);
   const { year, month } = currentYearMonth();
   const months = useLastNMonths(period);
 
-  const cash = availableCash(state);
+  // Available cash = the last confirmed ledger running balance (the "true"
+  // cash position per the ledger), falling back to account balances if the
+  // ledger has no confirmed entries yet.
+  const ledgerBalance = useMemo(() => lastConfirmedBalance(state), [state]);
+  const hasConfirmed = useMemo(() => {
+    const ids = state.confirmedLedgerIds ?? [];
+    return ids.length > 0 || state.accounts.length > 0;
+  }, [state.confirmedLedgerIds, state.accounts.length]);
+  const cash = hasConfirmed && ledgerBalance !== 0 ? ledgerBalance : availableCash(state);
+  const cardConfig = useMemo(() => getDashboardCards(state), [state]);
+  const cardVisible = (id: DashboardCardId) =>
+    cardConfig.find((c) => c.id === id)?.visible ?? true;
   const inc = monthIncome(state, year, month);
   const exp = monthExpenses(state, year, month);
   const nw = netWorth(state);
@@ -174,9 +203,19 @@ function DashboardPage() {
         title="Dashboard"
         description="Your financial command center"
         actions={
-          <Button size="sm" onClick={() => setQuick("expense")} className="hidden sm:inline-flex">
-            <Plus className="h-4 w-4" /> Quick Add
-          </Button>
+          <div className="flex gap-2">
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => setCustomize(true)}
+              className="hidden sm:inline-flex"
+            >
+              <SlidersHorizontal className="h-4 w-4" /> Customize
+            </Button>
+            <Button size="sm" onClick={() => setQuick("expense")} className="hidden sm:inline-flex">
+              <Plus className="h-4 w-4" /> Quick Add
+            </Button>
+          </div>
         }
       >
         {/* Quick actions */}
@@ -221,260 +260,301 @@ function DashboardPage() {
 
         {/* Primary stats */}
         <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-          <StatCard
-            label="Available Cash"
-            value={money(cash)}
-            tone="info"
-            icon={<Wallet className="h-5 w-5" />}
-            sub={`${state.accounts.filter((a) => ["checking", "savings", "cash"].includes(a.type) && a.active).length} liquid accounts`}
-          />
-          <StatCard
-            label="Monthly Income"
-            value={money(inc.received)}
-            tone="positive"
-            icon={<TrendingUp className="h-5 w-5" />}
-            sub={`Expected: ${money(inc.expected)}`}
-          />
-          <StatCard
-            label="Monthly Expenses"
-            value={money(exp)}
-            tone="negative"
-            icon={<TrendingDown className="h-5 w-5" />}
-            sub={`Budget: ${money(budgetTotal(budget))}`}
-          />
-          <StatCard
-            label="Remaining Budget"
-            value={money(remainingBudget)}
-            tone={remainingBudget >= 0 ? "positive" : "negative"}
-            icon={<PiggyBank className="h-5 w-5" />}
-            sub={`${budgetUtilization(state).toFixed(0)}% used`}
-          />
+          {cardVisible("cash") && (
+            <StatCard
+              label="Available Cash"
+              value={money(cash)}
+              tone="info"
+              icon={<Wallet className="h-5 w-5" />}
+              sub={
+                hasConfirmed && ledgerBalance !== 0
+                  ? "Per ledger (confirmed)"
+                  : `${state.accounts.filter((a) => ["checking", "savings", "cash"].includes(a.type) && a.active).length} liquid accounts`
+              }
+            />
+          )}
+          {cardVisible("income") && (
+            <StatCard
+              label="Monthly Income"
+              value={money(inc.received)}
+              tone="positive"
+              icon={<TrendingUp className="h-5 w-5" />}
+              sub={`Expected: ${money(inc.expected)}`}
+            />
+          )}
+          {cardVisible("expenses") && (
+            <StatCard
+              label="Monthly Expenses"
+              value={money(exp)}
+              tone="negative"
+              icon={<TrendingDown className="h-5 w-5" />}
+              sub={`Budget: ${money(budgetTotal(budget))}`}
+            />
+          )}
+          {cardVisible("remainingBudget") && (
+            <StatCard
+              label="Remaining Budget"
+              value={money(remainingBudget)}
+              tone={remainingBudget >= 0 ? "positive" : "negative"}
+              icon={<PiggyBank className="h-5 w-5" />}
+              sub={`${budgetUtilization(state).toFixed(0)}% used`}
+            />
+          )}
         </div>
 
         <div className="mt-4 grid grid-cols-2 gap-4 lg:grid-cols-4">
-          <StatCard
-            label="Upcoming Bills"
-            value={money(upcoming.reduce((s, b) => s + b.amountDue, 0))}
-            tone="warning"
-            icon={<Receipt className="h-5 w-5" />}
-            sub={`${upcoming.length} due in 30 days`}
-          />
-          <StatCard
-            label="Total Debt"
-            value={money(debt)}
-            tone="negative"
-            icon={<CreditCard className="h-5 w-5" />}
-            sub={`${state.debts.length} active debts`}
-          />
-          <StatCard
-            label="Total Savings"
-            value={money(savings)}
-            tone="positive"
-            icon={<Target className="h-5 w-5" />}
-            sub={`${state.goals.length} goals`}
-          />
-          <StatCard
-            label="Net Worth"
-            value={money(nw)}
-            tone={nw >= 0 ? "positive" : "negative"}
-            icon={<Wallet className="h-5 w-5" />}
-            sub="Assets − liabilities"
-          />
+          {cardVisible("upcomingBills") && (
+            <StatCard
+              label="Upcoming Bills"
+              value={money(upcoming.reduce((s, b) => s + b.amountDue, 0))}
+              tone="warning"
+              icon={<Receipt className="h-5 w-5" />}
+              sub={`${upcoming.length} due in 30 days`}
+            />
+          )}
+          {cardVisible("debt") && (
+            <StatCard
+              label="Total Debt"
+              value={money(debt)}
+              tone="negative"
+              icon={<CreditCard className="h-5 w-5" />}
+              sub={`${state.debts.length} active debts`}
+            />
+          )}
+          {cardVisible("savings") && (
+            <StatCard
+              label="Total Savings"
+              value={money(savings)}
+              tone="positive"
+              icon={<Target className="h-5 w-5" />}
+              sub={`${state.goals.length} goals`}
+            />
+          )}
+          {cardVisible("netWorth") && (
+            <StatCard
+              label="Net Worth"
+              value={money(nw)}
+              tone={nw >= 0 ? "positive" : "negative"}
+              icon={<Wallet className="h-5 w-5" />}
+              sub="Assets − liabilities"
+            />
+          )}
         </div>
 
         {/* Cash flow row */}
         <div className="mt-4 grid grid-cols-2 gap-4 lg:grid-cols-5">
-          <StatCard
-            label="Monthly Cash Flow"
-            value={money(cashFlow)}
-            tone={cashFlow >= 0 ? "positive" : "negative"}
-            icon={<TrendingUp className="h-5 w-5" />}
-          />
-          <StatCard
-            label="Income After Expenses"
-            value={money(inc.received - exp)}
-            tone={inc.received - exp >= 0 ? "positive" : "negative"}
-            icon={<PiggyBank className="h-5 w-5" />}
-          />
-          <StatCard
-            label="Savings Rate"
-            value={`${sr.toFixed(0)}%`}
-            tone={sr >= 10 ? "positive" : "warning"}
-            icon={<Target className="h-5 w-5" />}
-          />
-          <StatCard
-            label="Debt-to-Income"
-            value={`${dti.toFixed(0)}%`}
-            tone={dti <= 36 ? "positive" : "warning"}
-            icon={<CreditCard className="h-5 w-5" />}
-          />
-          <StatCard
-            label="Cash Runway"
-            value={runwayLabel}
-            tone={runwayTone}
-            icon={<Hourglass className="h-5 w-5" />}
-            sub={runway === Infinity ? "No essential expenses" : `${money(essExp)}/mo burn`}
-          />
+          {cardVisible("cashFlow") && (
+            <StatCard
+              label="Monthly Cash Flow"
+              value={money(cashFlow)}
+              tone={cashFlow >= 0 ? "positive" : "negative"}
+              icon={<TrendingUp className="h-5 w-5" />}
+            />
+          )}
+          {cardVisible("incomeAfterExpenses") && (
+            <StatCard
+              label="Income After Expenses"
+              value={money(inc.received - exp)}
+              tone={inc.received - exp >= 0 ? "positive" : "negative"}
+              icon={<PiggyBank className="h-5 w-5" />}
+            />
+          )}
+          {cardVisible("savingsRate") && (
+            <StatCard
+              label="Savings Rate"
+              value={`${sr.toFixed(0)}%`}
+              tone={sr >= 10 ? "positive" : "warning"}
+              icon={<Target className="h-5 w-5" />}
+            />
+          )}
+          {cardVisible("debtToIncome") && (
+            <StatCard
+              label="Debt-to-Income"
+              value={`${dti.toFixed(0)}%`}
+              tone={dti <= 36 ? "positive" : "warning"}
+              icon={<CreditCard className="h-5 w-5" />}
+            />
+          )}
+          {cardVisible("cashRunway") && (
+            <StatCard
+              label="Cash Runway"
+              value={runwayLabel}
+              tone={runwayTone}
+              icon={<Hourglass className="h-5 w-5" />}
+              sub={runway === Infinity ? "No essential expenses" : `${money(essExp)}/mo burn`}
+            />
+          )}
         </div>
 
         {/* Charts */}
         <div className="mt-6 grid gap-4 lg:grid-cols-3">
-          <SectionCard
-            title="Income vs. Expenses"
-            className="lg:col-span-2"
-            action={
-              <div className="flex gap-1">
-                {([3, 6, 12] as const).map((p) => (
-                  <button
-                    key={p}
-                    onClick={() => setPeriod(p)}
-                    className={`rounded-md px-2 py-1 text-xs font-medium transition-colors ${period === p ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-muted"}`}
+          {cardVisible("incomeVsExpenses") && (
+            <SectionCard
+              title="Income vs. Expenses"
+              className="lg:col-span-2"
+              action={
+                <div className="flex gap-1">
+                  {([3, 6, 12] as const).map((p) => (
+                    <button
+                      key={p}
+                      onClick={() => setPeriod(p)}
+                      className={`rounded-md px-2 py-1 text-xs font-medium transition-colors ${period === p ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-muted"}`}
+                    >
+                      {p}M
+                    </button>
+                  ))}
+                </div>
+              }
+            >
+              <IncomeExpenseBar data={ieData} />
+              <div className="mt-3 grid grid-cols-3 gap-2 border-t border-border pt-3 text-center">
+                <div>
+                  <div className="text-[10px] uppercase tracking-wide text-muted-foreground">
+                    Income
+                  </div>
+                  <div className="text-sm font-semibold tabular-nums text-success">
+                    {money(periodIncome)}
+                  </div>
+                </div>
+                <div>
+                  <div className="text-[10px] uppercase tracking-wide text-muted-foreground">
+                    Expenses
+                  </div>
+                  <div className="text-sm font-semibold tabular-nums text-destructive">
+                    {money(periodExpenses)}
+                  </div>
+                </div>
+                <div>
+                  <div className="text-[10px] uppercase tracking-wide text-muted-foreground">Net</div>
+                  <div
+                    className={`text-sm font-semibold tabular-nums ${periodNet >= 0 ? "text-success" : "text-destructive"}`}
                   >
-                    {p}M
-                  </button>
-                ))}
-              </div>
-            }
-          >
-            <IncomeExpenseBar data={ieData} />
-            <div className="mt-3 grid grid-cols-3 gap-2 border-t border-border pt-3 text-center">
-              <div>
-                <div className="text-[10px] uppercase tracking-wide text-muted-foreground">
-                  Income
-                </div>
-                <div className="text-sm font-semibold tabular-nums text-success">
-                  {money(periodIncome)}
+                    {money(periodNet)}
+                  </div>
                 </div>
               </div>
-              <div>
-                <div className="text-[10px] uppercase tracking-wide text-muted-foreground">
-                  Expenses
-                </div>
-                <div className="text-sm font-semibold tabular-nums text-destructive">
-                  {money(periodExpenses)}
-                </div>
-              </div>
-              <div>
-                <div className="text-[10px] uppercase tracking-wide text-muted-foreground">Net</div>
-                <div
-                  className={`text-sm font-semibold tabular-nums ${periodNet >= 0 ? "text-success" : "text-destructive"}`}
-                >
-                  {money(periodNet)}
-                </div>
-              </div>
-            </div>
-          </SectionCard>
-          <SectionCard
-            title="Spending by Category"
-            action={<Badge variant="secondary">This month</Badge>}
-          >
-            {catData.length ? (
-              <CategoryDonut data={catData} />
-            ) : (
-              <EmptyMini text="No spending yet this month" />
-            )}
-          </SectionCard>
+            </SectionCard>
+          )}
+          {cardVisible("spendingByCategory") && (
+            <SectionCard
+              title="Spending by Category"
+              action={<Badge variant="secondary">This month</Badge>}
+            >
+              {catData.length ? (
+                <CategoryDonut data={catData} />
+              ) : (
+                <EmptyMini text="No spending yet this month" />
+              )}
+            </SectionCard>
+          )}
         </div>
 
         {/* Health + budget + upcoming */}
         <div className="mt-4 grid gap-4 lg:grid-cols-3">
-          <SectionCard title="Financial Health Snapshot">
-            <div className="space-y-4">
-              <HealthRow label="Savings rate" value={`${sr.toFixed(0)}%`} good={sr >= 20} />
-              <HealthRow label="Debt-to-income" value={`${dti.toFixed(0)}%`} good={dti <= 36} />
-              <HealthRow label="Emergency fund" value={`${ef.toFixed(1)} mo`} good={ef >= 3} />
-              <HealthRow
-                label="Cash runway"
-                value={runwayLabel}
-                good={runway === Infinity || runway >= 90}
-              />
-              <HealthRow
-                label="Budget utilization"
-                value={`${budgetUtilization(state).toFixed(0)}%`}
-                good={budgetUtilization(state) <= 90}
-              />
-              <HealthRow
-                label="Essential monthly"
-                value={money(essExp)}
-                good={essExp > 0}
-                neutral
-              />
-            </div>
-          </SectionCard>
-
-          <SectionCard title="Budget Progress" className="lg:col-span-2">
-            {budgetLines.length ? (
-              <div className="space-y-3">
-                {budgetLines.map((b) => (
-                  <div key={b.name}>
-                    <div className="mb-1 flex items-center justify-between text-xs">
-                      <span className="font-medium text-foreground">{b.name}</span>
-                      <span className="tabular-nums text-muted-foreground">
-                        {money(b.spent)} / {money(b.budgeted)}
-                      </span>
-                    </div>
-                    <Progress
-                      value={Math.min(100, b.utilization)}
-                      className={
-                        b.status === "over"
-                          ? "bg-destructive/20 [&>span]:bg-destructive"
-                          : b.status === "at"
-                            ? "bg-warning/20 [&>span]:bg-warning"
-                            : b.status === "approaching"
-                              ? "bg-warning/20 [&>span]:bg-warning"
-                              : ""
-                      }
-                    />
-                  </div>
-                ))}
+          {cardVisible("healthSnapshot") && (
+            <SectionCard title="Financial Health Snapshot">
+              <div className="space-y-4">
+                <HealthRow label="Savings rate" value={`${sr.toFixed(0)}%`} good={sr >= 20} />
+                <HealthRow label="Debt-to-income" value={`${dti.toFixed(0)}%`} good={dti <= 36} />
+                <HealthRow label="Emergency fund" value={`${ef.toFixed(1)} mo`} good={ef >= 3} />
+                <HealthRow
+                  label="Cash runway"
+                  value={runwayLabel}
+                  good={runway === Infinity || runway >= 90}
+                />
+                <HealthRow
+                  label="Budget utilization"
+                  value={`${budgetUtilization(state).toFixed(0)}%`}
+                  good={budgetUtilization(state) <= 90}
+                />
+                <HealthRow
+                  label="Essential monthly"
+                  value={money(essExp)}
+                  good={essExp > 0}
+                  neutral
+                />
               </div>
-            ) : (
-              <EmptyMini text="No budget set for this month" />
-            )}
-          </SectionCard>
+            </SectionCard>
+          )}
+
+          {cardVisible("budgetProgress") && (
+            <SectionCard title="Budget Progress" className="lg:col-span-2">
+              {budgetLines.length ? (
+                <div className="space-y-3">
+                  {budgetLines.map((b) => (
+                    <div key={b.name}>
+                      <div className="mb-1 flex items-center justify-between text-xs">
+                        <span className="font-medium text-foreground">{b.name}</span>
+                        <span className="tabular-nums text-muted-foreground">
+                          {money(b.spent)} / {money(b.budgeted)}
+                        </span>
+                      </div>
+                      <Progress
+                        value={Math.min(100, b.utilization)}
+                        className={
+                          b.status === "over"
+                            ? "bg-destructive/20 [&>span]:bg-destructive"
+                            : b.status === "at"
+                              ? "bg-warning/20 [&>span]:bg-warning"
+                              : b.status === "approaching"
+                                ? "bg-warning/20 [&>span]:bg-warning"
+                                : ""
+                        }
+                      />
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <EmptyMini text="No budget set for this month" />
+              )}
+            </SectionCard>
+          )}
         </div>
 
         {/* Upcoming + overdue */}
         <div className="mt-4 grid gap-4 lg:grid-cols-2">
-          <SectionCard
-            title="Upcoming Bills (30 days)"
-            action={<CalIcon className="h-4 w-4 text-muted-foreground" />}
-          >
-            {upcoming.length ? (
-              <div className="space-y-2">
-                {upcoming.slice(0, 6).map((b) => (
-                  <div
-                    key={b.id}
-                    className="flex items-center justify-between rounded-lg border border-border px-3 py-2"
-                  >
-                    <div>
-                      <div className="text-sm font-medium text-foreground">{b.name}</div>
-                      <div className="text-xs text-muted-foreground">
-                        {b.payee} · {shortDate(b.dueDate)}
+          {cardVisible("upcomingBillsList") && (
+            <SectionCard
+              title="Upcoming Bills (30 days)"
+              action={<CalIcon className="h-4 w-4 text-muted-foreground" />}
+            >
+              {upcoming.length ? (
+                <div className="space-y-2">
+                  {upcoming.slice(0, 6).map((b) => (
+                    <div
+                      key={b.id}
+                      className="flex items-center justify-between rounded-lg border border-border px-3 py-2"
+                    >
+                      <div>
+                        <div className="text-sm font-medium text-foreground">{b.name}</div>
+                        <div className="text-xs text-muted-foreground">
+                          {b.payee} · {shortDate(b.dueDate)}
+                        </div>
+                      </div>
+                      <div className="text-right">
+                        <div className="text-sm font-semibold tabular-nums text-foreground">
+                          {money(b.amountDue)}
+                        </div>
+                        <div className="text-xs text-muted-foreground">
+                          {daysBetween(todayISO(), b.dueDate)}d
+                        </div>
                       </div>
                     </div>
-                    <div className="text-right">
-                      <div className="text-sm font-semibold tabular-nums text-foreground">
-                        {money(b.amountDue)}
-                      </div>
-                      <div className="text-xs text-muted-foreground">
-                        {daysBetween(todayISO(), b.dueDate)}d
-                      </div>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            ) : (
-              <EmptyMini text="No upcoming bills" />
-            )}
-          </SectionCard>
-          <SectionCard
-            title="Overdue & Alerts"
-            action={<AlertCircle className="h-4 w-4 text-destructive" />}
-          >
-            {overdue.length ? (
-              <div className="space-y-2">
-                {overdue.map((b) => (
+                  ))}
+                </div>
+              ) : (
+                <EmptyMini text="No upcoming bills" />
+              )}
+            </SectionCard>
+          )}
+          {cardVisible("overdueAlerts") && (
+            <SectionCard
+              title="Overdue & Alerts"
+              action={<AlertCircle className="h-4 w-4 text-destructive" />}
+            >
+              {overdue.length ? (
+                <div className="space-y-2">
+                  {overdue.map((b) => (
                   <div
                     key={b.id}
                     className="flex items-center justify-between rounded-lg border border-destructive/30 bg-destructive/5 px-3 py-2"
@@ -497,21 +577,24 @@ function DashboardPage() {
               </div>
             )}
           </SectionCard>
+          )}
         </div>
 
         {/* 30-day forecast */}
-        <div className="mt-4">
-          <SectionCard
-            title="30-Day Cash Balance Projection"
-            action={<Badge variant="secondary">Forecast</Badge>}
-          >
-            <CashFlowArea data={forecastData} />
-            <p className="mt-2 text-xs text-muted-foreground">
-              Projected low: {money(lowestProjectedCash(state, 30).amount)} — estimates, not
-              guaranteed.
-            </p>
-          </SectionCard>
-        </div>
+        {cardVisible("forecast") && (
+          <div className="mt-4">
+            <SectionCard
+              title="30-Day Cash Balance Projection"
+              action={<Badge variant="secondary">Forecast</Badge>}
+            >
+              <CashFlowArea data={forecastData} />
+              <p className="mt-2 text-xs text-muted-foreground">
+                Projected low: {money(lowestProjectedCash(state, 30).amount)} — estimates, not
+                guaranteed.
+              </p>
+            </SectionCard>
+          </div>
+        )}
       </AppLayout>
 
       <QuickAddIncome
@@ -529,6 +612,14 @@ function DashboardPage() {
         onOpenChange={(v) => setQuick(v ? "transfer" : null)}
       />
       <QuickAddGoal open={quick === "goal"} onOpenChange={(v) => setQuick(v ? "goal" : null)} />
+      <CustomizeDashboardDialog
+        open={customize}
+        onOpenChange={setCustomize}
+        cards={cardConfig}
+        onToggle={(id, v) => setState((s) => ({ ...s, dashboardCards: setCardVisible(s, id, v) }))}
+        onMove={(id, dir) => setState((s) => ({ ...s, dashboardCards: moveCard(s, id, dir) }))}
+        onReset={() => setState((s) => ({ ...s, dashboardCards: resetDashboardCards() }))}
+      />
     </>
   );
 }

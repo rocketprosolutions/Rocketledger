@@ -4,7 +4,7 @@
 
 import type { FinanceState } from "./types";
 import { billStatus } from "./bill-status";
-import { todayISO, daysBetween } from "./money";
+import { todayISO, daysBetween, money as moneyFmt } from "./money";
 import {
   upcomingBills,
   overdueBills,
@@ -15,6 +15,7 @@ import {
   essentialMonthlyExpenses,
   emergencyFundCoverage,
 } from "./selectors";
+import { breachedSpendingAlerts } from "./spending-alerts";
 
 export type AlertSeverity = "info" | "warning" | "critical" | "positive";
 
@@ -109,6 +110,34 @@ export function deriveAlerts(state: FinanceState): AppAlert[] {
         refType: "budget",
         refId: l.categoryId,
         amount: st.spent,
+      });
+    }
+  }
+
+  // Per-category spending alerts (independent of budgets)
+  const breached = breachedSpendingAlerts(state);
+  for (const b of breached) {
+    if (b.over > 0) {
+      alerts.push({
+        id: `spend-alert-${b.categoryId}`,
+        category: "Budget",
+        severity: "critical",
+        title: `${b.categoryName} spending alert`,
+        detail: `Spent ${moneyFmt(b.spent)} of your ${moneyFmt(b.limit)} monthly cap — over by ${moneyFmt(b.over)}.`,
+        refType: "budget",
+        refId: b.categoryId,
+        amount: b.spent,
+      });
+    } else if (b.pct >= 80) {
+      alerts.push({
+        id: `spend-alert-${b.categoryId}`,
+        category: "Budget",
+        severity: "warning",
+        title: `${b.categoryName} nearing spending limit`,
+        detail: `Spent ${b.pct.toFixed(0)}% of your ${moneyFmt(b.limit)} monthly cap.`,
+        refType: "budget",
+        refId: b.categoryId,
+        amount: b.spent,
       });
     }
   }

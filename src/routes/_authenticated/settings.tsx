@@ -10,6 +10,7 @@ import {
   Bell,
   DatabaseBackup,
   RotateCcw,
+  AlertTriangle,
 } from "lucide-react";
 import { useFinance } from "@/lib/finance/store";
 import { AppLayout } from "@/components/finance/AppLayout";
@@ -33,6 +34,8 @@ import {
   DialogFooter,
 } from "@/components/ui/dialog";
 import { toast } from "sonner";
+import { breachedSpendingAlerts } from "@/lib/finance/spending-alerts";
+import { money } from "@/lib/finance/money";
 
 export const Route = createFileRoute("/_authenticated/settings")({
   head: () => ({
