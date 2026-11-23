@@ -4,16 +4,25 @@
 // setFinanceState server functions. Re-runs whenever the signed-in user
 // changes (sign-in / sign-out), so data loads on the published domain right
 // after authentication — not only on a hard reload while already signed in.
+//
+// DATA ISOLATION: the local cache is tagged with the user id it belongs to.
+// When the signed-in user changes to someone the local data does NOT belong
+// to (e.g. a brand-new signup on a browser that previously held another
+// user's data, or demo data), the local data is discarded and a fresh empty
+// state is loaded from the cloud. Local data is only uploaded to the cloud
+// when it genuinely belongs to the current user — this prevents one user's
+// finances from leaking into a new account.
 
 import { useEffect, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { supabase } from "@/integrations/supabase/client";
 import { getFinanceState, setFinanceState } from "./finance.functions";
 import type { FinanceState } from "./types";
-import { hydrateState } from "./hydrate";
+import { hydrateState, emptyState } from "./hydrate";
 import { toast } from "sonner";
 
 const LOCAL_KEY = "myfinance-pro-state-v1";
+const OWNER_KEY = "myfinance-pro-owner";
 
 // Does the local state hold any real user data worth uploading?
 function hasLocalData(s: FinanceState): boolean {
@@ -32,6 +41,34 @@ function hasLocalData(s: FinanceState): boolean {
     s.savingsContributions.length > 0 ||
     s.demoMode === true
   );
+}
+
+function readOwner(): string | null {
+  if (typeof window === "undefined") return null;
+  try {
+    return localStorage.getItem(OWNER_KEY);
+  } catch {
+    return null;
+  }
+}
+
+function writeOwner(id: string) {
+  if (typeof window === "undefined") return;
+  try {
+    localStorage.setItem(OWNER_KEY, id);
+  } catch {
+    // ignore
+  }
+}
+
+function clearLocal() {
+  if (typeof window === "undefined") return;
+  try {
+    localStorage.removeItem(LOCAL_KEY);
+    localStorage.removeItem(OWNER_KEY);
+  } catch {
+    // ignore
+  }
 }
 
 export function useCloudSync(
@@ -67,22 +104,32 @@ export function useCloudSync(
   // Load remote state whenever the signed-in user changes.
   useEffect(() => {
     if (!userId) {
-      // Not signed in: stop syncing until a user appears.
+      // Not signed in: stop syncing, clear any cached identity so a later
+      // signup starts from a clean slate instead of inheriting local data.
       setRemoteLoaded(false);
       skipNextSave.current = true;
       setLoading(false);
+      clearLocal();
+      setState(() => emptyState());
       return;
     }
     let active = true;
     setLoading(true);
     // Skip the save triggered by adopting remote state / initial upload.
     skipNextSave.current = true;
+
+    // Does the local cache belong to THIS user? If the local data was written
+    // by a different user (or is untagged leftover), it must not be uploaded
+    // into this account — discard it so the new user starts fresh.
+    const owner = readOwner();
+    const localBelongsToUser = owner === userId;
+
     (async () => {
       try {
         const remote = (await fetchState()) as Partial<FinanceState> | null;
         if (!active) return;
         if (remote) {
-          // Remote has data — adopt it as the source of truth.
+          // Remote has data — adopt it as the source of truth for this user.
           const hydrated = hydrateState(remote);
           setState(() => hydrated);
           if (typeof window !== "undefined") {
@@ -92,12 +139,14 @@ export function useCloudSync(
               // quota
             }
           }
-        } else if (hasLocalData(state)) {
-          // No remote row yet, but the user already has local data (entered it
-          // before cloud sync ran, or on this device). Push it up now so the
-          // other domain / device can load it on next sign-in.
+          writeOwner(userId);
+        } else if (localBelongsToUser && hasLocalData(state)) {
+          // No remote row yet, but the local cache genuinely belongs to this
+          // user (they entered data on this device before cloud sync ran).
+          // Push it up so other devices can load it on next sign-in.
           try {
             await saveState({ data: state });
+            writeOwner(userId);
           } catch (err) {
             if (active) {
               const msg = err instanceof Error ? err.message : "Initial upload failed";
@@ -105,6 +154,12 @@ export function useCloudSync(
               toast.error("Could not upload your data to the cloud: " + msg);
             }
           }
+        } else {
+          // Brand-new account (or local data belongs to someone else): start
+          // with a clean, empty state. Never upload another user's data.
+          setState(() => emptyState());
+          clearLocal();
+          writeOwner(userId);
         }
         if (active) setRemoteLoaded(true);
       } catch (err) {
@@ -126,6 +181,7 @@ export function useCloudSync(
     if (typeof window !== "undefined") {
       try {
         localStorage.setItem(LOCAL_KEY, JSON.stringify(state));
+        writeOwner(userId);
       } catch {
         // quota
       }
