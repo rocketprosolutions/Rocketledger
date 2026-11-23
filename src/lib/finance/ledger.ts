@@ -109,26 +109,52 @@ export function buildLedger(state: FinanceState): LedgerEntry[] {
     });
   }
 
-  // Expenses — bill-linked expenses always appear in the ledger. Paid bills
-  // are settled (counted in balances/totals); unpaid bills are shown as
-  // scheduled obligations but excluded from running balances and totals so
-  // they don't move cash that hasn't been spent yet.
+  // Bills — emit a ledger entry for every bill directly from state.bills so
+  // bills always appear even if a linked expense was not created. When a
+  // linked expense exists, the expense loop below skips it to avoid a
+  // duplicate row. Paid bills are settled (counted in balances/totals);
+  // unpaid bills are shown as scheduled obligations but excluded from
+  // running balances and totals so they don't move cash that hasn't been
+  // spent yet.
+  for (const b of state.bills) {
+    const paid = b.status === "paid";
+    const cat = b.categoryId
+      ? (state.categories.find((c) => c.id === b.categoryId)?.name ?? "Bill")
+      : "Bill";
+    entries.push({
+      id: `bill-${b.id}`,
+      type: "bill",
+      date: b.dueDate,
+      description: b.name,
+      category: cat,
+      accountId: b.accountId,
+      accountName: accountName(state, b.accountId),
+      delta: paid ? -b.amountDue : 0,
+      amount: b.amountDue,
+      refId: b.id,
+      runningBalance: null,
+      settled: paid,
+    });
+  }
+
+  // Expenses — bill-linked expenses are already represented by the bill
+  // entry above, so skip them here to avoid duplication. Non-bill expenses
+  // are settled outflows.
   for (const e of state.expenses) {
-    const isBill = !!e.billId;
-    const billPaid = isBill && state.bills.find((b) => b.id === e.billId)?.status === "paid";
+    if (e.billId) continue; // handled via the bill entry above
     entries.push({
       id: `expense-${e.id}`,
-      type: isBill ? "bill" : "expense",
+      type: "expense",
       date: e.date,
       description: e.name,
       category: state.categories.find((c) => c.id === e.categoryId)?.name ?? "Uncategorized",
       accountId: e.accountId,
       accountName: accountName(state, e.accountId),
-      delta: isBill && !billPaid ? 0 : -e.amount,
+      delta: -e.amount,
       amount: e.amount,
       refId: e.id,
       runningBalance: null,
-      settled: isBill ? billPaid : true,
+      settled: true,
     });
   }
 

@@ -64,6 +64,7 @@ function LedgerEditForm({ entry, onClose }: { entry: LedgerEntry; onClose: () =>
     deleteExpense,
     deleteIncome,
     deleteTaxPayment,
+    deleteBill,
   } = useFinance();
 
   // Initialize from the entry (runs once on mount thanks to the `key`)
@@ -109,8 +110,7 @@ function LedgerEditForm({ entry, onClose }: { entry: LedgerEntry; onClose: () =>
         toast.success("Income updated");
         break;
       }
-      case "expense":
-      case "bill": {
+      case "expense": {
         const rec = state.expenses.find((e) => e.id === entry.refId);
         if (rec) {
           updateExpense(rec.id, {
@@ -120,18 +120,20 @@ function LedgerEditForm({ entry, onClose }: { entry: LedgerEntry; onClose: () =>
             name: description || rec.name,
           });
           toast.success("Expense updated");
-        } else {
-          // bill with no linked expense — update the bill directly
-          const bill = state.bills.find((b) => b.id === entry.refId);
-          if (bill) {
-            updateBill(bill.id, {
-              amountDue: amt,
-              dueDate: date,
-              accountId,
-              name: description || bill.name,
-            });
-            toast.success("Bill updated");
-          }
+        }
+        break;
+      }
+      case "bill": {
+        // Ledger bill entries are keyed to the bill id (refId).
+        const bill = state.bills.find((b) => b.id === entry.refId);
+        if (bill) {
+          updateBill(bill.id, {
+            amountDue: amt,
+            dueDate: date,
+            accountId,
+            name: description || bill.name,
+          });
+          toast.success("Bill updated");
         }
         break;
       }
@@ -167,9 +169,12 @@ function LedgerEditForm({ entry, onClose }: { entry: LedgerEntry; onClose: () =>
         toast.success("Income deleted");
         break;
       case "expense":
-      case "bill":
         deleteExpense(entry.refId);
         toast.success("Expense deleted");
+        break;
+      case "bill":
+        deleteBill(entry.refId);
+        toast.success("Bill deleted");
         break;
       case "transfer-out":
       case "transfer-in":
