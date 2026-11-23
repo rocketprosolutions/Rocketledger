@@ -103,7 +103,9 @@ function LedgerEditForm({ entry, onClose }: { entry: LedgerEntry; onClose: () =>
           expectedDate: date,
           accountId,
           status: incomeStatus,
-          actualDate: incomeStatus === "received" ? rec.actualDate || todayISO() : null,
+          // The ledger shows actualDate for received income and expectedDate
+          // otherwise, so update whichever one the row is keyed on.
+          actualDate: incomeStatus === "received" ? date : null,
           frequency,
           source: description || rec.source,
         });
