@@ -269,8 +269,13 @@ export function buildLedger(state: FinanceState): LedgerEntry[] {
     }
   }
 
-  // Sort: date asc, then creation-stable tiebreak via id
-  entries.sort((a, b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id));
+  // Sort: opening balances first (they seed the running balance), then date
+  // asc, then creation-stable tiebreak via id.
+  entries.sort((a, b) => {
+    if (a.type === "opening" && b.type !== "opening") return -1;
+    if (b.type === "opening" && a.type !== "opening") return 1;
+    return a.date.localeCompare(b.date) || a.id.localeCompare(b.id);
+  });
   return entries;
 }
 
