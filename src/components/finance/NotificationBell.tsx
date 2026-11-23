@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useState, useEffect } from "react";
 import {
   Bell,
   AlertTriangle,
@@ -8,6 +8,7 @@ import {
   CreditCard,
   CheckCircle2,
   X,
+  CheckCheck,
 } from "lucide-react";
 import { useNavigate } from "@tanstack/react-router";
 import { useFinance } from "@/lib/finance/store";
@@ -37,11 +38,57 @@ const CAT_ICON: Record<AppAlert["category"], React.ComponentType<{ className?: s
   Debt: CreditCard,
 };
 
+const DISMISS_KEY = "myfinance-pro-dismissed-alerts";
+
+function loadDismissed(): Set<string> {
+  try {
+    const raw = localStorage.getItem(DISMISS_KEY);
+    if (!raw) return new Set();
+    const arr = JSON.parse(raw) as string[];
+    return new Set(arr);
+  } catch {
+    return new Set();
+  }
+}
+
+function saveDismissed(set: Set<string>) {
+  try {
+    localStorage.setItem(DISMISS_KEY, JSON.stringify([...set]));
+  } catch {
+    // ignore
+  }
+}
+
 export function NotificationBell() {
   const { state } = useFinance();
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
-  const alerts = useMemo(() => deriveAlerts(state), [state]);
+  const [dismissed, setDismissed] = useState<Set<string>>(() =>
+    typeof window === "undefined" ? new Set() : loadDismissed(),
+  );
+
+  const allAlerts = useMemo(() => deriveAlerts(state), [state]);
+
+  // Drop dismissed ids that no longer exist (condition resolved) so the set
+  // doesn't grow unbounded and stale dismissals don't hide revived alerts.
+  useEffect(() => {
+    const currentIds = new Set(allAlerts.map((a) => a.id));
+    setDismissed((prev) => {
+      let changed = false;
+      const next = new Set<string>();
+      for (const id of prev) {
+        if (currentIds.has(id)) next.add(id);
+        else changed = true;
+      }
+      if (changed) saveDismissed(next);
+      return changed ? next : prev;
+    });
+  }, [allAlerts]);
+
+  const alerts = useMemo(
+    () => allAlerts.filter((a) => !dismissed.has(a.id) || a.severity === "positive"),
+    [allAlerts, dismissed],
+  );
   const count = alertCount(alerts);
 
   const goto = (a: AppAlert) => {
@@ -53,10 +100,25 @@ export function NotificationBell() {
     else if (a.category === "Debt") navigate({ to: "/debt" });
   };
 
+  const clearAll = () => {
+    const ids = new Set(dismissed);
+    for (const a of allAlerts) {
+      if (a.severity !== "positive") ids.add(a.id);
+    }
+    setDismissed(ids);
+    saveDismissed(ids);
+  };
+
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
-        <Button variant="ghost" size="icon" aria-label="Notifications" className="relative">
+        <Button
+          variant="ghost"
+          size="icon"
+          aria-label="Notifications"
+          className="relative"
+          data-tour="nav-alerts"
+        >
           <Bell className="h-5 w-5" />
           {count > 0 && (
             <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-destructive px-1 text-[10px] font-bold text-destructive-foreground">
@@ -76,7 +138,17 @@ export function NotificationBell() {
               </Badge>
             )}
           </div>
-          {count > 0 && (
+          <div className="flex items-center gap-1">
+            {count > 0 && (
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={clearAll}
+                className="h-7 gap-1 px-2 text-xs text-muted-foreground hover:text-foreground"
+              >
+                <CheckCheck className="h-3.5 w-3.5" /> Clear all
+              </Button>
+            )}
             <button
               onClick={() => setOpen(false)}
               className="text-muted-foreground hover:text-foreground"
@@ -84,7 +156,7 @@ export function NotificationBell() {
             >
               <X className="h-4 w-4" />
             </button>
-          )}
+          </div>
         </div>
         <div className="max-h-[60vh] overflow-y-auto scrollbar-thin">
           {alerts.length === 0 ? (
