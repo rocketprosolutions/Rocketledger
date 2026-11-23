@@ -214,6 +214,28 @@ export interface Transfer {
   createdAt: string;
 }
 
+/**
+ * A refund or reversal — money returned for a prior transaction (a returned
+ * purchase, a bill credit, a reversed fee, a partial refund). It is a
+ * positive delta (money in) on the receiving account and can optionally
+ * link back to the original expense it reverses so reports can net it out.
+ */
+export type RefundKind = "refund" | "reversal" | "credit";
+
+export interface Refund {
+  id: ID;
+  description: string;
+  amount: number; // cents (positive — money returned)
+  date: string; // ISO date
+  accountId: ID | null; // account receiving the refund
+  categoryId: ID | null; // optional category (used to net against spending)
+  kind: RefundKind;
+  linkedExpenseId: ID | null; // original expense this reverses, if any
+  notes: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface UserPreferences {
   currency: string;
   timezone: string;
@@ -251,6 +273,7 @@ export interface FinanceState {
   savingsContributions: SavingsContribution[];
   taxPayments: TaxPayment[];
   transfers: Transfer[];
+  refunds: Refund[];
   preferences: UserPreferences;
   demoMode: boolean;
   // Ledger-only: ids of ledger entries the user has marked "confirmed".

@@ -14,11 +14,13 @@ import type {
   SavingsContribution,
   TaxPayment,
   Transfer,
+  Refund,
   ExpenseCategory,
   UserPreferences,
 } from "./types";
 import { uid, nowISO, todayISO, addMonths } from "./money";
 import { addBillOp, updateBillOp, deleteBillOp } from "./bill-ops";
+import { addRefundOp, updateRefundOp, deleteRefundOp } from "./refund-ops";
 import { demoState } from "./demo-state";
 
 const STORAGE_KEY = "myfinance-pro-state-v1";
@@ -159,6 +161,7 @@ function emptyState(): FinanceState {
     savingsContributions: [],
     taxPayments: [],
     transfers: [],
+    refunds: [],
     preferences: DEFAULT_PREFS,
     demoMode: false,
   };
@@ -238,6 +241,10 @@ interface FinanceContextValue {
   addTransfer: (t: Omit<Transfer, "id" | "createdAt">) => void;
   updateTransfer: (id: string, patch: Partial<Transfer>) => void;
   deleteTransfer: (id: string) => void;
+  // Refunds / reversals
+  addRefund: (r: Omit<Refund, "id" | "createdAt" | "updatedAt">) => void;
+  updateRefund: (id: string, patch: Partial<Refund>) => void;
+  deleteRefund: (id: string) => void;
   deleteDebtPayment: (id: string) => void;
   deleteSavingsContribution: (id: string) => void;
   // Preferences
@@ -611,6 +618,9 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
         });
         return { ...s, transfers: s.transfers.filter((x) => x.id !== id), accounts };
       }),
+    addRefund: (r) => setState((s) => addRefundOp(s, r)),
+    updateRefund: (id, patch) => setState((s) => updateRefundOp(s, id, patch)),
+    deleteRefund: (id) => setState((s) => deleteRefundOp(s, id)),
     deleteDebtPayment: (id) =>
       setState((s) => {
         const p = s.debtPayments.find((x) => x.id === id);

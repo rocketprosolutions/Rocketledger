@@ -65,6 +65,8 @@ function LedgerEditForm({ entry, onClose }: { entry: LedgerEntry; onClose: () =>
     deleteIncome,
     deleteTaxPayment,
     deleteBill,
+    updateRefund,
+    deleteRefund,
   } = useFinance();
 
   // Initialize from the entry (runs once on mount thanks to the `key`)
@@ -85,7 +87,12 @@ function LedgerEditForm({ entry, onClose }: { entry: LedgerEntry; onClose: () =>
         : "monthly",
   );
 
-  const editable = entry.type !== "opening" && entry.type !== "adjustment" && entry.type !== "tax";
+  const editable =
+    entry.type !== "opening" &&
+    entry.type !== "adjustment" &&
+    entry.type !== "tax" &&
+    entry.type !== "savings" &&
+    entry.type !== "debt-payment";
 
   const save = () => {
     if (!entry) return;
@@ -157,6 +164,19 @@ function LedgerEditForm({ entry, onClose }: { entry: LedgerEntry; onClose: () =>
         toast.message("Savings contributions can be edited from Savings & Goals");
         break;
       }
+      case "refund": {
+        const rec = state.refunds.find((r) => r.id === entry.refId);
+        if (rec) {
+          updateRefund(rec.id, {
+            amount: amt,
+            date,
+            accountId,
+            description: description || rec.description,
+          });
+          toast.success("Refund updated");
+        }
+        break;
+      }
       default:
         break;
     }
@@ -195,6 +215,10 @@ function LedgerEditForm({ entry, onClose }: { entry: LedgerEntry; onClose: () =>
         deleteTaxPayment(entry.refId);
         toast.success("Tax payment deleted");
         break;
+      case "refund":
+        deleteRefund(entry.refId);
+        toast.success("Refund deleted");
+        break;
       default:
         toast.error("This entry cannot be deleted from the ledger");
         break;
@@ -216,7 +240,9 @@ function LedgerEditForm({ entry, onClose }: { entry: LedgerEntry; onClose: () =>
               ? "Debt Payment"
               : entry.type === "savings"
                 ? "Savings Contribution"
-                : "Edit Entry";
+                : entry.type === "refund"
+                  ? "Edit Refund / Reversal"
+                  : "Edit Entry";
 
   return (
     <Dialog open={!!entry} onOpenChange={(v) => !v && onClose()}>

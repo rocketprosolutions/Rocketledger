@@ -12,6 +12,8 @@ import {
   ArrowLeftRight,
   CreditCard,
   PiggyBank,
+  RotateCcw,
+  Scale,
   Check,
   CheckCheck,
   Undo2,
@@ -38,6 +40,8 @@ import {
 import { AppLayout } from "@/components/finance/AppLayout";
 import { LedgerEditDialog } from "@/components/finance/LedgerEditDialog";
 import { LedgerNoteTagDialog } from "@/components/finance/LedgerNoteTagDialog";
+import { RefundDialog } from "@/components/finance/RefundDialog";
+import { ReconcileLedgerDialog } from "@/components/finance/ReconcileLedgerDialog";
 import { StatCard, SectionCard, EmptyState } from "@/components/finance/widgets";
 import { getLedgerNote, getLedgerTags } from "@/lib/finance/ledger-notes";
 import {
@@ -107,6 +111,7 @@ const TYPE_OPTIONS: LedgerType[] = [
   "debt-payment",
   "savings",
   "tax",
+  "refund",
   "adjustment",
   "opening",
 ];
@@ -128,6 +133,8 @@ function LedgerPage() {
   const [addTransfer, setAddTransfer] = useState(false);
   const [addDebt, setAddDebt] = useState(false);
   const [addGoal, setAddGoal] = useState(false);
+  const [addRefund, setAddRefund] = useState(false);
+  const [reconcileOpen, setReconcileOpen] = useState(false);
 
   const [editingEntry, setEditingEntry] = useState<LedgerEntry | null>(null);
   const [noteEntry, setNoteEntry] = useState<LedgerEntry | null>(null);
@@ -259,6 +266,9 @@ function LedgerPage() {
         <Button size="sm" variant="secondary" onClick={() => setAddGoal(true)}>
           <PiggyBank className="h-4 w-4" /> Set Goal
         </Button>
+        <Button size="sm" variant="secondary" onClick={() => setAddRefund(true)}>
+          <RotateCcw className="h-4 w-4" /> Add Refund
+        </Button>
       </div>
       <QuickAddIncome open={addIncome} onOpenChange={setAddIncome} />
       <QuickAddExpense open={addExpense} onOpenChange={setAddExpense} />
@@ -266,6 +276,7 @@ function LedgerPage() {
       <QuickAddTransfer open={addTransfer} onOpenChange={setAddTransfer} />
       <QuickAddDebt open={addDebt} onOpenChange={setAddDebt} />
       <QuickAddGoal open={addGoal} onOpenChange={setAddGoal} />
+      <RefundDialog open={addRefund} onOpenChange={setAddRefund} />
 
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         <StatCard
@@ -318,6 +329,13 @@ function LedgerPage() {
             disabled={!filtered.length}
           >
             <CheckCheck className="h-4 w-4" /> Confirm all visible
+          </Button>
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => setReconcileOpen(true)}
+          >
+            <Scale className="h-4 w-4" /> Reconcile
           </Button>
           <Button
             size="sm"
@@ -500,6 +518,7 @@ function LedgerPage() {
 
       <LedgerEditDialog entry={editingEntry} onClose={() => setEditingEntry(null)} />
       <LedgerNoteTagDialog entry={noteEntry} onClose={() => setNoteEntry(null)} />
+      <ReconcileLedgerDialog open={reconcileOpen} onOpenChange={setReconcileOpen} />
     </AppLayout>
   );
 }

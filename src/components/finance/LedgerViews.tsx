@@ -50,6 +50,7 @@ export const TYPE_BADGE: Record<LedgerType, string> = {
   "debt-payment": "bg-destructive/15 text-destructive",
   savings: "bg-primary/15 text-primary",
   tax: "bg-muted text-muted-foreground",
+  refund: "bg-success/15 text-success",
   adjustment: "bg-muted text-muted-foreground",
   opening: "bg-muted text-muted-foreground",
 };

@@ -20,6 +20,7 @@ export type LedgerType =
   | "debt-payment"
   | "savings"
   | "tax"
+  | "refund"
   | "adjustment"
   | "opening";
 
@@ -50,6 +51,7 @@ const TYPE_META: Record<LedgerType, { label: string; sign: "in" | "out" | "neutr
   "debt-payment": { label: "Debt Payment", sign: "out" },
   savings: { label: "Savings", sign: "out" },
   tax: { label: "Tax Payment", sign: "out" },
+  refund: { label: "Refund", sign: "in" },
   adjustment: { label: "Adjustment", sign: "neutral" },
   opening: { label: "Opening Balance", sign: "neutral" },
 };
@@ -245,6 +247,29 @@ export function buildLedger(state: FinanceState): LedgerEntry[] {
       amount: t.amount,
       refId: t.id,
       runningBalance: null,
+    });
+  }
+
+  // Refunds / reversals — money returned for a prior transaction. These are
+  // settled inflows (the cash has come back) and net against spending when
+  // linked to an expense category.
+  for (const r of state.refunds) {
+    const cat = r.categoryId
+      ? (state.categories.find((c) => c.id === r.categoryId)?.name ?? "Refund")
+      : "Refund";
+    entries.push({
+      id: `refund-${r.id}`,
+      type: "refund",
+      date: r.date,
+      description: r.description,
+      category: cat,
+      accountId: r.accountId,
+      accountName: accountName(state, r.accountId),
+      delta: r.amount,
+      amount: r.amount,
+      refId: r.id,
+      runningBalance: null,
+      settled: true,
     });
   }
 

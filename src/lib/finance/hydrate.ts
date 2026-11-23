@@ -140,6 +140,7 @@ export function emptyState(): FinanceState {
     savingsContributions: [],
     taxPayments: [],
     transfers: [],
+    refunds: [],
     preferences: DEFAULT_PREFS,
     demoMode: false,
     confirmedLedgerIds: [],
