@@ -2,6 +2,7 @@
 // are always filled (important when the schema grows across migrations).
 
 import type { FinanceState, ExpenseCategory, UserPreferences } from "./types";
+import { billToExpense } from "./bill-expense";
 
 const DEFAULT_CATEGORIES: ExpenseCategory[] = [
   { id: "cat-housing", name: "Rent/Mortgage", group: "Housing", color: "#5b8def", essential: true },
@@ -148,12 +149,24 @@ export function emptyState(): FinanceState {
 export function hydrateState(persisted: Partial<FinanceState> | null | undefined): FinanceState {
   const base = emptyState();
   if (!persisted) return base;
-  return {
+  const merged: FinanceState = {
     ...base,
     ...persisted,
     preferences: { ...DEFAULT_PREFS, ...(persisted.preferences ?? {}) },
     categories: persisted.categories?.length ? persisted.categories : DEFAULT_CATEGORIES,
   };
+  // Reconcile bill-linked expenses: every bill should have a linked expense so
+  // it appears in spending totals. Create any that are missing (one-time fix for
+  // bills added before bills and expenses were unified). Skip bills already
+  // linked to an existing expense to avoid duplicates.
+  const existingBillIds = new Set(merged.expenses.map((e) => e.billId).filter(Boolean) as string[]);
+  const missing = merged.bills.filter((b) => !existingBillIds.has(b.id));
+  if (missing.length) {
+    const stamp = new Date().toISOString();
+    const newExpenses = missing.map((b) => billToExpense(b, stamp));
+    merged.expenses = [...merged.expenses, ...newExpenses];
+  }
+  return merged;
 }
 
 export { DEFAULT_CATEGORIES, DEFAULT_PREFS, LOCAL_KEY_FALLBACK as LOCAL_KEY };
