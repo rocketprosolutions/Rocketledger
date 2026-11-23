@@ -18,6 +18,7 @@ import type {
   UserPreferences,
 } from "./types";
 import { uid, nowISO, todayISO, addMonths } from "./money";
+import { billToExpense } from "./bill-expense";
 
 const STORAGE_KEY = "myfinance-pro-state-v1";
 
@@ -345,16 +346,15 @@ function demoState(): FinanceState {
     createdAt: now,
     updatedAt: now,
   });
+  // Rent, Electric, and Netflix are tracked as bills (below) and generate
+  // linked expenses, so they are not duplicated here.
   s.expenses = [
-    exp("Rent", 145000, 1, "cat-housing", "Property Mgmt", true, true),
-    exp("Electric Bill", 12500, 5, "cat-electricity", "ConEd", true, true),
     exp("Internet", 7900, 6, "cat-internet", "Verizon", true, true),
     exp("Water", 4500, 7, "cat-water", "City Water", true, true),
     exp("Auto Insurance", 13800, 8, "cat-auto-ins", "Geico", true, true),
     exp("Groceries", 32500, 9, "cat-groceries", "Whole Foods", true, false),
     exp("Fuel", 5800, 10, "cat-fuel", "Shell", true, false),
     exp("Restaurants", 6700, 12, "cat-restaurants", "Olive Garden", false, false),
-    exp("Streaming", 1599, 14, "cat-subscriptions", "Netflix", false, true),
     exp("Coffee", 2400, 15, "cat-coffee", "Starbucks", false, false),
     exp("Groceries", 28900, 18, "cat-groceries", "Trader Joes", true, false),
     exp("Fast Food", 1899, 20, "cat-fastfood", "Chipotle", false, false),
@@ -500,6 +500,8 @@ function demoState(): FinanceState {
     },
   ];
 
+  // Link each bill to an expense so bills appear in spending totals (demo).
+  s.expenses = [...s.expenses, ...s.bills.map((b) => billToExpense(b, now))];
   // Debts
   s.debts = [
     {
@@ -840,12 +842,19 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
       setState((s) => {
         const old = s.expenses.find((x) => x.id === id);
         let accounts = s.accounts;
-        if (old?.accountId)
-          accounts = accounts.map((a) =>
-            a.id === old.accountId
-              ? { ...a, currentBalance: a.currentBalance + old.amount, updatedAt: stamp() }
-              : a,
-          );
+        if (old?.accountId) {
+          // Bill-linked expenses are only debited when the bill is paid, so
+          // only refund them in that case (avoids inflating the account).
+          const isBill = !!old.billId;
+          const billPaid = isBill && s.bills.find((b) => b.id === old.billId)?.status === "paid";
+          if (!isBill || billPaid) {
+            accounts = accounts.map((a) =>
+              a.id === old.accountId
+                ? { ...a, currentBalance: a.currentBalance + old.amount, updatedAt: stamp() }
+                : a,
+            );
+          }
+        }
         return { ...s, expenses: s.expenses.filter((x) => x.id !== id), accounts };
       }),
 
@@ -890,54 +899,32 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
       setState((s) => {
         const bill = s.bills.find((x) => x.id === billId);
         if (!bill) return s;
-        // Create linked expense to prevent double counting
-        const expense: Expense = {
-          id: uid(),
-          name: bill.name,
-          amount,
-          date,
-          merchant: bill.payee,
-          categoryId: bill.categoryId || "cat-misc",
-          subcategory: "",
-          accountId: bill.accountId,
-          paymentMethod: "Bill Payment",
-          recurring: false,
-          essential: true,
-          notes: `Bill payment: ${bill.name}`,
-          createdAt: stamp(),
-          updatedAt: stamp(),
-        };
+        const stamp = nowISO();
         let accounts = s.accounts;
+        // Debit the account for the payment. The linked expense (created when
+        // the bill was added) already records this in spending, so we do NOT
+        // create a second expense here — that would double-count.
         if (bill.accountId)
           accounts = accounts.map((a) =>
             a.id === bill.accountId
-              ? { ...a, currentBalance: a.currentBalance - amount, updatedAt: stamp() }
+              ? { ...a, currentBalance: a.currentBalance - amount, updatedAt: stamp }
               : a,
           );
+        const linked = s.expenses.find((e) => e.billId === billId);
         const payment: BillPayment = {
           id: uid(),
           billId,
           amount,
           date,
-          expenseId: expense.id,
-          createdAt: stamp(),
+          expenseId: linked?.id ?? null,
+          createdAt: stamp,
         };
-        // Advance recurring bill to next occurrence
-        const nextDue =
-          bill.frequency === "monthly"
-            ? addMonths(bill.dueDate, 1)
-            : bill.frequency === "weekly"
-              ? addDays(bill.dueDate, 7)
-              : bill.frequency === "annual"
-                ? addMonths(bill.dueDate, 12)
-                : bill.dueDate;
         const bills = s.bills.map((x) =>
-          x.id === billId ? { ...x, status: "paid" as const, dueDate: nextDue } : x,
+          x.id === billId ? { ...x, status: "paid" as const, updatedAt: stamp } : x,
         );
         return {
           ...s,
           bills,
-          expenses: [...s.expenses, expense],
           billPayments: [...s.billPayments, payment],
           accounts,
         };

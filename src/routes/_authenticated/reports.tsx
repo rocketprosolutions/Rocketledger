@@ -19,7 +19,6 @@ import {
 import {
   annualBillObligations,
   annualizedBill,
-  monthBillObligations,
   uniqueBillSeries,
 } from "@/lib/finance/report-bills";
 import { AppLayout } from "@/components/finance/AppLayout";
@@ -69,11 +68,12 @@ function ReportsPage() {
   const annual = useMemo(() => annualSummary(state, year), [state, year]);
   const annualBills = useMemo(() => annualBillObligations(state, year), [state, year]);
 
+  // Bills are now tracked as expenses, so they are already included in
+  // monthExpenses — no separate "bills" series (that would double-count).
   const ieData = months.map((m) => ({
     label: m.label,
     income: monthIncome(state, m.year, m.month).received,
     expenses: monthExpenses(state, m.year, m.month),
-    bills: monthBillObligations(state, m.year, m.month),
   }));
 
   const groupData = useMemo(() => {
@@ -160,10 +160,9 @@ function ReportsPage() {
         />
       </div>
 
-      <div className="mt-4 grid grid-cols-2 gap-4 lg:grid-cols-4">
+      <div className="mt-4 grid grid-cols-2 gap-4 lg:grid-cols-3">
         <StatCard label="Debt Reduction" value={money(annual.debtReduction)} tone="positive" />
         <StatCard label="Savings Added" value={money(annual.savingsContrib)} tone="positive" />
-        <StatCard label="Annual Bill Load" value={money(annualBills.total)} tone="default" />
         <StatCard
           label="Overdue Bills"
           value={money(annualBills.overdue)}
@@ -203,17 +202,11 @@ function ReportsPage() {
                     value={money(annual.savingsContrib)}
                     tone="positive"
                   />
-                  <Row label="Scheduled bill load (annualized)" value={money(annualBills.total)} />
                   <Row label="Upcoming bill obligations" value={money(annualBills.upcoming)} />
                   <Row
                     label="Overdue bills"
                     value={money(annualBills.overdue)}
                     tone={annualBills.overdue > 0 ? "negative" : "default"}
-                  />
-                  <Row
-                    label="Bills paid this year"
-                    value={money(annualBills.paidThisYear)}
-                    tone="positive"
                   />
                   <Row
                     label="Highest income month"

@@ -148,11 +148,17 @@ function ExpensePage() {
 
   const clearAllExpenses = () => {
     setState((s) => {
-      // Refund every expense's amount to its linked account in one pass.
+      // Refund each expense to its linked account. Bill-linked expenses are
+      // only debited when the bill is paid, so only refund those that were paid
+      // (avoids inflating the account for unpaid scheduled bills).
       const credits = new Map<string, number>();
       for (const e of s.expenses) {
         if (!e.accountId) continue;
-        credits.set(e.accountId, (credits.get(e.accountId) ?? 0) + e.amount);
+        const isBill = !!e.billId;
+        const billPaid = isBill && s.bills.find((b) => b.id === e.billId)?.status === "paid";
+        if (!isBill || billPaid) {
+          credits.set(e.accountId, (credits.get(e.accountId) ?? 0) + e.amount);
+        }
       }
       const accounts = s.accounts.map((a) => {
         const c = credits.get(a.id);
@@ -337,6 +343,14 @@ function ExpensePage() {
                         <span className="text-sm font-medium text-foreground">{e.name}</span>
                         {e.recurring && <RotateCw className="h-3 w-3 text-muted-foreground" />}
                         {isDup && <AlertTriangle className="h-3 w-3 text-warning" />}
+                        {e.billId && (
+                          <Badge
+                            variant="secondary"
+                            className="text-[10px] bg-primary/15 text-primary"
+                          >
+                            bill
+                          </Badge>
+                        )}
                         {e.essential ? (
                           <Badge variant="secondary" className="text-[10px]">
                             essential
@@ -355,9 +369,11 @@ function ExpensePage() {
                       <span className="text-sm font-semibold tabular-nums text-foreground">
                         {money(e.amount)}
                       </span>
-                      <Button size="icon" variant="ghost" onClick={() => setEditing(e)}>
-                        <Pencil className="h-4 w-4" />
-                      </Button>
+                      {!e.billId && (
+                        <Button size="icon" variant="ghost" onClick={() => setEditing(e)}>
+                          <Pencil className="h-4 w-4" />
+                        </Button>
+                      )}
                       <Button size="icon" variant="ghost" onClick={() => setConfirmDel(e.id)}>
                         <Trash2 className="h-4 w-4 text-destructive" />
                       </Button>

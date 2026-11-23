@@ -2,7 +2,8 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import { Plus, Receipt, CheckCircle2, Zap, DollarSign, CalendarClock } from "lucide-react";
 import { useFinance } from "@/lib/finance/store";
-import { money, shortDate, todayISO, monthLabel, isSameMonth } from "@/lib/finance/money";
+import { money, shortDate, todayISO, monthLabel, isSameMonth, nowISO } from "@/lib/finance/money";
+import { billToExpense } from "@/lib/finance/bill-expense";
 import {
   availableCash,
   upcomingBills,
@@ -83,7 +84,14 @@ function BillsPage() {
       const { newBills, result } = generateUpcomingBills(prev.bills, genMonths);
       created = result.created;
       skipped = result.skipped;
-      return newBills.length ? { ...prev, bills: [...prev.bills, ...newBills] } : prev;
+      if (!newBills.length) return prev;
+      const stamp = nowISO();
+      const newExpenses = newBills.map((b) => billToExpense(b, stamp));
+      return {
+        ...prev,
+        bills: [...prev.bills, ...newBills],
+        expenses: [...prev.expenses, ...newExpenses],
+      };
     });
     setGenBusy(false);
     setGenOpen(false);
@@ -335,17 +343,19 @@ function BillsPage() {
         onApply={(freq, monthsAhead) => {
           if (!makeRecurring) return;
           setState((prev) => {
-            const { bills, created, skipped } = applyRecurringToBill(
+            const { bills, newBills, created, skipped } = applyRecurringToBill(
               makeRecurring,
               freq as Frequency,
               monthsAhead,
               prev.bills,
             );
+            const stamp = nowISO();
+            const newExpenses = newBills.map((b) => billToExpense(b, stamp));
             toast.success(
               `Bill set to ${freq} · ${created} occurrence${created !== 1 ? "s" : ""} created`,
               { description: skipped ? `${skipped} already existed.` : undefined },
             );
-            return { ...prev, bills };
+            return { ...prev, bills, expenses: [...prev.expenses, ...newExpenses] };
           });
           setMakeRecurring(null);
         }}
@@ -356,7 +366,8 @@ function BillsPage() {
           <DialogHeader>
             <DialogTitle>Record Payment — {paying?.name}</DialogTitle>
             <DialogDescription>
-              Mark this bill as paid. A linked expense is created to prevent double counting.
+              Mark this bill as paid. Its linked expense already records it in your spending — your
+              account is debited now.
             </DialogDescription>
           </DialogHeader>
           <div className="grid gap-4">

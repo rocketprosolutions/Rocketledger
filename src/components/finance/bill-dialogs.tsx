@@ -129,7 +129,7 @@ export function applyRecurringToBill(
   freq: Frequency,
   monthsAhead: number,
   allBills: Bill[],
-): { bills: Bill[]; created: number; skipped: number } {
+): { bills: Bill[]; newBills: Bill[]; created: number; skipped: number } {
   const stamp = new Date().toISOString();
   const updated = allBills.map((b) =>
     b.id === bill.id ? { ...b, frequency: freq, updatedAt: stamp } : b,
@@ -141,6 +141,7 @@ export function applyRecurringToBill(
   );
   return {
     bills: newBills.length ? [...updated, ...newBills] : updated,
+    newBills,
     created: result.created,
     skipped: result.skipped,
   };

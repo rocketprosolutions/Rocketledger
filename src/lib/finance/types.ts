@@ -88,6 +88,7 @@ export interface Expense {
   recurringFrequency?: Frequency; // cadence for recurring expenses (defaults to monthly)
   essential: boolean;
   notes: string;
+  billId?: string | null; // linked Bill id when this expense was auto-created from a bill
   receiptUrl?: string | null; // Cloud storage URL when a receipt image is attached
   receiptPath?: string | null; // object path in the receipts bucket
   createdAt: string;
