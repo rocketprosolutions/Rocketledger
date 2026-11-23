@@ -64,15 +64,53 @@ function AuthPage() {
   };
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-gradient-to-br from-sidebar via-background to-sidebar p-4">
-      <div className="w-full max-w-md">
+    <div className="relative flex min-h-screen items-center justify-center overflow-hidden bg-gradient-to-br from-sidebar via-background to-sidebar p-4">
+      {/* Orbiting background stars */}
+      <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
+        {[
+          { top: "12%", left: "18%", s: 2, d: "0s" },
+          { top: "22%", left: "78%", s: 1, d: "0.5s" },
+          { top: "35%", left: "8%", s: 1.5, d: "1s" },
+          { top: "48%", left: "88%", s: 2, d: "1.5s" },
+          { top: "62%", left: "12%", s: 1, d: "0.8s" },
+          { top: "72%", left: "82%", s: 1.5, d: "2s" },
+          { top: "85%", left: "28%", s: 2, d: "1.2s" },
+          { top: "15%", left: "52%", s: 1, d: "2.5s" },
+          { top: "58%", left: "62%", s: 1.5, d: "0.3s" },
+          { top: "88%", left: "68%", s: 1, d: "1.8s" },
+        ].map((st, i) => (
+          <span
+            key={i}
+            className="orbit-twinkle absolute rounded-full bg-primary"
+            style={{
+              top: st.top,
+              left: st.left,
+              width: `${st.s * 3}px`,
+              height: `${st.s * 3}px`,
+              animationDelay: st.d,
+            }}
+          />
+        ))}
+      </div>
+      <div className="relative w-full max-w-md">
         <div className="mb-8 flex flex-col items-center text-center">
-          <div className="mb-4 flex h-20 w-20 items-center justify-center rounded-2xl bg-black p-1 shadow-xl ring-2 ring-primary/40">
-            <img
-              src="https://vibe.filesafe.space/1794182658360137575/attachments/27f8abec-b6e5-46b0-a737-ccaf8237b8fa.webp"
-              alt="RocketLedger"
-              className="h-full w-full rounded-xl object-contain"
-            />
+          <div className="orbit-float relative mb-4 flex h-20 w-20 items-center justify-center">
+            {/* Orbit ring 1 */}
+            <div className="orbit-spin absolute -inset-5 rounded-full border border-primary/25">
+              <span className="orbit-pulse absolute left-1/2 top-0 h-2 w-2 -translate-x-1/2 -translate-y-1/2 rounded-full bg-primary shadow-[0_0_8px_var(--color-primary)]" />
+            </div>
+            {/* Orbit ring 2 (reverse) */}
+            <div className="orbit-spin-reverse absolute -inset-9 rounded-full border border-info/20">
+              <span className="orbit-pulse absolute left-1/2 top-0 h-1.5 w-1.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-info shadow-[0_0_6px_var(--color-info)]" />
+            </div>
+            {/* Logo */}
+            <div className="flex h-20 w-20 items-center justify-center rounded-2xl bg-black p-1 shadow-xl ring-2 ring-primary/40">
+              <img
+                src="https://vibe.filesafe.space/1794182658360137575/attachments/27f8abec-b6e5-46b0-a737-ccaf8237b8fa.webp"
+                alt="RocketLedger"
+                className="h-full w-full rounded-xl object-contain"
+              />
+            </div>
           </div>
           <h1 className="font-display text-3xl font-bold tracking-tight text-foreground">
             RocketLedger

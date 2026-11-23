@@ -170,3 +170,69 @@
   scrollbar-width: thin;
   scrollbar-color: var(--color-border) transparent;
 }
+
+/* ===== RocketLedger Orbit Animations ===== */
+@keyframes rl-spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes rl-spin-reverse {
+  from {
+    transform: rotate(360deg);
+  }
+  to {
+    transform: rotate(0deg);
+  }
+}
+@keyframes rl-float {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-10px);
+  }
+}
+@keyframes rl-pulse-glow {
+  0%,
+  100% {
+    opacity: 0.4;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+@keyframes rl-twinkle {
+  0%,
+  100% {
+    opacity: 0.12;
+    transform: scale(0.8);
+  }
+  50% {
+    opacity: 0.85;
+    transform: scale(1.15);
+  }
+}
+
+@utility orbit-spin {
+  animation: rl-spin 18s linear infinite;
+}
+@utility orbit-spin-reverse {
+  animation: rl-spin-reverse 26s linear infinite;
+}
+@utility orbit-spin-slow {
+  animation: rl-spin 34s linear infinite;
+}
+@utility orbit-float {
+  animation: rl-float 6s ease-in-out infinite;
+}
+@utility orbit-pulse {
+  animation: rl-pulse-glow 4s ease-in-out infinite;
+}
+@utility orbit-twinkle {
+  animation: rl-twinkle 3.2s ease-in-out infinite;
+}

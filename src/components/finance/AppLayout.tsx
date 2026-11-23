@@ -82,11 +82,14 @@ export function AppLayout({
         )}
       >
         <div className="flex h-16 items-center gap-2.5 border-b border-sidebar-border px-4">
-          <img
-            src="https://vibe.filesafe.space/1794182658360137575/attachments/27f8abec-b6e5-46b0-a737-ccaf8237b8fa.webp"
-            alt="RocketLedger Logo"
-            className="h-10 w-10 shrink-0 rounded-lg object-contain bg-black p-0.5 shadow-sm border border-sidebar-border"
-          />
+          <div className="orbit-pulse relative shrink-0">
+            <div className="absolute -inset-1 rounded-lg bg-primary/20 blur-md" />
+            <img
+              src="https://vibe.filesafe.space/1794182658360137575/attachments/27f8abec-b6e5-46b0-a737-ccaf8237b8fa.webp"
+              alt="RocketLedger Logo"
+              className="relative h-10 w-10 rounded-lg object-contain bg-black p-0.5 shadow-sm border border-sidebar-border"
+            />
+          </div>
           <div className="min-w-0 flex-1">
             <div className="truncate font-display text-base font-bold leading-tight text-sidebar-foreground">
               RocketLedger
