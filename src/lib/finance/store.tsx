@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useState, useCallback, type ReactNode } from "react";
 import { useCloudSync } from "./cloud-sync";
+import { useMembership } from "./membership";
 import type {
   FinanceState,
   Account,

@@ -38,6 +38,7 @@ import {
 import { toast } from "sonner";
 import { breachedSpendingAlerts } from "@/lib/finance/spending-alerts";
 import { money } from "@/lib/finance/money";
+import { FamilyAccessCard } from "@/components/finance/FamilyAccessCard";
 
 export const Route = createFileRoute("/_authenticated/settings")({
   head: () => ({
@@ -111,6 +112,9 @@ function SettingsPage() {
   return (
     <AppLayout title="Settings" description="Preferences & data management">
       <div className="grid gap-4 lg:grid-cols-2">
+        <div className="lg:col-span-2">
+          <FamilyAccessCard />
+        </div>
         <SectionCard
           title="Preferences"
           action={<SettingsIcon className="h-4 w-4 text-muted-foreground" />}

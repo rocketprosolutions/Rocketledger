@@ -12,6 +12,7 @@ import {
   Sliders,
 } from "lucide-react";
 import { useFinance } from "@/lib/finance/store";
+import { useCanEdit } from "@/lib/finance/membership";
 import { money, shortDate, todayISO } from "@/lib/finance/money";
 import { netWorth, totalAssets, totalLiabilities, isAsset } from "@/lib/finance/selectors";
 import {
@@ -76,6 +77,7 @@ const TYPE_LABELS: Record<AccountType, string> = {
 
 function AccountsPage() {
   const { state, addAccount, updateAccount, deleteAccount, setState } = useFinance();
+  const canEdit = useCanEdit();
   const [editing, setEditing] = useState<null | { id?: string }>(null);
   const [transferOpen, setTransferOpen] = useState(false);
   const [confirmDel, setConfirmDel] = useState<string | null>(null);
@@ -94,7 +96,7 @@ function AccountsPage() {
       title="My Accounts"
       description="Account balances, transfers & net worth"
       actions={
-        <Button size="sm" onClick={() => setEditing({})}>
+        <Button size="sm" onClick={() => setEditing({})} disabled={!canEdit}>
           <Plus className="h-4 w-4" /> Add Account
         </Button>
       }
@@ -138,7 +140,7 @@ function AccountsPage() {
       </div>
 
       <div className="mt-4 mb-4">
-        <Button variant="outline" size="sm" onClick={() => setTransferOpen(true)}>
+        <Button variant="outline" size="sm" onClick={() => setTransferOpen(true)} disabled={!canEdit}>
           <ArrowLeftRight className="h-4 w-4" /> Transfer Money
         </Button>
       </div>
@@ -190,6 +192,7 @@ function AccountsPage() {
                     variant="ghost"
                     title="Reconcile balance"
                     onClick={() => setReconcileAcc(a)}
+                    disabled={!canEdit}
                   >
                     <Scale className="h-4 w-4" />
                   </Button>
@@ -198,13 +201,24 @@ function AccountsPage() {
                     variant="ghost"
                     title="Adjust balance"
                     onClick={() => setAdjustAcc(a)}
+                    disabled={!canEdit}
                   >
                     <Sliders className="h-4 w-4" />
                   </Button>
-                  <Button size="icon" variant="ghost" onClick={() => setEditing({ id: a.id })}>
+                  <Button
+                    size="icon"
+                    variant="ghost"
+                    onClick={() => setEditing({ id: a.id })}
+                    disabled={!canEdit}
+                  >
                     <Pencil className="h-4 w-4" />
                   </Button>
-                  <Button size="icon" variant="ghost" onClick={() => setConfirmDel(a.id)}>
+                  <Button
+                    size="icon"
+                    variant="ghost"
+                    onClick={() => setConfirmDel(a.id)}
+                    disabled={!canEdit}
+                  >
                     <Trash2 className="h-4 w-4 text-destructive" />
                   </Button>
                 </div>

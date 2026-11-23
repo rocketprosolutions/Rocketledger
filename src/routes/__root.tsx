@@ -12,6 +12,7 @@ import { useEffect, type ReactNode } from "react";
 import appCss from "../styles.css?url";
 import { reportVibeError } from "../lib/vibe-error-reporting";
 import { FinanceProvider } from "../lib/finance/store";
+import { MembershipProvider } from "../lib/finance/membership";
 import { TourProvider } from "@/components/finance/Tour";
 import { supabase } from "@/integrations/supabase/client";
 import { Toaster } from "@/components/ui/sonner";
@@ -143,12 +144,14 @@ function RootComponent() {
 
   return (
     <QueryClientProvider client={queryClient}>
-      <FinanceProvider>
-        <TourProvider>
-          <Outlet />
-          <Toaster richColors position="top-right" />
-        </TourProvider>
-      </FinanceProvider>
+      <MembershipProvider>
+        <FinanceProvider>
+          <TourProvider>
+            <Outlet />
+            <Toaster richColors position="top-right" />
+          </TourProvider>
+        </FinanceProvider>
+      </MembershipProvider>
     </QueryClientProvider>
   );
 }
