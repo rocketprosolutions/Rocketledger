@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
+import { toast } from "sonner";
 import {
   BookOpen,
   Download,
@@ -155,16 +156,27 @@ function LedgerPage() {
   const toggleType = (t: LedgerType) =>
     setTypes((prev) => (prev.includes(t) ? prev.filter((x) => x !== t) : [...prev, t]));
 
-  const onConfirm = (id: string) => setState((s) => confirmEntry(s, id));
-  const onUnconfirm = (id: string) => setState((s) => unconfirmEntry(s, id));
-  const onConfirmAllVisible = () =>
+  const onConfirm = (id: string) => {
+    setState((s) => confirmEntry(s, id));
+    toast.success("Transaction confirmed — running balance updated.");
+  };
+  const onUnconfirm = (id: string) => {
+    setState((s) => unconfirmEntry(s, id));
+    toast("Transaction unconfirmed — running balance reverted.");
+  };
+  const onConfirmAllVisible = () => {
     setState((s) =>
       confirmAll(
         s,
         filtered.map((e) => e.id),
       ),
     );
-  const onClearConfirmed = () => setState((s) => clearConfirmed(s));
+    toast.success(`Confirmed ${filtered.length} transactions.`);
+  };
+  const onClearConfirmed = () => {
+    setState((s) => clearConfirmed(s));
+    toast("Reset all confirmations.");
+  };
 
   const exportCsv = () => {
     const rows = [

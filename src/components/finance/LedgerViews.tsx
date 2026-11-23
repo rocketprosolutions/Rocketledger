@@ -70,11 +70,20 @@ export function ConfirmButton({
     <Button
       size="icon"
       variant={confirmed ? "secondary" : "outline"}
-      className={`h-7 w-7 ${confirmed ? "text-success" : "text-muted-foreground"}`}
-      onClick={confirmed ? onUnconfirm : onConfirm}
+      className={`h-8 w-8 shrink-0 ${
+        confirmed
+          ? "bg-success/20 text-success ring-1 ring-success/40 hover:bg-success/30"
+          : "text-muted-foreground hover:bg-accent"
+      }`}
+      onClick={(e) => {
+        e.stopPropagation();
+        if (confirmed) onUnconfirm();
+        else onConfirm();
+      }}
       title={confirmed ? "Confirmed — click to unconfirm" : "Mark as confirmed"}
+      aria-pressed={confirmed}
     >
-      <Check className="h-3.5 w-3.5" />
+      <Check className="h-4 w-4" />
     </Button>
   );
 }
