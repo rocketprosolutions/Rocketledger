@@ -88,11 +88,11 @@ export function AppLayout({
             className="h-10 w-10 shrink-0 rounded-lg object-contain bg-black p-0.5 shadow-sm border border-sidebar-border"
           />
           <div className="min-w-0 flex-1">
-            <div className="truncate font-display text-sm font-extrabold tracking-tight text-sidebar-foreground">
-              RocketPro
+            <div className="truncate font-display text-base font-bold leading-tight text-sidebar-foreground">
+              RocketLedger
             </div>
-            <div className="truncate text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-              Launching to Orbit
+            <div className="truncate text-[10px] uppercase tracking-wider text-muted-foreground">
+              Personal Finance
             </div>
           </div>
         </div>

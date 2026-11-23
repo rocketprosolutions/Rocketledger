@@ -75,13 +75,10 @@ function AuthPage() {
             />
           </div>
           <h1 className="font-display text-3xl font-bold tracking-tight text-foreground">
-            RocketPro
+            RocketLedger
           </h1>
-          <p className="mt-1 text-xs font-semibold uppercase tracking-widest text-primary">
-            Launching Businesses To Orbit
-          </p>
           <p className="mt-2 text-sm text-muted-foreground">
-            Your private financial command center, all in one place.
+            Your private financial life, all in one place.
           </p>
         </div>
 
