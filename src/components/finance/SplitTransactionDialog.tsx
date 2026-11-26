@@ -88,7 +88,11 @@ export function SplitTransactionDialog({
     }
     const clean = splits
       .filter((s) => s.amount > 0)
-      .map((s) => ({ categoryId: s.categoryId, amount: s.amount, label: s.label || undefined }));
+      .map((s) => {
+        const out: ExpenseSplit = { categoryId: s.categoryId, amount: s.amount };
+        if (s.label) out.label = s.label;
+        return out;
+      });
     updateExpense(expense.id, { splits: clean });
     toast.success("Transaction split saved");
     onOpenChange(false);

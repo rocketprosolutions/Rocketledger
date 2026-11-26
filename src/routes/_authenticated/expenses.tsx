@@ -15,7 +15,7 @@ import {
 import { useFinance } from "@/lib/finance/store";
 import { money, shortDate, todayISO, isSameMonth, nowISO, uid } from "@/lib/finance/money";
 import { monthExpenses, expensesByGroup, currentYearMonth } from "@/lib/finance/selectors";
-import { SplitSquare } from "lucide-react";
+import { Split } from "lucide-react";
 import { SplitTransactionDialog } from "@/components/finance/SplitTransactionDialog";
 import { isBillPaid } from "@/lib/finance/bill-status";
 import { detectRecurring, detectDuplicates, detectLargeExpenses } from "@/lib/finance/detections";
@@ -382,7 +382,7 @@ function ExpensePage() {
                             onClick={() => setSplitExp(e)}
                             title="Split & categorize"
                           >
-                            <SplitSquare className="h-4 w-4" />
+                            <Split className="h-4 w-4" />
                           </Button>
                           <Button size="icon" variant="ghost" onClick={() => setEditing(e)}>
                             <Pencil className="h-4 w-4" />
