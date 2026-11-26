@@ -47,7 +47,6 @@ import {
   budgetLineStatus,
 } from "@/lib/finance/selectors";
 import { cashRunwayDays, cashRunwayLabel } from "@/lib/finance/cash-runway";
-import { lastConfirmedBalance } from "@/lib/finance/ledger";
 import {
   getDashboardCards,
   setCardVisible,
@@ -114,15 +113,12 @@ function DashboardPage() {
   const { year, month } = currentYearMonth();
   const months = useLastNMonths(period);
 
-  // Available cash = the last confirmed ledger running balance (the "true"
-  // cash position per the ledger), falling back to account balances if the
-  // ledger has no confirmed entries yet.
-  const ledgerBalance = useMemo(() => lastConfirmedBalance(state), [state]);
-  const hasConfirmed = useMemo(() => {
-    const ids = state.confirmedLedgerIds ?? [];
-    return ids.length > 0 || state.accounts.length > 0;
-  }, [state.confirmedLedgerIds, state.accounts.length]);
-  const cash = hasConfirmed && ledgerBalance !== 0 ? ledgerBalance : availableCash(state);
+  // Available cash = the real sum of liquid account balances (checking +
+  // savings + cash). This reflects actual money on hand and stays consistent
+  // with the Cash Runway and Net Worth cards, which also use account sums.
+  // The ledger's confirmed running balance is a separate concept shown on the
+  // Ledger page — it should not override the real account balances here.
+  const cash = availableCash(state);
   const cardConfig = useMemo(() => getDashboardCards(state), [state]);
   const cardVisible = (id: DashboardCardId) => cardConfig.find((c) => c.id === id)?.visible ?? true;
   const inc = monthIncome(state, year, month);
@@ -281,11 +277,7 @@ function DashboardPage() {
                 value={money(cash)}
                 tone="info"
                 icon={<Wallet className="h-5 w-5" />}
-                sub={
-                  hasConfirmed && ledgerBalance !== 0
-                    ? "Per ledger (confirmed)"
-                    : `${state.accounts.filter((a) => ["checking", "savings", "cash"].includes(a.type) && a.active).length} liquid accounts`
-                }
+                sub={`${state.accounts.filter((a) => ["checking", "savings", "cash"].includes(a.type) && a.active).length} liquid accounts`}
               />
             </Link>
           )}
