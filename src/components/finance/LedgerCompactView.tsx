@@ -43,7 +43,7 @@ export function CompactView({
                   : focused
                     ? "bg-primary/5 ring-1 ring-inset ring-primary/30"
                     : e.confirmed
-                      ? "bg-primary/15 ring-1 ring-inset ring-success/60 shadow-[inset_0_0_18px_-4px_var(--color-primary)]"
+                      ? "bg-primary/15 ring-2 ring-inset ring-success/80 shadow-[inset_0_0_22px_-3px_var(--color-success)]"
                       : ""
             } ${e.confirmed ? "" : "opacity-60"}`}
           >
