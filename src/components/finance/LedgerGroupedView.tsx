@@ -72,7 +72,9 @@ export function GroupedView({
                         ? "bg-primary/10"
                         : focused
                           ? "bg-primary/5 ring-1 ring-inset ring-primary/30"
-                          : ""
+                          : e.confirmed
+                            ? "bg-primary/5"
+                            : ""
                     } ${e.confirmed ? "" : "opacity-60"}`}
                   >
                     <LedgerShared.SelectCheckbox

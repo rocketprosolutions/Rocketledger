@@ -188,14 +188,16 @@ export function DetailView({
                 className={`border-b border-border/60 last:border-0 transition-colors ${
                   selected
                     ? "bg-primary/10"
-                    : focused
-                      ? "bg-primary/5 ring-1 ring-inset ring-primary/30"
-                      : i % 2 === 0
-                        ? "bg-muted/20"
-                        : ""
-                } ${e.confirmed ? "" : "opacity-60"} ${
-                  isToday ? "bg-primary/10 ring-1 ring-inset ring-primary/30" : ""
-                }`}
+                    : isToday
+                      ? "bg-primary/10 ring-1 ring-inset ring-primary/30"
+                      : focused
+                        ? "bg-primary/5 ring-1 ring-inset ring-primary/30"
+                        : e.confirmed
+                          ? "bg-primary/5"
+                          : i % 2 === 0
+                            ? "bg-muted/20"
+                            : ""
+                } ${e.confirmed ? "" : "opacity-60"}`}
               >
                 <td className="px-2 py-2">
                   <LedgerShared.SelectCheckbox

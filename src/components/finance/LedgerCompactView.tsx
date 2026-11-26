@@ -38,12 +38,14 @@ export function CompactView({
             className={`flex items-center gap-2 rounded-md py-2 pl-2 -ml-2 transition-colors ${
               selected
                 ? "bg-primary/10"
-                : focused
-                  ? "bg-primary/5 ring-1 ring-inset ring-primary/30"
-                  : ""
-            } ${e.confirmed ? "" : "opacity-60"} ${
-              !!today && e.date === today ? "bg-primary/10 ring-1 ring-inset ring-primary/30" : ""
-            }`}
+                : !!today && e.date === today
+                  ? "bg-primary/10 ring-1 ring-inset ring-primary/30"
+                  : focused
+                    ? "bg-primary/5 ring-1 ring-inset ring-primary/30"
+                    : e.confirmed
+                      ? "bg-primary/5"
+                      : ""
+            } ${e.confirmed ? "" : "opacity-60"}`}
           >
             <LedgerShared.SelectCheckbox
               checked={selected}
