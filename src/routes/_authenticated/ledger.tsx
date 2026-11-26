@@ -49,7 +49,7 @@ import { useLedgerInlineEdit } from "@/components/finance/useLedgerInlineEdit";
 import { LedgerSparkline } from "@/components/finance/LedgerSparkline";
 import { LedgerQuickFilters } from "@/components/finance/LedgerQuickFilters";
 import { StatCard, SectionCard, EmptyState } from "@/components/finance/widgets";
-import { LedgerSummarySection } from "@/components/finance/LedgerSummaryCards";
+import { LedgerSummarySection, useLedgerBalances } from "@/components/finance/LedgerSummaryCards";
 import { getLedgerNote, getLedgerTags } from "@/lib/finance/ledger-notes";
 import {
   QuickAddIncome,
@@ -90,6 +90,7 @@ import {
 import { DetailView } from "@/components/finance/LedgerDetailView";
 import { CompactView } from "@/components/finance/LedgerCompactView";
 import { GroupedView } from "@/components/finance/LedgerGroupedView";
+import { LedgerSimulationView } from "@/components/finance/LedgerSimulationView";
 import type { InlineField } from "@/components/finance/LedgerInlineTypes";
 
 export const Route = createFileRoute("/_authenticated/ledger")({
@@ -203,6 +204,7 @@ function LedgerPage() {
     [filtered, sortField, sortDir],
   );
   const summary = useMemo(() => ledgerSummary(filtered), [filtered]);
+  const { runningBalance, projectedBalance } = useLedgerBalances(allEntries);
 
   const toggleType = (t: LedgerType) =>
     setTypes((prev) => (prev.includes(t) ? prev.filter((x) => x !== t) : [...prev, t]));
@@ -635,7 +637,13 @@ function LedgerPage() {
           }
         >
           {sorted.length ? (
-            view === "grouped" ? (
+            view === "simulation" ? (
+              <LedgerSimulationView
+                entries={sorted}
+                actualConfirmedBalance={runningBalance}
+                actualProjectedBalance={projectedBalance}
+              />
+            ) : view === "grouped" ? (
               <GroupedView entries={sorted} today={today} {...rowHandlers} />
             ) : view === "compact" ? (
               <CompactView entries={sorted} today={today} {...rowHandlers} />

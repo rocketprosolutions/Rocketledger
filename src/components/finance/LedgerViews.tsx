@@ -12,6 +12,7 @@ import {
   StickyNote,
   ChevronUp,
   ChevronDown,
+  FlaskConical,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -23,7 +24,7 @@ import type { InlineField } from "@/components/finance/LedgerInlineTypes";
 
 export type { InlineField };
 
-export type ViewMode = "detail" | "compact" | "grouped";
+export type ViewMode = "detail" | "compact" | "grouped" | "simulation";
 export type SortField =
   "date" | "type" | "description" | "category" | "account" | "amount" | "balance" | "projected";
 export type SortDir = "asc" | "desc";
@@ -58,6 +59,7 @@ export const VIEW_MODES: { value: ViewMode; label: string; icon: typeof Rows3 }[
   { value: "detail", label: "Detailed table", icon: Rows3 },
   { value: "compact", label: "Compact register", icon: LayoutGrid },
   { value: "grouped", label: "Grouped by day", icon: CalendarDays },
+  { value: "simulation", label: "Simulation", icon: FlaskConical },
 ];
 
 export const TYPE_BADGE: Record<LedgerType, string> = {
