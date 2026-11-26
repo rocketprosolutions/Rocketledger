@@ -636,14 +636,21 @@ function LedgerPage() {
             </Button>
           }
         >
-          {sorted.length ? (
-            view === "simulation" ? (
+          {view === "simulation" ? (
+            allEntries.length ? (
               <LedgerSimulationView
-                entries={sorted}
+                entries={allEntries}
                 actualConfirmedBalance={runningBalance}
                 actualProjectedBalance={projectedBalance}
               />
-            ) : view === "grouped" ? (
+            ) : (
+              <EmptyState
+                title="No ledger entries"
+                description="You haven't recorded any income, expenses, or transfers yet."
+              />
+            )
+          ) : sorted.length ? (
+            view === "grouped" ? (
               <GroupedView entries={sorted} today={today} {...rowHandlers} />
             ) : view === "compact" ? (
               <CompactView entries={sorted} today={today} {...rowHandlers} />
