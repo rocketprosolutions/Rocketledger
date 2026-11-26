@@ -389,13 +389,25 @@ export interface LedgerSummary {
 export function ledgerSummary(entries: LedgerEntry[]): LedgerSummary {
   let totalIn = 0;
   let totalOut = 0;
+  let counted = 0;
   for (const e of entries) {
+    // Opening balances and manual adjustments seed/reconcile the balance —
+    // they are not income or spending, so exclude them from flow totals.
     if (e.type === "opening" || e.type === "adjustment") continue;
-    if (e.settled === false) continue; // scheduled bills — not yet paid
+    // Transfers move money between your own accounts and net to zero; counting
+    // both legs would inflate inflow AND outflow without changing net worth.
+    if (e.type === "transfer-in" || e.type === "transfer-out") continue;
+    // Scheduled (unsettled) bills / expected income are not yet real cashflow.
+    if (e.settled === false) continue;
+    // Only confirmed rows move the running balance, so the flow totals must
+    // match that same set — otherwise Net Movement disagrees with the
+    // Confirmed Balance card whenever unconfirmed rows exist.
+    if (e.confirmed === false) continue;
     if (e.delta > 0) totalIn += e.delta;
     else if (e.delta < 0) totalOut += -e.delta;
+    counted++;
   }
-  return { totalIn, totalOut, net: totalIn - totalOut, count: entries.length };
+  return { totalIn, totalOut, net: totalIn - totalOut, count: counted };
 }
 
 /** Filter helper for the ledger page. */
