@@ -4,6 +4,7 @@ import { AlertTriangle, TrendingDown, TrendingUp, DollarSign } from "lucide-reac
 import { useFinance } from "@/lib/finance/store";
 import { money, moneyShort, shortDate, todayISO, daysBetween } from "@/lib/finance/money";
 import { availableCash, cashFlowForecast, lowestProjectedCash } from "@/lib/finance/selectors";
+import { dashboardCash } from "@/lib/finance/dashboard-cash";
 import { AppLayout } from "@/components/finance/AppLayout";
 import { StatCard, SectionCard } from "@/components/finance/widgets";
 import { CashFlowArea } from "@/components/finance/charts";
@@ -42,7 +43,7 @@ function ForecastPage() {
   const [extraExpense, setExtraExpense] = useState(0);
   const [extraDebt, setExtraDebt] = useState(0);
 
-  const startCash = availableCash(state);
+  const startCash = dashboardCash(state);
   const baseForecast = useMemo(() => cashFlowForecast(state, days), [state, days]);
   const scenarioForecast = useMemo(() => {
     return baseForecast.map((d) => {

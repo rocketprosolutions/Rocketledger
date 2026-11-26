@@ -4,7 +4,8 @@
 // change.
 
 import type { FinanceState } from "./types";
-import { availableCash, essentialMonthlyExpenses } from "./selectors";
+import { essentialMonthlyExpenses } from "./selectors";
+import { dashboardCash } from "./dashboard-cash";
 
 /**
  * Days of cash runway. Returns whole days of coverage (rounded down).
@@ -12,7 +13,7 @@ import { availableCash, essentialMonthlyExpenses } from "./selectors";
  * when available cash is zero or negative.
  */
 export function cashRunwayDays(state: FinanceState): number {
-  const cash = availableCash(state);
+  const cash = dashboardCash(state);
   if (cash <= 0) return 0;
   const essential = essentialMonthlyExpenses(state);
   if (essential <= 0) return Infinity;

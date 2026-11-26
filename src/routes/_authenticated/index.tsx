@@ -41,13 +41,13 @@ import {
   currentYearMonth,
   expensesByCategory,
   lowestProjectedCash,
-  cashFlowForecast,
   getBudget,
   budgetTotal,
   budgetLineStatus,
 } from "@/lib/finance/selectors";
 import { cashRunwayDays, cashRunwayLabel } from "@/lib/finance/cash-runway";
-import { lastConfirmedBalance } from "@/lib/finance/ledger";
+import { dashboardCash } from "@/lib/finance/dashboard-cash";
+import { useDashboardForecast } from "@/lib/finance/dashboard-forecast";
 import {
   getDashboardCards,
   setCardVisible,
@@ -117,13 +117,9 @@ function DashboardPage() {
   // Available cash = the official ledger's confirmed running balance — the
   // "true" cash position per the ledger, which only moves as the user
   // confirms each transaction. Falls back to the sum of liquid account
-  // balances when the ledger has no confirmed entries yet.
-  const ledgerBalance = useMemo(() => lastConfirmedBalance(state), [state]);
-  const hasConfirmed = useMemo(() => {
-    const ids = state.confirmedLedgerIds ?? [];
-    return ids.length > 0 || state.accounts.length > 0;
-  }, [state.confirmedLedgerIds, state.accounts.length]);
-  const cash = hasConfirmed && ledgerBalance !== 0 ? ledgerBalance : availableCash(state);
+  // balances when the ledger has no confirmed entries yet. Shared via
+  // dashboardCash() so the Cash Runway and Forecast cards all match.
+  const cash = useMemo(() => dashboardCash(state), [state]);
   const cardConfig = useMemo(() => getDashboardCards(state), [state]);
   const cardVisible = (id: DashboardCardId) => cardConfig.find((c) => c.id === id)?.visible ?? true;
   const inc = monthIncome(state, year, month);
@@ -154,14 +150,7 @@ function DashboardPage() {
       });
   }, [state, year, month]);
 
-  const forecastData = useMemo(() => {
-    const f = cashFlowForecast(state, 30);
-    if (!f.length) return [{ label: "Today", balance: cash }];
-    const step = Math.max(1, Math.floor(f.length / 8));
-    return f
-      .filter((_, i) => i % step === 0 || i === f.length - 1)
-      .map((d) => ({ label: shortDate(d.date).slice(0, 6), balance: d.balance }));
-  }, [state, cash]);
+  const forecastData = useDashboardForecast(state);
 
   const budget = getBudget(state, year, month);
   const budgetLines =
@@ -283,7 +272,7 @@ function DashboardPage() {
                 tone="info"
                 icon={<Wallet className="h-5 w-5" />}
                 sub={
-                  hasConfirmed && ledgerBalance !== 0
+                  cash !== availableCash(state)
                     ? "Per ledger (confirmed)"
                     : `${state.accounts.filter((a) => ["checking", "savings", "cash"].includes(a.type) && a.active).length} liquid accounts`
                 }
