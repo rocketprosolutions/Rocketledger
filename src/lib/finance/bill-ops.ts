@@ -46,3 +46,53 @@ export function deleteBillOp(s: FinanceState, id: string): FinanceState {
   const expenses = s.expenses.filter((e) => e.billId !== id);
   return { ...s, bills: s.bills.filter((x) => x.id !== id), expenses };
 }
+
+/**
+ * Mark a bill paid from the Bills page. This mirrors the ledger-confirm path:
+ * it sets the bill status to "paid" with a paidDate, debits the account,
+ * records a BillPayment, AND adds the bill's ledger id to confirmedLedgerIds
+ * so the ledger shows the green check and the running balance moves. Without
+ * the confirmedLedgerIds update, the Bills page would show "paid" while the
+ * ledger still treated the bill as unconfirmed — the two views disagreed.
+ */
+export function payBillOp(
+  s: FinanceState,
+  billId: string,
+  amount: number,
+  date: string,
+): FinanceState {
+  const bill = s.bills.find((x) => x.id === billId);
+  if (!bill) return s;
+  const stamp = nowISO();
+  let accounts = s.accounts;
+  // Debit the account for the payment. The linked expense (created when the
+  // bill was added) already records this in spending, so we do NOT create a
+  // second expense here — that would double-count.
+  if (bill.accountId)
+    accounts = accounts.map((a) =>
+      a.id === bill.accountId
+        ? { ...a, currentBalance: a.currentBalance - amount, updatedAt: stamp }
+        : a,
+    );
+  const linked = s.expenses.find((e) => e.billId === billId);
+  const payment = {
+    id: uid(),
+    billId,
+    amount,
+    date,
+    expenseId: linked?.id ?? null,
+    createdAt: stamp,
+  };
+  const bills = s.bills.map((x) =>
+    x.id === billId ? { ...x, status: "paid" as const, paidDate: date, updatedAt: stamp } : x,
+  );
+  const confirmedSet = new Set(s.confirmedLedgerIds ?? []);
+  confirmedSet.add(`bill-${billId}`);
+  return {
+    ...s,
+    bills,
+    billPayments: [...s.billPayments, payment],
+    accounts,
+    confirmedLedgerIds: [...confirmedSet],
+  };
+}

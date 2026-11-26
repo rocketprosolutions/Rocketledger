@@ -21,7 +21,7 @@ import type {
   TransactionFavorite,
 } from "./types";
 import { uid, nowISO, todayISO, addMonths } from "./money";
-import { addBillOp, updateBillOp, deleteBillOp } from "./bill-ops";
+import { addBillOp, updateBillOp, deleteBillOp, payBillOp } from "./bill-ops";
 import { addRefundOp, updateRefundOp, deleteRefundOp } from "./refund-ops";
 import { demoState } from "./demo-state";
 
@@ -449,40 +449,7 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
     addBill: (b) => setState((s) => addBillOp(s, b)),
     updateBill: (id, patch) => setState((s) => updateBillOp(s, id, patch)),
     deleteBill: (id) => setState((s) => deleteBillOp(s, id)),
-    payBill: (billId, amount, date) =>
-      setState((s) => {
-        const bill = s.bills.find((x) => x.id === billId);
-        if (!bill) return s;
-        const stamp = nowISO();
-        let accounts = s.accounts;
-        // Debit the account for the payment. The linked expense (created when
-        // the bill was added) already records this in spending, so we do NOT
-        // create a second expense here — that would double-count.
-        if (bill.accountId)
-          accounts = accounts.map((a) =>
-            a.id === bill.accountId
-              ? { ...a, currentBalance: a.currentBalance - amount, updatedAt: stamp }
-              : a,
-          );
-        const linked = s.expenses.find((e) => e.billId === billId);
-        const payment: BillPayment = {
-          id: uid(),
-          billId,
-          amount,
-          date,
-          expenseId: linked?.id ?? null,
-          createdAt: stamp,
-        };
-        const bills = s.bills.map((x) =>
-          x.id === billId ? { ...x, status: "paid" as const, updatedAt: stamp } : x,
-        );
-        return {
-          ...s,
-          bills,
-          billPayments: [...s.billPayments, payment],
-          accounts,
-        };
-      }),
+    payBill: (billId, amount, date) => setState((s) => payBillOp(s, billId, amount, date)),
 
     addDebt: (d) =>
       setState((s) => ({
