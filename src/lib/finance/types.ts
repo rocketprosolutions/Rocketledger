@@ -270,6 +270,7 @@ export interface UserPreferences {
   cashBufferTarget: number; // cents
   emergencyFundMonths: number;
   warningThreshold: number; // percent for "approaching"
+  notificationsEnabled?: boolean; // browser push notifications for time-sensitive alerts
 }
 
 export interface SpendingAlertLimit {
@@ -313,4 +314,6 @@ export interface FinanceState {
   dashboardCards?: DashboardCardConfig[];
   // Starred/repeatable transactions for quick re-entry.
   favorites?: TransactionFavorite[];
+  // Onboarding: true once the user has dismissed the setup wizard.
+  setupWizardSeen?: boolean;
 }

@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useState, useCallback, type ReactNode } from "react";
 import { useCloudSync } from "./cloud-sync";
 import { useMembership } from "./membership";
+import { usePushNotifications } from "./use-push-notifications";
 import type {
   FinanceState,
   Account,
@@ -651,7 +652,18 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
     },
   };
 
-  return <FinanceContext.Provider value={value}>{children}</FinanceContext.Provider>;
+  return (
+    <FinanceContext.Provider value={value}>
+      {children}
+      <PushNotificationsBridge />
+    </FinanceContext.Provider>
+  );
+}
+
+/** Renders inside FinanceContext so usePushNotifications can read useFinance. */
+function PushNotificationsBridge() {
+  usePushNotifications();
+  return null;
 }
 
 export function useFinance(): FinanceContextValue {
