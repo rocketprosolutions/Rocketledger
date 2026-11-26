@@ -10,29 +10,19 @@
 import type { Bill, BillStatus } from "./types";
 import { todayISO, daysBetween } from "./money";
 
-/** A bill is genuinely paid only when it carries a paidDate. A "paid" bill
- *  with no paidDate whose due date has already passed is treated as paid
- *  (benefit of the doubt); one whose due date is still in the future is not. */
+/** A bill is genuinely paid ONLY when it carries a real paidDate. A "paid"
+ *  status with no paidDate is stale (set by old logic before paidDate existed)
+ *  and must never be treated as paid — it is reset to a live status derived
+ *  from the due date so it shows up in the Bills list again. */
 export function isBillPaid(bill: Bill): boolean {
-  if (bill.status !== "paid") return false;
-  if (bill.paidDate) return true;
-  return daysBetween(todayISO(), bill.dueDate) <= 0;
+  return bill.status === "paid" && !!bill.paidDate;
 }
 
 export function billStatus(bill: Bill): BillStatus {
   if (bill.status === "skipped") return "skipped";
-  if (bill.status === "paid") {
-    // Genuinely paid (paidDate recorded) — trust it.
-    if (bill.paidDate) return "paid";
-    // Stale "paid" with no paidDate: derive from the due date so future
-    // bills reappear as upcoming instead of being hidden as "paid".
-    const diff = daysBetween(todayISO(), bill.dueDate);
-    if (diff > 3) return "upcoming";
-    if (diff > 0) return "due-soon";
-    if (diff === 0) return "due-today";
-    // Due date already passed — assume it really was paid.
-    return "paid";
-  }
+  // A "paid" status is only honored when it has a real paidDate. Without one
+  // it is stale and must be derived from the due date so the bill reappears.
+  if (bill.status === "paid" && bill.paidDate) return "paid";
   const diff = daysBetween(todayISO(), bill.dueDate);
   if (diff < 0) return "overdue";
   if (diff === 0) return "due-today";
