@@ -187,13 +187,13 @@ export function DetailView({
                 onClick={() => onRowFocus?.(e.id)}
                 className={`border-b border-border/60 last:border-0 transition-colors ${
                   selected
-                    ? "bg-primary/10"
+                    ? "bg-primary/10 ring-1 ring-inset ring-primary/30"
                     : isToday
                       ? "bg-primary/10 ring-1 ring-inset ring-primary/30"
                       : focused
                         ? "bg-primary/5 ring-1 ring-inset ring-primary/30"
                         : e.confirmed
-                          ? "bg-primary/5"
+                          ? "bg-primary/5 border-l-2 border-primary/40"
                           : i % 2 === 0
                             ? "bg-muted/20"
                             : ""

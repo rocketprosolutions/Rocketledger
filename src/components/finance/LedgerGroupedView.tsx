@@ -69,11 +69,11 @@ export function GroupedView({
                     onClick={() => onRowFocus?.(e.id)}
                     className={`flex items-center gap-2 py-2 transition-colors ${
                       selected
-                        ? "bg-primary/10"
+                        ? "bg-primary/10 ring-1 ring-inset ring-primary/30"
                         : focused
                           ? "bg-primary/5 ring-1 ring-inset ring-primary/30"
                           : e.confirmed
-                            ? "bg-primary/5"
+                            ? "bg-primary/5 border-l-2 border-primary/40"
                             : ""
                     } ${e.confirmed ? "" : "opacity-60"}`}
                   >
