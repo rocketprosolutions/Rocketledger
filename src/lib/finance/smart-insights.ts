@@ -156,8 +156,9 @@ export function categoryTrends(state: FinanceState): SmartInsight[] {
     if (avg < 2000) continue; // skip noise
     const pctSlope = (slope / avg) * 100;
     if (pctSlope > 15) {
-      const firstPt = pts[0]!;
-      const lastPt = pts[pts.length - 1]!;
+      const firstPt = pts[0];
+      const lastPt = pts[pts.length - 1];
+      if (!firstPt || !lastPt) continue;
       out.push({
         id: `trend-up-${cat.id}`,
         category: "Category Trends",
@@ -171,8 +172,9 @@ export function categoryTrends(state: FinanceState): SmartInsight[] {
         },
       });
     } else if (pctSlope < -15) {
-      const firstPt = pts[0]!;
-      const lastPt = pts[pts.length - 1]!;
+      const firstPt = pts[0];
+      const lastPt = pts[pts.length - 1];
+      if (!firstPt || !lastPt) continue;
       out.push({
         id: `trend-down-${cat.id}`,
         category: "Category Trends",
