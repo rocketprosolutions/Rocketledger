@@ -6,9 +6,7 @@ import { shortDate } from "@/lib/finance/money";
 import { ledgerTypeLabel } from "@/lib/finance/ledger";
 import { LedgerTags } from "@/components/finance/LedgerNoteTagDialog";
 import * as LedgerShared from "@/components/finance/LedgerShared";
-import type {
-  RowHandlers,
-} from "@/components/finance/LedgerShared";
+import type { RowHandlers } from "@/components/finance/LedgerShared";
 import type { LedgerEntry } from "@/lib/finance/ledger";
 
 export function CompactView({
@@ -38,7 +36,11 @@ export function CompactView({
             data-ledger-id={e.id}
             onClick={() => onRowFocus?.(e.id)}
             className={`flex items-center gap-2 rounded-md py-2 pl-2 -ml-2 transition-colors ${
-              selected ? "bg-primary/10" : focused ? "bg-primary/5 ring-1 ring-inset ring-primary/30" : ""
+              selected
+                ? "bg-primary/10"
+                : focused
+                  ? "bg-primary/5 ring-1 ring-inset ring-primary/30"
+                  : ""
             } ${e.confirmed ? "" : "opacity-60"} ${
               !!today && e.date === today ? "bg-primary/10 ring-1 ring-inset ring-primary/30" : ""
             }`}

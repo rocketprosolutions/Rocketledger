@@ -8,13 +8,7 @@ import { ledgerTypeLabel, type LedgerType, type LedgerEntry } from "@/lib/financ
 
 export type ViewMode = "detail" | "compact" | "grouped";
 export type SortField =
-  | "date"
-  | "type"
-  | "description"
-  | "category"
-  | "account"
-  | "amount"
-  | "balance";
+  "date" | "type" | "description" | "category" | "account" | "amount" | "balance";
 export type SortDir = "asc" | "desc";
 
 export interface ColumnToggles {
@@ -46,7 +40,11 @@ export interface RowHandlers {
   onUnconfirm: (id: string) => void;
   onEdit: (e: LedgerEntry) => void;
   onNote: (e: LedgerEntry) => void;
-  onInlineEdit: (e: LedgerEntry, field: "description" | "amount" | "date", value: string | number) => void;
+  onInlineEdit: (
+    e: LedgerEntry,
+    field: "description" | "amount" | "date",
+    value: string | number,
+  ) => void;
   noteFor: (id: string) => string;
   tagsFor: (id: string) => string[];
   selectedIds: Set<string>;
@@ -103,7 +101,7 @@ export function ConfirmButton({
     <Button
       size="icon"
       variant={confirmed ? "secondary" : "outline"}
-      className={`h-8 w-8 shrink-0 ${
+      className={`h-6 w-6 shrink-0 ${
         confirmed
           ? "bg-success/20 text-success ring-1 ring-success/40 hover:bg-success/30"
           : "text-muted-foreground hover:bg-accent"
@@ -116,7 +114,7 @@ export function ConfirmButton({
       title={confirmed ? "Confirmed — click to unconfirm" : "Mark as confirmed"}
       aria-pressed={confirmed}
     >
-      <Check className="h-4 w-4" />
+      <Check className="h-3 w-3" />
     </Button>
   );
 }

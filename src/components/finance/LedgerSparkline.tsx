@@ -66,7 +66,14 @@ export function LedgerSparkline({
         </linearGradient>
       </defs>
       <path d={area} fill={`url(#rl-spark-${positive ? "up" : "down"})`} />
-      <path d={path} fill="none" stroke={stroke} strokeWidth="1.5" strokeLinejoin="round" strokeLinecap="round" />
+      <path
+        d={path}
+        fill="none"
+        stroke={stroke}
+        strokeWidth="1.5"
+        strokeLinejoin="round"
+        strokeLinecap="round"
+      />
       {lastPt && <circle cx={lastPt[0]} cy={lastPt[1]} r="2" fill={stroke} />}
     </svg>
   );

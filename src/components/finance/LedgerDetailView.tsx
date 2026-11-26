@@ -1,12 +1,7 @@
 // Detailed table view for the ledger — extracted from LedgerViews.tsx so each
 // view stays in a focused module. Includes sticky header, color-coded running
 // balance, click-to-edit inline cells, and keyboard-focus row highlighting.
-import {
-  Pencil,
-  StickyNote,
-  ChevronUp,
-  ChevronDown,
-} from "lucide-react";
+import { Pencil, StickyNote, ChevronUp, ChevronDown } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { money, shortDate } from "@/lib/finance/money";
@@ -100,8 +95,20 @@ export function DetailView({
               />
             </th>
             <th className="w-8 px-2 py-2" />
-            <SortHeader field="date" label="Date" current={sortField} dir={sortDir} onSort={onSort} />
-            <SortHeader field="type" label="Type" current={sortField} dir={sortDir} onSort={onSort} />
+            <SortHeader
+              field="date"
+              label="Date"
+              current={sortField}
+              dir={sortDir}
+              onSort={onSort}
+            />
+            <SortHeader
+              field="type"
+              label="Type"
+              current={sortField}
+              dir={sortDir}
+              onSort={onSort}
+            />
             <SortHeader
               field="description"
               label="Description"
@@ -229,7 +236,10 @@ export function DetailView({
                         {e.description}
                       </InlineCell>
                       {note && (
-                        <StickyNote className="h-3 w-3 shrink-0 text-warning" aria-label="Has note" />
+                        <StickyNote
+                          className="h-3 w-3 shrink-0 text-warning"
+                          aria-label="Has note"
+                        />
                       )}
                     </div>
                     {tags.length > 0 && (

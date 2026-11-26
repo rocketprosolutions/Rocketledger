@@ -6,14 +6,8 @@ import type { LedgerEntry } from "@/lib/finance/ledger";
 import type { InlineField } from "@/components/finance/LedgerInlineTypes";
 
 export function useLedgerInlineEdit() {
-  const {
-    state,
-    updateIncome,
-    updateExpense,
-    updateBill,
-    updateTransfer,
-    updateRefund,
-  } = useFinance();
+  const { state, updateIncome, updateExpense, updateBill, updateTransfer, updateRefund } =
+    useFinance();
 
   return (entry: LedgerEntry, field: InlineField, value: string | number) => {
     const amt = typeof value === "number" ? value : Math.round((parseFloat(value) || 0) * 100);
@@ -25,7 +19,8 @@ export function useLedgerInlineEdit() {
             grossAmount:
               field === "amount" ? amt + rec.taxesWithheld + rec.otherDeductions : rec.grossAmount,
             expectedDate: field === "date" ? String(value) : rec.expectedDate,
-            actualDate: field === "date" && rec.status === "received" ? String(value) : rec.actualDate,
+            actualDate:
+              field === "date" && rec.status === "received" ? String(value) : rec.actualDate,
             source: field === "description" ? String(value) : rec.source,
           });
           toast.success("Income updated");
