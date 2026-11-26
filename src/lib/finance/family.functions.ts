@@ -52,7 +52,7 @@ export const resolveMembership = createServerFn({ method: "GET" })
       .from("family_members")
       .select("owner_id, role, status")
       .eq("member_id", userId)
-        .maybeSingle();
+      .maybeSingle();
 
     if (memberRow && memberRow.status === "active") {
       return {

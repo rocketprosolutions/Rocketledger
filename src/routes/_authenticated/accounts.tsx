@@ -140,7 +140,12 @@ function AccountsPage() {
       </div>
 
       <div className="mt-4 mb-4">
-        <Button variant="outline" size="sm" onClick={() => setTransferOpen(true)} disabled={!canEdit}>
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={() => setTransferOpen(true)}
+          disabled={!canEdit}
+        >
           <ArrowLeftRight className="h-4 w-4" /> Transfer Money
         </Button>
       </div>

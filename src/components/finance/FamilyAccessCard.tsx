@@ -38,7 +38,10 @@ export function FamilyAccessCard() {
   // Only owners can manage family access.
   if (membership?.role !== "owner") {
     return (
-      <SectionCard title="Family Access" action={<Users className="h-4 w-4 text-muted-foreground" />}>
+      <SectionCard
+        title="Family Access"
+        action={<Users className="h-4 w-4 text-muted-foreground" />}
+      >
         <div className="space-y-2 text-sm text-muted-foreground">
           <p>
             You are viewing this account as a family member
@@ -74,7 +77,9 @@ export function FamilyAccessCard() {
       const m = (await inviteFn({ data: { email: email.trim(), role } })) as FamilyMemberDTO;
       setMembers((prev) => (prev ? [m, ...prev] : [m]));
       setEmail("");
-      toast.success(`Invitation sent to ${m.email}. They'll be linked when they sign up with that email.`);
+      toast.success(
+        `Invitation sent to ${m.email}. They'll be linked when they sign up with that email.`,
+      );
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Invite failed");
     } finally {
@@ -170,7 +175,11 @@ export function FamilyAccessCard() {
                             : "bg-destructive/15 text-destructive"
                       }
                     >
-                      {m.status === "active" ? "Active" : m.status === "pending" ? "Pending" : "Revoked"}
+                      {m.status === "active"
+                        ? "Active"
+                        : m.status === "pending"
+                          ? "Pending"
+                          : "Revoked"}
                     </Badge>
                   </div>
                   <div className="mt-0.5 flex items-center gap-1 text-xs text-muted-foreground">

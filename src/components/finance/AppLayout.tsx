@@ -195,7 +195,10 @@ export function AppLayout({
             <Eye className="h-3.5 w-3.5 shrink-0" />
             <span className="truncate">
               You're viewing this shared account as a family member
-              {membership.access === "viewer" ? " — read-only mode (add, edit, and delete are disabled)" : " with full edit access"}.
+              {membership.access === "viewer"
+                ? " — read-only mode (add, edit, and delete are disabled)"
+                : " with full edit access"}
+              .
             </span>
           </div>
         )}

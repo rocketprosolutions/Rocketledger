@@ -20,6 +20,8 @@ import {
   Columns3,
   SlidersHorizontal,
   CalendarDays,
+  Trash2,
+  X,
 } from "lucide-react";
 import { useFinance } from "@/lib/finance/store";
 import { money, todayISO } from "@/lib/finance/money";
@@ -78,7 +80,10 @@ import {
   DEFAULT_COLUMNS,
   VIEW_MODES,
   TYPE_BADGE,
+  sortEntries,
   type ViewMode,
+  type SortField,
+  type SortDir,
   type ColumnToggles,
 } from "@/components/finance/LedgerViews";
 
@@ -94,7 +99,8 @@ export const Route = createFileRoute("/_authenticated/ledger")({
       { property: "og:title", content: "Transaction Ledger — RocketLedger" },
       {
         property: "og:description",
-        content: "Unified transaction log with a confirm-to-balance running balance.",
+        content:
+          "Unified transaction log with sorting, bulk actions, and a confirm-to-balance running balance.",
       },
     ],
   }),
@@ -118,7 +124,18 @@ const TYPE_OPTIONS: LedgerType[] = [
 ];
 
 function LedgerPage() {
-  const { state, setState } = useFinance();
+  const {
+    state,
+    setState,
+    deleteIncome,
+    deleteExpense,
+    deleteBill,
+    deleteTransfer,
+    deleteDebtPayment,
+    deleteSavingsContribution,
+    deleteTaxPayment,
+    deleteRefund,
+  } = useFinance();
   const today = todayISO();
   const [account, setAccount] = useState<string>("all");
   const [types, setTypes] = useState<LedgerType[]>([]);
@@ -128,6 +145,9 @@ function LedgerPage() {
   const [to, setTo] = useState("");
   const [view, setView] = useState<ViewMode>("detail");
   const [columns, setColumns] = useState<ColumnToggles>(DEFAULT_COLUMNS);
+  const [sortField, setSortField] = useState<SortField>("date");
+  const [sortDir, setSortDir] = useState<SortDir>("asc");
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
 
   const [addIncome, setAddIncome] = useState(false);
   const [addExpense, setAddExpense] = useState(false);
@@ -153,20 +173,57 @@ function LedgerPage() {
     if (to) filters.to = to;
     return filterLedger(allEntries, filters);
   }, [allEntries, account, types, confirmFilter, search, from, to]);
+  const sorted = useMemo(
+    () => sortEntries(filtered, sortField, sortDir),
+    [filtered, sortField, sortDir],
+  );
   const summary = useMemo(() => ledgerSummary(filtered), [filtered]);
 
   const confirmedCount = useMemo(() => filtered.filter((e) => e.confirmed).length, [filtered]);
   const runningBalance = useMemo(() => {
-    for (let i = filtered.length - 1; i >= 0; i--) {
-      const e = filtered[i];
-      const nb = e?.netRunningBalance;
+    for (let i = allEntries.length - 1; i >= 0; i--) {
+      const nb = allEntries[i]?.netRunningBalance;
       if (nb !== null && nb !== undefined) return nb;
     }
     return 0;
-  }, [filtered]);
+  }, [allEntries]);
 
   const toggleType = (t: LedgerType) =>
     setTypes((prev) => (prev.includes(t) ? prev.filter((x) => x !== t) : [...prev, t]));
+
+  const onSort = (field: SortField) => {
+    if (sortField === field) {
+      setSortDir((d) => (d === "asc" ? "desc" : "asc"));
+    } else {
+      setSortField(field);
+      setSortDir("asc");
+    }
+  };
+
+  const onToggleSelect = (id: string) => {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
+
+  const onSelectAllVisible = () => {
+    setSelectedIds((prev) => {
+      const allVisible = sorted.length > 0 && sorted.every((e) => prev.has(e.id));
+      if (allVisible) {
+        const next = new Set(prev);
+        for (const e of sorted) next.delete(e.id);
+        return next;
+      }
+      const next = new Set(prev);
+      for (const e of sorted) next.add(e.id);
+      return next;
+    });
+  };
+
+  const clearSelection = () => setSelectedIds(new Set());
 
   const onConfirm = (id: string) => {
     setState((s) => confirmEntry(s, id));
@@ -190,6 +247,56 @@ function LedgerPage() {
     toast("Reset all confirmations.");
   };
 
+  const bulkConfirm = () => {
+    setState((s) => confirmAll(s, [...selectedIds]));
+    toast.success(`Confirmed ${selectedIds.size} transactions.`);
+    clearSelection();
+  };
+
+  const bulkDelete = () => {
+    if (
+      !confirm(
+        `Delete ${selectedIds.size} selected transaction${selectedIds.size === 1 ? "" : "s"}? This cannot be undone.`,
+      )
+    )
+      return;
+    const deleted = new Set<string>();
+    for (const id of selectedIds) {
+      const entry = allEntries.find((e) => e.id === id);
+      if (!entry || deleted.has(entry.refId)) continue;
+      deleted.add(entry.refId);
+      switch (entry.type) {
+        case "income":
+          deleteIncome(entry.refId);
+          break;
+        case "expense":
+          deleteExpense(entry.refId);
+          break;
+        case "bill":
+          deleteBill(entry.refId);
+          break;
+        case "transfer-out":
+        case "transfer-in":
+          deleteTransfer(entry.refId);
+          break;
+        case "debt-payment":
+          deleteDebtPayment(entry.refId);
+          break;
+        case "savings":
+          deleteSavingsContribution(entry.refId);
+          break;
+        case "tax":
+          deleteTaxPayment(entry.refId);
+          break;
+        case "refund":
+          deleteRefund(entry.refId);
+          break;
+      }
+    }
+    toast.success(`${deleted.size} transaction${deleted.size === 1 ? "" : "s"} deleted`);
+    clearSelection();
+  };
+
   const exportCsv = () => {
     const rows = [
       [
@@ -203,7 +310,7 @@ function LedgerPage() {
         "Confirmed",
         "Running Balance",
       ],
-      ...filtered.map((e) => [
+      ...sorted.map((e) => [
         e.date,
         ledgerTypeLabel(e.type),
         e.description,
@@ -245,6 +352,8 @@ function LedgerPage() {
     onNote: setNoteEntry,
     noteFor: (id: string) => getLedgerNote(state, id),
     tagsFor: (id: string) => getLedgerTags(state, id),
+    selectedIds,
+    onToggleSelect,
   };
 
   return (
@@ -308,6 +417,22 @@ function LedgerPage() {
         />
       </div>
 
+      {selectedIds.size > 0 && (
+        <div className="sticky top-[4.5rem] z-20 mt-4 flex flex-wrap items-center gap-3 rounded-lg border border-primary/30 bg-primary/5 px-4 py-2.5 backdrop-blur">
+          <span className="text-sm font-medium text-primary">{selectedIds.size} selected</span>
+          <div className="flex-1" />
+          <Button size="sm" onClick={bulkConfirm}>
+            <CheckCheck className="h-4 w-4" /> Confirm selected
+          </Button>
+          <Button size="sm" variant="destructive" onClick={bulkDelete}>
+            <Trash2 className="h-4 w-4" /> Delete selected
+          </Button>
+          <Button size="sm" variant="ghost" onClick={clearSelection}>
+            <X className="h-4 w-4" /> Clear
+          </Button>
+        </div>
+      )}
+
       <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-1 rounded-lg border border-border p-1">
           {VIEW_MODES.map((m) => (
@@ -353,7 +478,7 @@ function LedgerPage() {
             <Button variant="outline" size="sm" onClick={reset}>
               Reset
             </Button>
-            <Button variant="outline" size="sm" onClick={exportCsv} disabled={!filtered.length}>
+            <Button variant="outline" size="sm" onClick={exportCsv} disabled={!sorted.length}>
               <Download className="h-4 w-4" /> CSV
             </Button>
           </div>
@@ -491,26 +616,38 @@ function LedgerPage() {
                 ))}
               </DropdownMenuContent>
             </DropdownMenu>
+            <span className="ml-auto text-xs text-muted-foreground">
+              Click a column header to sort
+            </span>
           </div>
         )}
       </SectionCard>
 
       <div className="mt-4">
         <SectionCard
-          title={`Ledger (${filtered.length})`}
+          title={`Ledger (${sorted.length})`}
           action={
             <Button size="sm" variant="ghost" onClick={() => setFrom(today)} title="Jump to today">
               <CalendarDays className="h-4 w-4" /> Today
             </Button>
           }
         >
-          {filtered.length ? (
+          {sorted.length ? (
             view === "grouped" ? (
-              <GroupedView entries={filtered} today={today} {...rowHandlers} />
+              <GroupedView entries={sorted} today={today} {...rowHandlers} />
             ) : view === "compact" ? (
-              <CompactView entries={filtered} today={today} {...rowHandlers} />
+              <CompactView entries={sorted} today={today} {...rowHandlers} />
             ) : (
-              <DetailView entries={filtered} columns={columns} today={today} {...rowHandlers} />
+              <DetailView
+                entries={sorted}
+                columns={columns}
+                today={today}
+                sortField={sortField}
+                sortDir={sortDir}
+                onSort={onSort}
+                onSelectAll={onSelectAllVisible}
+                {...rowHandlers}
+              />
             )
           ) : (
             <EmptyState

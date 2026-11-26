@@ -1,8 +1,17 @@
-// Ledger presentation components: a confirm toggle + three view modes
-// (detailed table, compact register, grouped-by-day). Shared with the
-// ledger route to keep the route module lean.
+// Ledger presentation components: sortable headers, multi-select, and three
+// view modes (detailed table, compact register, grouped-by-day). Shared with
+// the ledger route to keep the route module lean.
 import { useMemo } from "react";
-import { Pencil, Check, CalendarDays, Rows3, LayoutGrid, StickyNote } from "lucide-react";
+import {
+  Pencil,
+  Check,
+  CalendarDays,
+  Rows3,
+  LayoutGrid,
+  StickyNote,
+  ChevronUp,
+  ChevronDown,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { money, shortDate } from "@/lib/finance/money";
@@ -10,6 +19,9 @@ import { ledgerTypeLabel, type LedgerType, type LedgerEntry } from "@/lib/financ
 import { LedgerTags } from "@/components/finance/LedgerNoteTagDialog";
 
 export type ViewMode = "detail" | "compact" | "grouped";
+export type SortField =
+  "date" | "type" | "description" | "category" | "account" | "amount" | "balance";
+export type SortDir = "asc" | "desc";
 
 export interface ColumnToggles {
   date: boolean;
@@ -55,6 +67,43 @@ export const TYPE_BADGE: Record<LedgerType, string> = {
   opening: "bg-muted text-muted-foreground",
 };
 
+/** Sort entries by a field. Running balances were already computed in
+ *  chronological order, so they remain correct after reordering. */
+export function sortEntries(entries: LedgerEntry[], field: SortField, dir: SortDir): LedgerEntry[] {
+  const sign = dir === "asc" ? 1 : -1;
+  return [...entries].sort((a, b) => {
+    let cmp = 0;
+    switch (field) {
+      case "date":
+        cmp = a.date.localeCompare(b.date) || a.id.localeCompare(b.id);
+        break;
+      case "type":
+        cmp = a.type.localeCompare(b.type) || a.date.localeCompare(b.date);
+        break;
+      case "description":
+        cmp = a.description.localeCompare(b.description) || a.date.localeCompare(b.date);
+        break;
+      case "category":
+        cmp = a.category.localeCompare(b.category) || a.date.localeCompare(b.date);
+        break;
+      case "account":
+        cmp =
+          (a.accountName ?? "").localeCompare(b.accountName ?? "") || a.date.localeCompare(b.date);
+        break;
+      case "amount":
+        cmp = a.amount - b.amount || a.date.localeCompare(b.date);
+        break;
+      case "balance":
+        cmp =
+          (a.netRunningBalance ?? 0) - (b.netRunningBalance ?? 0) || a.date.localeCompare(b.date);
+        break;
+      default:
+        cmp = a.date.localeCompare(b.date);
+    }
+    return cmp * sign;
+  });
+}
+
 interface RowHandlers {
   onConfirm: (id: string) => void;
   onUnconfirm: (id: string) => void;
@@ -62,6 +111,29 @@ interface RowHandlers {
   onNote: (e: LedgerEntry) => void;
   noteFor: (id: string) => string;
   tagsFor: (id: string) => string[];
+  selectedIds: Set<string>;
+  onToggleSelect: (id: string) => void;
+}
+
+function SelectCheckbox({
+  checked,
+  onChange,
+  "aria-label": ariaLabel,
+}: {
+  checked: boolean;
+  onChange: () => void;
+  "aria-label"?: string;
+}) {
+  return (
+    <input
+      type="checkbox"
+      checked={checked}
+      onChange={onChange}
+      onClick={(e) => e.stopPropagation()}
+      aria-label={ariaLabel}
+      className="h-4 w-4 shrink-0 cursor-pointer rounded border-border accent-primary"
+    />
+  );
 }
 
 export function ConfirmButton({
@@ -95,6 +167,38 @@ export function ConfirmButton({
   );
 }
 
+function SortHeader({
+  field,
+  label,
+  current,
+  dir,
+  onSort,
+  align = "left",
+}: {
+  field: SortField;
+  label: string;
+  current: SortField;
+  dir: SortDir;
+  onSort: (f: SortField) => void;
+  align?: "left" | "right";
+}) {
+  const active = current === field;
+  return (
+    <th className={`px-2 py-2 ${align === "right" ? "text-right" : "text-left"}`}>
+      <button
+        onClick={() => onSort(field)}
+        className={`inline-flex items-center gap-0.5 text-xs font-medium uppercase tracking-wide transition-colors hover:text-foreground ${
+          active ? "text-foreground" : "text-muted-foreground"
+        } ${align === "right" ? "flex-row-reverse" : ""}`}
+      >
+        {label}
+        {active &&
+          (dir === "asc" ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />)}
+      </button>
+    </th>
+  );
+}
+
 export function DetailView({
   entries,
   columns,
@@ -105,47 +209,131 @@ export function DetailView({
   onNote,
   noteFor,
   tagsFor,
-}: RowHandlers & { entries: LedgerEntry[]; columns: ColumnToggles; today?: string }) {
+  selectedIds,
+  onToggleSelect,
+  sortField,
+  sortDir,
+  onSort,
+  onSelectAll,
+}: RowHandlers & {
+  entries: LedgerEntry[];
+  columns: ColumnToggles;
+  today?: string;
+  sortField: SortField;
+  sortDir: SortDir;
+  onSort: (f: SortField) => void;
+  onSelectAll: () => void;
+}) {
+  const allSelected = entries.length > 0 && entries.every((e) => selectedIds.has(e.id));
   return (
     <div className="-mx-2 overflow-x-auto sm:mx-0">
       <table className="w-full min-w-[640px] text-sm">
         <thead>
           <tr className="border-b border-border text-left text-xs uppercase tracking-wide text-muted-foreground">
-            <th className="w-8 px-2 py-2 font-medium" />
-            {columns.date && <th className="px-2 py-2 font-medium">Date</th>}
-            {columns.type && <th className="px-2 py-2 font-medium">Type</th>}
-            {columns.description && <th className="px-2 py-2 font-medium">Description</th>}
-            {columns.category && <th className="px-2 py-2 font-medium">Category</th>}
-            {columns.account && <th className="px-2 py-2 font-medium">Account</th>}
-            {columns.in && <th className="px-2 py-2 text-right font-medium">In</th>}
-            {columns.out && <th className="px-2 py-2 text-right font-medium">Out</th>}
-            {columns.balance && (
-              <th className="px-2 py-2 text-right font-medium">Running Balance</th>
+            <th className="w-8 px-2 py-2">
+              <SelectCheckbox
+                checked={allSelected}
+                onChange={onSelectAll}
+                aria-label="Select all"
+              />
+            </th>
+            <th className="w-8 px-2 py-2" />
+            <SortHeader
+              field="date"
+              label="Date"
+              current={sortField}
+              dir={sortDir}
+              onSort={onSort}
+            />
+            <SortHeader
+              field="type"
+              label="Type"
+              current={sortField}
+              dir={sortDir}
+              onSort={onSort}
+            />
+            <SortHeader
+              field="description"
+              label="Description"
+              current={sortField}
+              dir={sortDir}
+              onSort={onSort}
+            />
+            <SortHeader
+              field="category"
+              label="Category"
+              current={sortField}
+              dir={sortDir}
+              onSort={onSort}
+            />
+            <SortHeader
+              field="account"
+              label="Account"
+              current={sortField}
+              dir={sortDir}
+              onSort={onSort}
+            />
+            <SortHeader
+              field="amount"
+              label="In"
+              current={sortField}
+              dir={sortDir}
+              onSort={onSort}
+              align="right"
+            />
+            <SortHeader
+              field="amount"
+              label="Out"
+              current={sortField}
+              dir={sortDir}
+              onSort={onSort}
+              align="right"
+            />
+            <SortHeader
+              field="balance"
+              label="Running Balance"
+              current={sortField}
+              dir={sortDir}
+              onSort={onSort}
+              align="right"
+            />
+            {columns.actual && (
+              <SortHeader
+                field="balance"
+                label="Actual Bal."
+                current={sortField}
+                dir={sortDir}
+                onSort={onSort}
+                align="right"
+              />
             )}
-            {columns.actual && <th className="px-2 py-2 text-right font-medium">Actual Bal.</th>}
             {columns.actual && <th className="px-2 py-2 text-right font-medium">Diff</th>}
             <th className="px-2 py-2 text-right font-medium">Actions</th>
           </tr>
         </thead>
         <tbody>
-          {entries.map((e) => {
+          {entries.map((e, i) => {
             const scheduled = e.settled === false;
             const isToday = !!today && e.date === today;
             const tags = tagsFor(e.id);
             const note = noteFor(e.id);
+            const selected = selectedIds.has(e.id);
             return (
               <tr
                 key={e.id}
                 className={`border-b border-border/60 last:border-0 ${
-                  e.confirmed ? "" : "opacity-60"
-                } ${
-                  isToday
-                    ? "bg-primary/10 ring-1 ring-inset ring-primary/30"
-                    : scheduled
-                      ? "bg-muted/30"
-                      : ""
-                }`}
+                  selected ? "bg-primary/10" : i % 2 === 0 ? "bg-muted/20" : ""
+                } ${e.confirmed ? "" : "opacity-60"} ${
+                  isToday ? "ring-1 ring-inset ring-primary/30" : ""
+                } ${isToday ? "bg-primary/10" : ""}`}
               >
+                <td className="px-2 py-2">
+                  <SelectCheckbox
+                    checked={selected}
+                    onChange={() => onToggleSelect(e.id)}
+                    aria-label={`Select ${e.description}`}
+                  />
+                </td>
                 <td className="px-2 py-2">
                   <ConfirmButton
                     confirmed={!!e.confirmed}
@@ -200,7 +388,7 @@ export function DetailView({
                   </td>
                 )}
                 {columns.balance && (
-                  <td className="whitespace-nowrap px-2 py-2 text-right tabular-nums font-medium text-foreground">
+                  <td className="whitespace-nowrap px-2 py-2 text-right font-medium tabular-nums text-foreground">
                     {e.netRunningBalance !== null && e.netRunningBalance !== undefined
                       ? money(e.netRunningBalance)
                       : "—"}
@@ -287,21 +475,29 @@ export function CompactView({
   onNote,
   noteFor,
   tagsFor,
+  selectedIds,
+  onToggleSelect,
 }: RowHandlers & { entries: LedgerEntry[]; today?: string }) {
   return (
     <div className="divide-y divide-border/60">
       {entries.map((e) => {
         const tags = tagsFor(e.id);
         const note = noteFor(e.id);
+        const selected = selectedIds.has(e.id);
         return (
           <div
             key={e.id}
             className={`flex items-center gap-2 rounded-md py-2 pl-2 -ml-2 ${
-              e.confirmed ? "" : "opacity-60"
-            } ${
+              selected ? "bg-primary/10" : ""
+            } ${e.confirmed ? "" : "opacity-60"} ${
               !!today && e.date === today ? "bg-primary/10 ring-1 ring-inset ring-primary/30" : ""
             }`}
           >
+            <SelectCheckbox
+              checked={selected}
+              onChange={() => onToggleSelect(e.id)}
+              aria-label={`Select ${e.description}`}
+            />
             <ConfirmButton
               confirmed={!!e.confirmed}
               onConfirm={() => onConfirm(e.id)}
@@ -365,6 +561,8 @@ export function GroupedView({
   onNote,
   noteFor,
   tagsFor,
+  selectedIds,
+  onToggleSelect,
 }: RowHandlers & { entries: LedgerEntry[]; today?: string }) {
   const byDay = useMemo(() => {
     const m = new Map<string, LedgerEntry[]>();
@@ -402,11 +600,19 @@ export function GroupedView({
               {dayEntries.map((e) => {
                 const tags = tagsFor(e.id);
                 const note = noteFor(e.id);
+                const selected = selectedIds.has(e.id);
                 return (
                   <div
                     key={e.id}
-                    className={`flex items-center gap-2 py-2 ${e.confirmed ? "" : "opacity-60"}`}
+                    className={`flex items-center gap-2 py-2 ${
+                      selected ? "bg-primary/10" : ""
+                    } ${e.confirmed ? "" : "opacity-60"}`}
                   >
+                    <SelectCheckbox
+                      checked={selected}
+                      onChange={() => onToggleSelect(e.id)}
+                      aria-label={`Select ${e.description}`}
+                    />
                     <ConfirmButton
                       confirmed={!!e.confirmed}
                       onConfirm={() => onConfirm(e.id)}
