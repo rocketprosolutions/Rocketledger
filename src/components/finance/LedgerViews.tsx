@@ -25,7 +25,7 @@ export type { InlineField };
 
 export type ViewMode = "detail" | "compact" | "grouped";
 export type SortField =
-  "date" | "type" | "description" | "category" | "account" | "amount" | "balance";
+  "date" | "type" | "description" | "category" | "account" | "amount" | "balance" | "projected";
 export type SortDir = "asc" | "desc";
 
 export interface ColumnToggles {
@@ -37,6 +37,7 @@ export interface ColumnToggles {
   in: boolean;
   out: boolean;
   balance: boolean;
+  projected: boolean;
   actual: boolean;
 }
 
@@ -49,6 +50,7 @@ export const DEFAULT_COLUMNS: ColumnToggles = {
   in: true,
   out: true,
   balance: true,
+  projected: true,
   actual: false,
 };
 

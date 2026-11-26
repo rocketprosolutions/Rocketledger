@@ -154,6 +154,16 @@ export function DetailView({
               onSort={onSort}
               align="right"
             />
+            {columns.projected && (
+              <SortHeader
+                field="projected"
+                label="Projected"
+                current={sortField}
+                dir={sortDir}
+                onSort={onSort}
+                align="right"
+              />
+            )}
             {columns.actual && (
               <SortHeader
                 field="balance"
@@ -297,6 +307,17 @@ export function DetailView({
                   >
                     {e.netRunningBalance !== null && e.netRunningBalance !== undefined
                       ? money(e.netRunningBalance)
+                      : "—"}
+                  </td>
+                )}
+                {columns.projected && (
+                  <td
+                    className={`whitespace-nowrap px-2 py-2 text-right tabular-nums ${
+                      (e.projectedBalance ?? 0) < 0 ? "text-destructive" : "text-muted-foreground"
+                    }`}
+                  >
+                    {e.projectedBalance !== null && e.projectedBalance !== undefined
+                      ? money(e.projectedBalance)
                       : "—"}
                   </td>
                 )}

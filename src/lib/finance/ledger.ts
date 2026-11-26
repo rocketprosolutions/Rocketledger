@@ -37,6 +37,7 @@ export interface LedgerEntry {
   refId: string; // id of the source record
   runningBalance: number | null; // per-account running balance (filled when replayed)
   netRunningBalance?: number | null; // cumulative net balance across all confirmed entries
+  projectedBalance?: number | null; // cumulative balance including ALL entries (confirmed + unconfirmed) — forward-looking
   actualBalance?: number | null; // the real account currentBalance (for reconciliation diff)
   settled?: boolean; // false for scheduled (unpaid) bills / expected income — shown but not counted in balances/totals
   confirmed?: boolean; // true when the user has confirmed this row (only confirmed rows move the running balance)
@@ -305,6 +306,17 @@ export function buildLedger(state: FinanceState): LedgerEntry[] {
   return entries;
 }
 
+/** Intended delta for an entry as if it were confirmed and settled — used for
+ *  the forward-looking projected balance. Scheduled entries (expected income,
+ *  unpaid bills) carry `delta: 0` in the ledger; their intended effect is
+ *  ±amount based on type. */
+function projectedDelta(e: LedgerEntry): number {
+  if (e.delta !== 0) return e.delta;
+  if (e.type === "income") return e.amount;
+  if (e.type === "bill") return -e.amount;
+  return 0;
+}
+
 /**
  * Replay the ledger to compute running balances.
  *
@@ -317,6 +329,11 @@ export function buildLedger(state: FinanceState): LedgerEntry[] {
  * running balance. Opening-balance rows are auto-confirmed (they seed a real
  * balance). Scheduled (unsettled) rows are excluded from the balance entirely.
  *
+ * Projected balance: a forward-looking total that includes EVERY entry
+ * (confirmed + unconfirmed) as if all were settled — so the user can preview
+ * what their balance WILL be once pending transactions clear. Expected income
+ * adds its net; unpaid bills subtract their amount.
+ *
  * Entries with no accountId (debt/tax payments debiting the default checking
  * account) are attributed to the first active checking account if one exists.
  */
@@ -326,6 +343,7 @@ export function withRunningBalances(state: FinanceState, entries: LedgerEntry[])
   const confirmedSet = new Set(state.confirmedLedgerIds ?? []);
   const isConfirmed = (id: string) => id.startsWith("opening-") || confirmedSet.has(id);
   let net = 0;
+  let projected = 0;
 
   return entries.map((e) => {
     let accId = e.accountId;
@@ -348,6 +366,10 @@ export function withRunningBalances(state: FinanceState, entries: LedgerEntry[])
     } else if (confirmed && e.type === "opening") {
       net += e.delta;
     }
+    // Projected balance: ALL entries as if confirmed (forward-looking).
+    if (e.type !== "adjustment") {
+      projected += projectedDelta(e);
+    }
     // Actual balance: the real currentBalance of the linked account, for
     // reconciliation comparison against the computed running balance.
     const actual = accId
@@ -358,6 +380,7 @@ export function withRunningBalances(state: FinanceState, entries: LedgerEntry[])
       confirmed,
       runningBalance: perAcct,
       netRunningBalance: net,
+      projectedBalance: projected,
       actualBalance: actual,
       accountId: accId ?? e.accountId,
       accountName: e.accountName ?? (accId ? accountName(state, accId) : null),

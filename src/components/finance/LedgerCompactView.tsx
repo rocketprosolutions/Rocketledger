@@ -2,7 +2,7 @@
 import { Pencil, StickyNote } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { shortDate } from "@/lib/finance/money";
+import { money, shortDate } from "@/lib/finance/money";
 import { ledgerTypeLabel } from "@/lib/finance/ledger";
 import { LedgerTags } from "@/components/finance/LedgerNoteTagDialog";
 import * as LedgerShared from "@/components/finance/LedgerShared";
@@ -81,6 +81,11 @@ export function CompactView({
             </div>
             <div className="shrink-0 text-right tabular-nums">
               <LedgerShared.AmountCell e={e} />
+              {e.projectedBalance !== null && e.projectedBalance !== undefined && (
+                <div className="text-[10px] text-muted-foreground">
+                  Proj {money(e.projectedBalance)}
+                </div>
+              )}
             </div>
             <Button
               size="icon"

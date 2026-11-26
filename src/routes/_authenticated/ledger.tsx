@@ -49,6 +49,7 @@ import { useLedgerInlineEdit } from "@/components/finance/useLedgerInlineEdit";
 import { LedgerSparkline } from "@/components/finance/LedgerSparkline";
 import { LedgerQuickFilters } from "@/components/finance/LedgerQuickFilters";
 import { StatCard, SectionCard, EmptyState } from "@/components/finance/widgets";
+import { LedgerSummarySection } from "@/components/finance/LedgerSummaryCards";
 import { getLedgerNote, getLedgerTags } from "@/lib/finance/ledger-notes";
 import {
   QuickAddIncome,
@@ -202,15 +203,6 @@ function LedgerPage() {
     [filtered, sortField, sortDir],
   );
   const summary = useMemo(() => ledgerSummary(filtered), [filtered]);
-
-  const confirmedCount = useMemo(() => filtered.filter((e) => e.confirmed).length, [filtered]);
-  const runningBalance = useMemo(() => {
-    for (let i = allEntries.length - 1; i >= 0; i--) {
-      const nb = allEntries[i]?.netRunningBalance;
-      if (nb !== null && nb !== undefined) return nb;
-    }
-    return 0;
-  }, [allEntries]);
 
   const toggleType = (t: LedgerType) =>
     setTypes((prev) => (prev.includes(t) ? prev.filter((x) => x !== t) : [...prev, t]));
@@ -418,33 +410,12 @@ function LedgerPage() {
       <QuickAddGoal open={addGoal} onOpenChange={setAddGoal} />
       <RefundDialog open={addRefund} onOpenChange={setAddRefund} />
 
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <StatCard
-          label="Confirmed Balance"
-          value={money(runningBalance)}
-          tone={runningBalance >= 0 ? "positive" : "negative"}
-          icon={<BookOpen className="h-5 w-5" />}
-          sub={`${confirmedCount} of ${filtered.length} confirmed`}
-        />
-        <StatCard
-          label="Total Inflow"
-          value={money(summary.totalIn)}
-          tone="positive"
-          icon={<ArrowDownToLine className="h-5 w-5" />}
-        />
-        <StatCard
-          label="Total Outflow"
-          value={money(summary.totalOut)}
-          tone="negative"
-          icon={<ArrowUpFromLine className="h-5 w-5" />}
-        />
-        <StatCard
-          label="Net Movement"
-          value={money(summary.net)}
-          tone={summary.net >= 0 ? "positive" : "negative"}
-          icon={<BookOpen className="h-5 w-5" />}
-        />
-      </div>
+      <LedgerSummarySection
+        allEntries={allEntries}
+        summary={summary}
+        confirmedCount={filtered.filter((e) => e.confirmed).length}
+        total={filtered.length}
+      />
 
       {selectedIds.size > 0 && (
         <div className="sticky top-[4.5rem] z-20 mt-4 flex flex-wrap items-center gap-3 rounded-lg border border-primary/30 bg-primary/5 px-4 py-2.5 backdrop-blur">
@@ -638,9 +609,11 @@ function LedgerPage() {
                         ? "Out"
                         : k === "balance"
                           ? "Running balance"
-                          : k === "actual"
-                            ? "Actual balance + diff"
-                            : k}
+                          : k === "projected"
+                            ? "Projected balance"
+                            : k === "actual"
+                              ? "Actual balance + diff"
+                              : k}
                   </DropdownMenuItem>
                 ))}
               </DropdownMenuContent>
