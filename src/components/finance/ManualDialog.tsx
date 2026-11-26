@@ -154,7 +154,8 @@ const SECTIONS: ManualSection[] = [
 
 export function ManualDialog({ open, setOpen }: { open: boolean; setOpen: (v: boolean) => void }) {
   const [active, setActive] = useState<string>("getting-started");
-  const section = SECTIONS.find((s) => s.id === active) ?? SECTIONS[0]!;
+  const section = SECTIONS.find((s) => s.id === active) ?? SECTIONS[0];
+  if (!section) return null;
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
