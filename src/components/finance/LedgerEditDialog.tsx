@@ -86,6 +86,17 @@ function LedgerEditForm({ entry, onClose }: { entry: LedgerEntry; onClose: () =>
         ? (state.bills.find((b) => b.id === entry.refId)?.frequency ?? "monthly")
         : "monthly",
   );
+  // Date Paid override — for bills this maps to bill.paidDate (marks the bill
+  // paid on that date and syncs to the ledger as confirmed). For income, it
+  // maps to actualDate when status is "received". Leave blank to keep the
+  // confirm-date behavior.
+  const [paidDate, setPaidDate] = useState<string>(
+    entry.type === "bill"
+      ? (state.bills.find((b) => b.id === entry.refId)?.paidDate ?? "")
+      : entry.type === "income"
+        ? (state.income.find((i) => i.id === entry.refId)?.actualDate ?? "")
+        : "",
+  );
 
   const editable =
     entry.type !== "opening" &&
@@ -105,14 +116,17 @@ function LedgerEditForm({ entry, onClose }: { entry: LedgerEntry; onClose: () =>
       case "income": {
         const rec = state.income.find((i) => i.id === entry.refId);
         if (!rec) break;
+        // A Date Paid entered here overrides the confirm date: it marks the
+        // income as received on that date. Clearing it reverts to expected.
+        const willBeReceived = !!paidDate;
         updateIncome(rec.id, {
           grossAmount: amt + rec.taxesWithheld + rec.otherDeductions,
           expectedDate: date,
           accountId,
-          status: incomeStatus,
+          status: willBeReceived ? "received" : incomeStatus,
           // The ledger shows actualDate for received income and expectedDate
           // otherwise, so update whichever one the row is keyed on.
-          actualDate: incomeStatus === "received" ? date : null,
+          actualDate: willBeReceived ? paidDate : null,
           frequency,
           source: description || rec.source,
         });
@@ -136,11 +150,17 @@ function LedgerEditForm({ entry, onClose }: { entry: LedgerEntry; onClose: () =>
         // Ledger bill entries are keyed to the bill id (refId).
         const bill = state.bills.find((b) => b.id === entry.refId);
         if (bill) {
+          // A Date Paid entered here overrides the confirm date: it marks the
+          // bill paid on that date and syncs to the ledger as confirmed
+          // (debits the account, records a BillPayment). Clearing it reverts
+          // the bill to upcoming.
           updateBill(bill.id, {
             amountDue: amt,
             dueDate: date,
             accountId,
             name: description || bill.name,
+            status: paidDate ? "paid" : "upcoming",
+            paidDate: paidDate || null,
           });
           toast.success("Bill updated");
         }
@@ -335,6 +355,17 @@ function LedgerEditForm({ entry, onClose }: { entry: LedgerEntry; onClose: () =>
                     </SelectContent>
                   </Select>
                 </div>
+              </div>
+            )}
+            {(entry.type === "bill" || entry.type === "income") && (
+              <div className="space-y-1.5">
+                <Label className="text-xs font-medium">Date Paid (optional)</Label>
+                <Input type="date" value={paidDate} onChange={(e) => setPaidDate(e.target.value)} />
+                <p className="text-xs text-muted-foreground">
+                  {entry.type === "bill"
+                    ? "Set to mark this bill as paid on a specific date — it syncs to the ledger as confirmed. Leave blank if not yet paid; the ledger confirm date will be used instead."
+                    : "Set to mark this income as received on a specific date. Leave blank to keep it expected; the ledger confirm date will be used instead."}
+                </p>
               </div>
             )}
             {(entry.type === "transfer-out" || entry.type === "transfer-in") && (
