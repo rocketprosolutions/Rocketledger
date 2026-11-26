@@ -45,6 +45,9 @@ import { LedgerEditDialog } from "@/components/finance/LedgerEditDialog";
 import { LedgerNoteTagDialog } from "@/components/finance/LedgerNoteTagDialog";
 import { RefundDialog } from "@/components/finance/RefundDialog";
 import { ReconcileLedgerDialog } from "@/components/finance/ReconcileLedgerDialog";
+import { useLedgerInlineEdit } from "@/components/finance/useLedgerInlineEdit";
+import { LedgerSparkline } from "@/components/finance/LedgerSparkline";
+import { LedgerQuickFilters } from "@/components/finance/LedgerQuickFilters";
 import { StatCard, SectionCard, EmptyState } from "@/components/finance/widgets";
 import { getLedgerNote, getLedgerTags } from "@/lib/finance/ledger-notes";
 import {
@@ -73,9 +76,6 @@ import {
   DropdownMenuSeparator,
 } from "@/components/ui/dropdown-menu";
 import {
-  DetailView,
-  CompactView,
-  GroupedView,
   ConfirmButton,
   DEFAULT_COLUMNS,
   VIEW_MODES,
@@ -86,6 +86,10 @@ import {
   type SortDir,
   type ColumnToggles,
 } from "@/components/finance/LedgerViews";
+import { DetailView } from "@/components/finance/LedgerDetailView";
+import { CompactView } from "@/components/finance/LedgerCompactView";
+import { GroupedView } from "@/components/finance/LedgerGroupedView";
+import type { InlineField } from "@/components/finance/LedgerInlineTypes";
 
 export const Route = createFileRoute("/_authenticated/ledger")({
   head: () => ({
@@ -160,8 +164,28 @@ function LedgerPage() {
 
   const [editingEntry, setEditingEntry] = useState<LedgerEntry | null>(null);
   const [noteEntry, setNoteEntry] = useState<LedgerEntry | null>(null);
+  const [focusedId, setFocusedId] = useState<string | null>(null);
+  const [quickFilter, setQuickFilter] = useState<string>("");
 
   const allEntries = useMemo(() => withRunningBalances(state, buildLedger(state)), [state]);
+  const quickFiltered = useMemo(() => {
+    let entries = allEntries;
+    const now = todayISO();
+    const monthStart = now.slice(0, 8) + "01";
+    const last7 = new Date();
+    last7.setDate(last7.getDate() - 7);
+    const last7Str = last7.toISOString().slice(0, 10);
+    if (quickFilter === "this-month") {
+      entries = entries.filter((e) => e.date >= monthStart && e.date <= now);
+    } else if (quickFilter === "last-7") {
+      entries = entries.filter((e) => e.date >= last7Str && e.date <= now);
+    } else if (quickFilter === "unconfirmed") {
+      entries = entries.filter((e) => !e.confirmed);
+    } else if (quickFilter === "overdue") {
+      entries = entries.filter((e) => e.type === "bill" && e.settled === false && e.date < now);
+    }
+    return entries;
+  }, [allEntries, quickFilter]);
   const filtered = useMemo(() => {
     const filters: Parameters<typeof filterLedger>[1] = {
       account,
@@ -171,8 +195,8 @@ function LedgerPage() {
     };
     if (from) filters.from = from;
     if (to) filters.to = to;
-    return filterLedger(allEntries, filters);
-  }, [allEntries, account, types, confirmFilter, search, from, to]);
+    return filterLedger(quickFiltered, filters);
+  }, [quickFiltered, account, types, confirmFilter, search, from, to]);
   const sorted = useMemo(
     () => sortEntries(filtered, sortField, sortDir),
     [filtered, sortField, sortDir],
@@ -345,15 +369,20 @@ function LedgerPage() {
     setTo("");
   };
 
+  const onInlineEdit = useLedgerInlineEdit();
+
   const rowHandlers = {
     onConfirm,
     onUnconfirm,
     onEdit: setEditingEntry,
     onNote: setNoteEntry,
+    onInlineEdit,
     noteFor: (id: string) => getLedgerNote(state, id),
     tagsFor: (id: string) => getLedgerTags(state, id),
     selectedIds,
     onToggleSelect,
+    focusedId,
+    onRowFocus: setFocusedId,
   };
 
   return (

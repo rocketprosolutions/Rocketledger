@@ -1,0 +1,352 @@
+// Detailed table view for the ledger — extracted from LedgerViews.tsx so each
+// view stays in a focused module. Includes sticky header, color-coded running
+// balance, click-to-edit inline cells, and keyboard-focus row highlighting.
+import {
+  Pencil,
+  StickyNote,
+  ChevronUp,
+  ChevronDown,
+} from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { money, shortDate } from "@/lib/finance/money";
+import { ledgerTypeLabel, type LedgerType, type LedgerEntry } from "@/lib/finance/ledger";
+import { LedgerTags } from "@/components/finance/LedgerNoteTagDialog";
+import { InlineCell } from "@/components/finance/LedgerInlineCell";
+import type { InlineField } from "@/components/finance/LedgerInlineTypes";
+import * as LedgerShared from "@/components/finance/LedgerShared";
+import type {
+  SortField,
+  SortDir,
+  ColumnToggles,
+  RowHandlers,
+} from "@/components/finance/LedgerShared";
+
+export type { InlineField };
+
+function SortHeader({
+  field,
+  label,
+  current,
+  dir,
+  onSort,
+  align = "left",
+}: {
+  field: SortField;
+  label: string;
+  current: SortField;
+  dir: SortDir;
+  onSort: (f: SortField) => void;
+  align?: "left" | "right";
+}) {
+  const active = current === field;
+  return (
+    <th className={`px-2 py-2 ${align === "right" ? "text-right" : "text-left"}`}>
+      <button
+        onClick={() => onSort(field)}
+        className={`inline-flex items-center gap-0.5 text-xs font-medium uppercase tracking-wide transition-colors hover:text-foreground ${
+          active ? "text-foreground" : "text-muted-foreground"
+        } ${align === "right" ? "flex-row-reverse" : ""}`}
+      >
+        {label}
+        {active &&
+          (dir === "asc" ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />)}
+      </button>
+    </th>
+  );
+}
+
+const TYPE_BADGE: Record<LedgerType, string> = LedgerShared.TYPE_BADGE;
+
+export function DetailView({
+  entries,
+  columns,
+  today,
+  onConfirm,
+  onUnconfirm,
+  onEdit,
+  onNote,
+  onInlineEdit,
+  noteFor,
+  tagsFor,
+  selectedIds,
+  onToggleSelect,
+  focusedId,
+  onRowFocus,
+  sortField,
+  sortDir,
+  onSort,
+  onSelectAll,
+}: RowHandlers & {
+  entries: LedgerEntry[];
+  columns: ColumnToggles;
+  today?: string;
+  sortField: SortField;
+  sortDir: SortDir;
+  onSort: (f: SortField) => void;
+  onSelectAll: () => void;
+}) {
+  const allSelected = entries.length > 0 && entries.every((e) => selectedIds.has(e.id));
+  return (
+    <div className="-mx-2 overflow-x-auto sm:mx-0">
+      <table className="w-full min-w-[640px] text-sm">
+        <thead className="ledger-sticky-head">
+          <tr className="border-b border-border text-left text-xs uppercase tracking-wide text-muted-foreground">
+            <th className="w-8 px-2 py-2">
+              <LedgerShared.SelectCheckbox
+                checked={allSelected}
+                onChange={onSelectAll}
+                aria-label="Select all"
+              />
+            </th>
+            <th className="w-8 px-2 py-2" />
+            <SortHeader field="date" label="Date" current={sortField} dir={sortDir} onSort={onSort} />
+            <SortHeader field="type" label="Type" current={sortField} dir={sortDir} onSort={onSort} />
+            <SortHeader
+              field="description"
+              label="Description"
+              current={sortField}
+              dir={sortDir}
+              onSort={onSort}
+            />
+            <SortHeader
+              field="category"
+              label="Category"
+              current={sortField}
+              dir={sortDir}
+              onSort={onSort}
+            />
+            <SortHeader
+              field="account"
+              label="Account"
+              current={sortField}
+              dir={sortDir}
+              onSort={onSort}
+            />
+            <SortHeader
+              field="amount"
+              label="In"
+              current={sortField}
+              dir={sortDir}
+              onSort={onSort}
+              align="right"
+            />
+            <SortHeader
+              field="amount"
+              label="Out"
+              current={sortField}
+              dir={sortDir}
+              onSort={onSort}
+              align="right"
+            />
+            <SortHeader
+              field="balance"
+              label="Running Balance"
+              current={sortField}
+              dir={sortDir}
+              onSort={onSort}
+              align="right"
+            />
+            {columns.actual && (
+              <SortHeader
+                field="balance"
+                label="Actual Bal."
+                current={sortField}
+                dir={sortDir}
+                onSort={onSort}
+                align="right"
+              />
+            )}
+            {columns.actual && <th className="px-2 py-2 text-right font-medium">Diff</th>}
+            <th className="px-2 py-2 text-right font-medium">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          {entries.map((e, i) => {
+            const scheduled = e.settled === false;
+            const isToday = !!today && e.date === today;
+            const tags = tagsFor(e.id);
+            const note = noteFor(e.id);
+            const selected = selectedIds.has(e.id);
+            const focused = focusedId === e.id;
+            const balNeg =
+              e.netRunningBalance !== null &&
+              e.netRunningBalance !== undefined &&
+              e.netRunningBalance < 0;
+            return (
+              <tr
+                key={e.id}
+                data-ledger-id={e.id}
+                onClick={() => onRowFocus?.(e.id)}
+                className={`border-b border-border/60 last:border-0 transition-colors ${
+                  selected
+                    ? "bg-primary/10"
+                    : focused
+                      ? "bg-primary/5 ring-1 ring-inset ring-primary/30"
+                      : i % 2 === 0
+                        ? "bg-muted/20"
+                        : ""
+                } ${e.confirmed ? "" : "opacity-60"} ${
+                  isToday ? "bg-primary/10 ring-1 ring-inset ring-primary/30" : ""
+                }`}
+              >
+                <td className="px-2 py-2">
+                  <LedgerShared.SelectCheckbox
+                    checked={selected}
+                    onChange={() => onToggleSelect(e.id)}
+                    aria-label={`Select ${e.description}`}
+                  />
+                </td>
+                <td className="px-2 py-2">
+                  <LedgerShared.ConfirmButton
+                    confirmed={!!e.confirmed}
+                    onConfirm={() => onConfirm(e.id)}
+                    onUnconfirm={() => onUnconfirm(e.id)}
+                  />
+                </td>
+                {columns.date && (
+                  <td className="whitespace-nowrap px-2 py-2 text-muted-foreground">
+                    <InlineCell entry={e} field="date" onCommit={(v) => onInlineEdit(e, "date", v)}>
+                      {shortDate(e.date)}
+                    </InlineCell>
+                  </td>
+                )}
+                {columns.type && (
+                  <td className="px-2 py-2">
+                    <Badge variant="secondary" className={`text-[10px] ${TYPE_BADGE[e.type]}`}>
+                      {ledgerTypeLabel(e.type)}
+                    </Badge>
+                  </td>
+                )}
+                {columns.description && (
+                  <td className="px-2 py-2 font-medium text-foreground">
+                    <div className="flex items-center gap-1.5">
+                      <InlineCell
+                        entry={e}
+                        field="description"
+                        onCommit={(v) => onInlineEdit(e, "description", v)}
+                      >
+                        {e.description}
+                      </InlineCell>
+                      {note && (
+                        <StickyNote className="h-3 w-3 shrink-0 text-warning" aria-label="Has note" />
+                      )}
+                    </div>
+                    {tags.length > 0 && (
+                      <div className="mt-1">
+                        <LedgerTags tags={tags} />
+                      </div>
+                    )}
+                  </td>
+                )}
+                {columns.category && (
+                  <td className="px-2 py-2 text-muted-foreground">{e.category}</td>
+                )}
+                {columns.account && (
+                  <td className="px-2 py-2 text-muted-foreground">{e.accountName ?? "—"}</td>
+                )}
+                {columns.in && (
+                  <td className="whitespace-nowrap px-2 py-2 text-right tabular-nums text-success">
+                    {e.delta > 0 ? (
+                      <InlineCell
+                        entry={e}
+                        field="amount"
+                        align="right"
+                        onCommit={(v) => onInlineEdit(e, "amount", v)}
+                      >
+                        {money(e.delta)}
+                      </InlineCell>
+                    ) : (
+                      ""
+                    )}
+                  </td>
+                )}
+                {columns.out && (
+                  <td className="whitespace-nowrap px-2 py-2 text-right tabular-nums text-destructive">
+                    {e.delta < 0 ? (
+                      <InlineCell
+                        entry={e}
+                        field="amount"
+                        align="right"
+                        onCommit={(v) => onInlineEdit(e, "amount", v)}
+                      >
+                        {money(-e.delta)}
+                      </InlineCell>
+                    ) : scheduled ? (
+                      money(e.amount)
+                    ) : (
+                      ""
+                    )}
+                  </td>
+                )}
+                {columns.balance && (
+                  <td
+                    className={`whitespace-nowrap px-2 py-2 text-right font-medium tabular-nums ${
+                      balNeg ? "text-destructive" : "text-foreground"
+                    }`}
+                  >
+                    {e.netRunningBalance !== null && e.netRunningBalance !== undefined
+                      ? money(e.netRunningBalance)
+                      : "—"}
+                  </td>
+                )}
+                {columns.actual && (
+                  <td className="whitespace-nowrap px-2 py-2 text-right tabular-nums text-muted-foreground">
+                    {e.actualBalance !== null && e.actualBalance !== undefined
+                      ? money(e.actualBalance)
+                      : "—"}
+                  </td>
+                )}
+                {columns.actual && (
+                  <td className="whitespace-nowrap px-2 py-2 text-right tabular-nums">
+                    {e.actualBalance !== null &&
+                    e.actualBalance !== undefined &&
+                    e.netRunningBalance !== null &&
+                    e.netRunningBalance !== undefined ? (
+                      <LedgerShared.ReconcileDiff
+                        actual={e.actualBalance}
+                        computed={e.netRunningBalance}
+                      />
+                    ) : (
+                      "—"
+                    )}
+                  </td>
+                )}
+                <td className="whitespace-nowrap px-2 py-2 text-right">
+                  <div className="flex items-center justify-end gap-0.5">
+                    <Button
+                      size="icon"
+                      variant="ghost"
+                      className="h-7 w-7"
+                      onClick={(e2) => {
+                        e2.stopPropagation();
+                        onNote(e);
+                      }}
+                      title="Note & tags"
+                    >
+                      <StickyNote className="h-3.5 w-3.5" />
+                    </Button>
+                    {e.type !== "opening" && e.type !== "adjustment" && (
+                      <Button
+                        size="icon"
+                        variant="ghost"
+                        className="h-7 w-7"
+                        onClick={(e2) => {
+                          e2.stopPropagation();
+                          onEdit(e);
+                        }}
+                        title="Edit / Delete"
+                      >
+                        <Pencil className="h-3.5 w-3.5" />
+                      </Button>
+                    )}
+                  </div>
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
+  );
+}

@@ -1,6 +1,7 @@
-// Ledger presentation components: sortable headers, multi-select, and three
-// view modes (detailed table, compact register, grouped-by-day). Shared with
-// the ledger route to keep the route module lean.
+// Ledger presentation components: sortable headers, multi-select, inline
+// editing, keyboard-focus highlighting, and three view modes (detailed table,
+// compact register, grouped-by-day). Shared with the ledger route to keep
+// the route module lean.
 import { useMemo } from "react";
 import {
   Pencil,
@@ -17,6 +18,10 @@ import { Badge } from "@/components/ui/badge";
 import { money, shortDate } from "@/lib/finance/money";
 import { ledgerTypeLabel, type LedgerType, type LedgerEntry } from "@/lib/finance/ledger";
 import { LedgerTags } from "@/components/finance/LedgerNoteTagDialog";
+import { InlineCell } from "@/components/finance/LedgerInlineCell";
+import type { InlineField } from "@/components/finance/LedgerInlineTypes";
+
+export type { InlineField };
 
 export type ViewMode = "detail" | "compact" | "grouped";
 export type SortField =
@@ -112,10 +117,13 @@ interface RowHandlers {
   onUnconfirm: (id: string) => void;
   onEdit: (e: LedgerEntry) => void;
   onNote: (e: LedgerEntry) => void;
+  onInlineEdit: (e: LedgerEntry, field: InlineField, value: string | number) => void;
   noteFor: (id: string) => string;
   tagsFor: (id: string) => string[];
   selectedIds: Set<string>;
   onToggleSelect: (id: string) => void;
+  focusedId?: string | null;
+  onRowFocus?: (id: string) => void;
 }
 
 function SelectCheckbox({
@@ -210,10 +218,13 @@ export function DetailView({
   onUnconfirm,
   onEdit,
   onNote,
+  onInlineEdit,
   noteFor,
   tagsFor,
   selectedIds,
   onToggleSelect,
+  focusedId,
+  onRowFocus,
   sortField,
   sortDir,
   onSort,
@@ -231,7 +242,7 @@ export function DetailView({
   return (
     <div className="-mx-2 overflow-x-auto sm:mx-0">
       <table className="w-full min-w-[640px] text-sm">
-        <thead>
+        <thead className="ledger-sticky-head">
           <tr className="border-b border-border text-left text-xs uppercase tracking-wide text-muted-foreground">
             <th className="w-8 px-2 py-2">
               <SelectCheckbox
@@ -321,14 +332,23 @@ export function DetailView({
             const tags = tagsFor(e.id);
             const note = noteFor(e.id);
             const selected = selectedIds.has(e.id);
+            const focused = focusedId === e.id;
             return (
               <tr
                 key={e.id}
-                className={`border-b border-border/60 last:border-0 ${
-                  selected ? "bg-primary/10" : i % 2 === 0 ? "bg-muted/20" : ""
+                data-ledger-id={e.id}
+                onClick={() => onRowFocus?.(e.id)}
+                className={`border-b border-border/60 last:border-0 transition-colors ${
+                  selected
+                    ? "bg-primary/10"
+                    : focused
+                      ? "bg-primary/5 ring-1 ring-inset ring-primary/30"
+                      : i % 2 === 0
+                        ? "bg-muted/20"
+                        : ""
                 } ${e.confirmed ? "" : "opacity-60"} ${
-                  isToday ? "ring-1 ring-inset ring-primary/30" : ""
-                } ${isToday ? "bg-primary/10" : ""}`}
+                  isToday ? "bg-primary/10 ring-1 ring-inset ring-primary/30" : ""
+                }`}
               >
                 <td className="px-2 py-2">
                   <SelectCheckbox
@@ -346,7 +366,9 @@ export function DetailView({
                 </td>
                 {columns.date && (
                   <td className="whitespace-nowrap px-2 py-2 text-muted-foreground">
-                    {shortDate(e.date)}
+                    <InlineCell entry={e} field="date" onCommit={(v) => onInlineEdit(e, "date", v)}>
+                      {shortDate(e.date)}
+                    </InlineCell>
                   </td>
                 )}
                 {columns.type && (

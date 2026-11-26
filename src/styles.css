@@ -281,3 +281,31 @@
     animation: none !important;
   }
 }
+
+/* ===== Ledger polish ===== */
+@utility ledger-sticky-head {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  background-color: var(--color-card);
+  backdrop-filter: blur(6px);
+}
+
+@keyframes rl-row-flash {
+  0% {
+    background-color: color-mix(in oklab, var(--color-primary) 22%, transparent);
+  }
+  100% {
+    background-color: transparent;
+  }
+}
+@utility row-flash {
+  animation: rl-row-flash 0.7s ease-out;
+}
+
+@utility inline-edit-cell {
+  background-color: color-mix(in oklab, var(--color-primary) 8%, transparent);
+  outline: 2px solid var(--color-primary);
+  outline-offset: -2px;
+  border-radius: 4px;
+}
