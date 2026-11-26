@@ -185,7 +185,7 @@ export function DetailView({
                 key={e.id}
                 data-ledger-id={e.id}
                 onClick={() => onRowFocus?.(e.id)}
-                className={`border-b border-border/60 last:border-0 transition-colors ${
+                className={`border-b border-border/60 last:border-0 transition-all ${
                   selected
                     ? "bg-primary/10 ring-1 ring-inset ring-primary/30"
                     : isToday
@@ -193,7 +193,7 @@ export function DetailView({
                       : focused
                         ? "bg-primary/5 ring-1 ring-inset ring-primary/30"
                         : e.confirmed
-                          ? "bg-primary/5 border-l-2 border-primary/40"
+                          ? "bg-primary/15 border-l-2 border-primary/70 shadow-[inset_0_0_18px_-4px_var(--color-primary)]"
                           : i % 2 === 0
                             ? "bg-muted/20"
                             : ""
