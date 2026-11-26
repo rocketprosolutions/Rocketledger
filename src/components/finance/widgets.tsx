@@ -1,6 +1,15 @@
 import { type ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import { Card } from "@/components/ui/card";
+import { AnimatedNumber } from "@/components/finance/AnimatedNumber";
+
+// Parse a money-formatted string like "$1,234.56" or "-$500.00" or "45%"
+// back into a raw number for the animated counter to tween between.
+function parseMoney(s: string): number {
+  const cleaned = s.replace(/[^0-9.\-]/g, "");
+  const n = parseFloat(cleaned);
+  return isNaN(n) ? 0 : n;
+}
 
 export function StatCard({
   label,
@@ -31,14 +40,14 @@ export function StatCard({
           <p className="truncate text-[11px] font-medium uppercase tracking-wide text-muted-foreground sm:text-xs">
             {label}
           </p>
-          <p
+          <AnimatedNumber
+            value={parseMoney(value)}
+            format={() => value}
             className={cn(
-              "mt-1.5 font-display text-xl font-bold tabular-nums sm:mt-2 sm:text-2xl",
+              "mt-1.5 block font-display text-xl font-bold tabular-nums sm:mt-2 sm:text-2xl",
               toneClass,
             )}
-          >
-            {value}
-          </p>
+          />
           {sub && <div className="mt-1 truncate text-xs text-muted-foreground">{sub}</div>}
         </div>
         {icon && (

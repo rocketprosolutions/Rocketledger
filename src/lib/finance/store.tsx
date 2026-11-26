@@ -18,6 +18,7 @@ import type {
   Refund,
   ExpenseCategory,
   UserPreferences,
+  TransactionFavorite,
 } from "./types";
 import { uid, nowISO, todayISO, addMonths } from "./money";
 import { addBillOp, updateBillOp, deleteBillOp } from "./bill-ops";

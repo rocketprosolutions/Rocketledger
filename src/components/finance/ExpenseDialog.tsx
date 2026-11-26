@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Paperclip, X, ImageIcon } from "lucide-react";
 import { useFinance } from "@/lib/finance/store";
+import { addFavoriteOp } from "@/lib/finance/favorites-ops";
 import { money, todayISO } from "@/lib/finance/money";
 import { useReceiptUpload } from "@/lib/finance/use-receipt-upload";
 import { Button } from "@/components/ui/button";
@@ -42,7 +43,7 @@ export function ExpenseDialog({
   editing: Expense | null;
   onOpenChange: (v: boolean) => void;
 }) {
-  const { state, addExpense, updateExpense } = useFinance();
+  const { state, addExpense, updateExpense, setState } = useFinance();
   const [name, setName] = useState(editing?.name || "");
   const [amount, setAmount] = useState(editing?.amount || 0);
   const [date, setDate] = useState(editing?.date || todayISO());
@@ -59,6 +60,7 @@ export function ExpenseDialog({
   const [receiptUrl, setReceiptUrl] = useState<string | null>(editing?.receiptUrl ?? null);
   const [uploading, setUploading] = useState(false);
   const uploadReceipt = useReceiptUpload();
+  const [starFav, setStarFav] = useState(false);
   const groups = [...new Set(state.categories.map((c) => c.group))];
 
   const onReceiptFile = async (file: File) => {
@@ -164,6 +166,15 @@ export function ExpenseDialog({
                   ))}
               </SelectContent>
             </Select>
+            <label className="flex items-center gap-2 text-sm">
+              <input
+                type="checkbox"
+                checked={starFav}
+                onChange={(e) => setStarFav(e.target.checked)}
+                className="size-4 rounded border-input"
+              />{" "}
+              ★ Favorite
+            </label>
           </div>
           <div className="flex flex-wrap items-center gap-4">
             <label className="flex items-center gap-2 text-sm">
@@ -301,6 +312,20 @@ export function ExpenseDialog({
               } else {
                 addExpense(data);
                 toast.success("Expense added");
+              }
+              if (starFav) {
+                setState((s) =>
+                  addFavoriteOp(s, {
+                    kind: "expense",
+                    label: name,
+                    amount,
+                    categoryId,
+                    accountId,
+                    essential,
+                    notes,
+                  }),
+                );
+                toast.success("Added to favorites");
               }
               onOpenChange(false);
             }}

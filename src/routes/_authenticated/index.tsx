@@ -57,6 +57,7 @@ import {
   type DashboardCardId,
 } from "@/lib/finance/dashboard-config";
 import { AppLayout } from "@/components/finance/AppLayout";
+import { DashboardExtras } from "@/components/finance/DashboardExtras";
 import { StatCard, SectionCard, EmptyState } from "@/components/finance/widgets";
 import { DashboardLinkCard } from "@/components/finance/DashboardLinkCard";
 import {
@@ -267,7 +268,7 @@ function DashboardPage() {
           />
         </div>
 
-        {/* Primary stats */}
+        <DashboardExtras />
         <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
           {cardVisible("cash") && (
             <Link

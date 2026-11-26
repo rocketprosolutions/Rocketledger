@@ -14,6 +14,7 @@ import { useFinance } from "@/lib/finance/store";
 import { generateInsights } from "@/lib/finance/selectors";
 import { AppLayout } from "@/components/finance/AppLayout";
 import { SectionCard, EmptyState } from "@/components/finance/widgets";
+import { WeeklySummaryCard } from "@/components/finance/WeeklySummaryCard";
 import { Badge } from "@/components/ui/badge";
 
 export const Route = createFileRoute("/_authenticated/insights")({
@@ -61,10 +62,15 @@ function InsightsPage() {
 
   return (
     <AppLayout title="Financial Insights" description="AI-assisted analysis of your data">
-      <div className="mb-4 rounded-lg border border-info/30 bg-info/5 px-4 py-3 text-sm text-muted-foreground">
-        <Lightbulb className="mr-2 inline h-4 w-4 text-info" />
-        Insights are generated from your actual stored data. Calculations are factual; suggestions
-        are estimates, not financial advice or guarantees.
+      <div className="mb-4 grid gap-4 lg:grid-cols-3">
+        <div className="lg:col-span-2">
+          <WeeklySummaryCard />
+        </div>
+        <div className="rounded-lg border border-info/30 bg-info/5 px-4 py-3 text-sm text-muted-foreground">
+          <Lightbulb className="mr-2 inline h-4 w-4 text-info" />
+          Insights are generated from your actual stored data. Calculations are factual; suggestions
+          are estimates, not financial advice or guarantees.
+        </div>
       </div>
 
       {insights.length ? (

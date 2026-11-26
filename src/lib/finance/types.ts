@@ -236,6 +236,21 @@ export interface Refund {
   updatedAt: string;
 }
 
+export interface TransactionFavorite {
+  id: ID;
+  kind: "income" | "expense" | "transfer" | "bill" | "debt";
+  label: string;
+  amount: number; // cents
+  categoryId?: ID | null;
+  accountId?: ID | null;
+  toAccountId?: ID | null; // for transfers
+  source?: string; // income source name
+  category?: string; // income category label
+  essential?: boolean; // expense essential flag
+  notes?: string;
+  createdAt: string;
+}
+
 export interface UserPreferences {
   currency: string;
   timezone: string;
@@ -288,4 +303,6 @@ export interface FinanceState {
   spendingAlerts?: SpendingAlertLimit[];
   // Dashboard card visibility/order customization.
   dashboardCards?: DashboardCardConfig[];
+  // Starred/repeatable transactions for quick re-entry.
+  favorites?: TransactionFavorite[];
 }
