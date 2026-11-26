@@ -15,6 +15,8 @@ import {
 import { useFinance } from "@/lib/finance/store";
 import { money, shortDate, todayISO, isSameMonth, nowISO, uid } from "@/lib/finance/money";
 import { monthExpenses, expensesByGroup, currentYearMonth } from "@/lib/finance/selectors";
+import { SplitSquare } from "lucide-react";
+import { SplitTransactionDialog } from "@/components/finance/SplitTransactionDialog";
 import { isBillPaid } from "@/lib/finance/bill-status";
 import { detectRecurring, detectDuplicates, detectLargeExpenses } from "@/lib/finance/detections";
 import { generateRecurringExpenses } from "@/lib/finance/expense-recurring";
@@ -65,6 +67,7 @@ function ExpensePage() {
   const { state, addExpense, updateExpense, deleteExpense, setState } = useFinance();
   const [quick, setQuick] = useState(false);
   const [editing, setEditing] = useState<Expense | null>(null);
+  const [splitExp, setSplitExp] = useState<Expense | null>(null);
   const [confirmDel, setConfirmDel] = useState<string | null>(null);
   const [confirmClear, setConfirmClear] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
@@ -372,9 +375,19 @@ function ExpensePage() {
                         {money(e.amount)}
                       </span>
                       {!e.billId && (
-                        <Button size="icon" variant="ghost" onClick={() => setEditing(e)}>
-                          <Pencil className="h-4 w-4" />
-                        </Button>
+                        <>
+                          <Button
+                            size="icon"
+                            variant="ghost"
+                            onClick={() => setSplitExp(e)}
+                            title="Split & categorize"
+                          >
+                            <SplitSquare className="h-4 w-4" />
+                          </Button>
+                          <Button size="icon" variant="ghost" onClick={() => setEditing(e)}>
+                            <Pencil className="h-4 w-4" />
+                          </Button>
+                        </>
                       )}
                       <Button size="icon" variant="ghost" onClick={() => setConfirmDel(e.id)}>
                         <Trash2 className="h-4 w-4 text-destructive" />
@@ -506,6 +519,11 @@ function ExpensePage() {
         open={!!editing}
         editing={editing}
         onOpenChange={(v) => !v && setEditing(null)}
+      />
+      <SplitTransactionDialog
+        open={!!splitExp}
+        expense={splitExp}
+        onOpenChange={(v) => !v && setSplitExp(null)}
       />
       <ImportCsvDialog open={importOpen} onOpenChange={setImportOpen} />
 

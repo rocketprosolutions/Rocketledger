@@ -74,6 +74,12 @@ export interface ExpenseCategory {
   essential: boolean;
 }
 
+export interface ExpenseSplit {
+  categoryId: ID;
+  amount: number; // cents
+  label?: string;
+}
+
 export interface Expense {
   id: ID;
   name: string;
@@ -91,6 +97,7 @@ export interface Expense {
   billId?: string | null; // linked Bill id when this expense was auto-created from a bill
   receiptUrl?: string | null; // Cloud storage URL when a receipt image is attached
   receiptPath?: string | null; // object path in the receipts bucket
+  splits?: ExpenseSplit[] | null; // category splits (amounts sum to expense amount)
   createdAt: string;
   updatedAt: string;
 }

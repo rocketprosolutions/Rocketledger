@@ -9,11 +9,14 @@ import {
   CheckCircle2,
   Target,
   CreditCard,
+  Sparkles,
 } from "lucide-react";
 import { useFinance } from "@/lib/finance/store";
 import { generateInsights } from "@/lib/finance/selectors";
+import { generateSmartInsights, lastYearComparison } from "@/lib/finance/smart-insights";
+import { money } from "@/lib/finance/money";
 import { AppLayout } from "@/components/finance/AppLayout";
-import { SectionCard, EmptyState } from "@/components/finance/widgets";
+import { SectionCard, EmptyState, StatCard } from "@/components/finance/widgets";
 import { WeeklySummaryCard } from "@/components/finance/WeeklySummaryCard";
 import { Badge } from "@/components/ui/badge";
 
@@ -58,6 +61,8 @@ const SEVERITY = {
 function InsightsPage() {
   const { state } = useFinance();
   const insights = useMemo(() => generateInsights(state), [state]);
+  const smart = useMemo(() => generateSmartInsights(state), [state]);
+  const yoy = useMemo(() => lastYearComparison(state), [state]);
   const cats = [...new Set(insights.map((i) => i.category))];
 
   return (
@@ -72,6 +77,100 @@ function InsightsPage() {
           are estimates, not financial advice or guarantees.
         </div>
       </div>
+
+      {/* This time last year comparison */}
+      <div className="mb-6 grid gap-4 lg:grid-cols-4">
+        <StatCard
+          label={`Income vs ${yoy.label}`}
+          value={money(yoy.thisIncome)}
+          tone={yoy.incomeDiffPct >= 0 ? "positive" : "negative"}
+          sub={
+            yoy.lastIncome > 0
+              ? `${yoy.incomeDiffPct >= 0 ? "+" : ""}${yoy.incomeDiffPct.toFixed(0)}% vs last year`
+              : "no prior-year data"
+          }
+        />
+        <StatCard
+          label={`Spending vs ${yoy.label}`}
+          value={money(yoy.thisExpenses)}
+          tone={yoy.expenseDiffPct <= 0 ? "positive" : "negative"}
+          sub={
+            yoy.lastExpenses > 0
+              ? `${yoy.expenseDiffPct >= 0 ? "+" : ""}${yoy.expenseDiffPct.toFixed(0)}% vs last year`
+              : "no prior-year data"
+          }
+        />
+        <StatCard
+          label="Net this month"
+          value={money(yoy.thisIncome - yoy.thisExpenses)}
+          tone={yoy.thisIncome - yoy.thisExpenses >= 0 ? "positive" : "negative"}
+        />
+        <StatCard
+          label="Smart alerts"
+          value={String(smart.length)}
+          tone={smart.length > 0 ? "warning" : "positive"}
+          sub={
+            smart.length
+              ? `${smart.filter((s) => s.severity === "warning").length} need attention`
+              : "all clear"
+          }
+        />
+      </div>
+
+      {/* Smart insights — anomaly detection, YoY, trends */}
+      {smart.length > 0 && (
+        <div className="mb-6">
+          <div className="mb-3 flex items-center gap-2">
+            <Sparkles className="h-5 w-5 text-primary" />
+            <h2 className="font-display text-lg font-semibold text-foreground">Smart Insights</h2>
+            <Badge variant="secondary" className="text-[10px]">
+              auto-detected
+            </Badge>
+          </div>
+          <div className="grid gap-4 lg:grid-cols-2">
+            {smart.map((ins) => {
+              const s = SEVERITY[ins.severity];
+              const Icon = s.icon;
+              return (
+                <div key={ins.id} className={`rounded-xl border p-4 ${s.bg}`}>
+                  <div className="mb-2 flex items-center justify-between">
+                    <div className="flex items-center gap-2">
+                      <Icon className={`h-5 w-5 ${s.color}`} />
+                      <h3 className="font-display text-sm font-semibold text-foreground">
+                        {ins.title}
+                      </h3>
+                    </div>
+                    <Badge variant="outline" className="text-[10px]">
+                      {ins.category}
+                    </Badge>
+                  </div>
+                  <p className="text-sm text-muted-foreground">{ins.detail}</p>
+                  {ins.metric && (
+                    <div className="mt-2 flex items-center gap-2 text-xs">
+                      <span className="font-semibold tabular-nums text-foreground">
+                        {ins.metric.value}
+                      </span>
+                      {ins.metric.trend !== undefined && (
+                        <span
+                          className={`flex items-center gap-0.5 ${ins.metric.trend >= 0 ? "text-destructive" : "text-success"}`}
+                        >
+                          {ins.metric.trend >= 0 ? (
+                            <TrendingUp className="h-3 w-3" />
+                          ) : (
+                            <TrendingDown className="h-3 w-3" />
+                          )}
+                          {Math.abs(ins.metric.trend)}%
+                        </span>
+                      )}
+                      <span className="text-muted-foreground">· {ins.metric.label}</span>
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
 
       {insights.length ? (
         <div className="grid gap-4 lg:grid-cols-2">
