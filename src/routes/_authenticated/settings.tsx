@@ -69,7 +69,7 @@ function SettingsPage() {
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
     const stamp = new Date().toISOString().slice(0, 10);
-    a.download = `myfinance-pro-backup-${stamp}.json`;
+    a.download = `rocketledger-backup-${stamp}.json`;
     a.click();
     URL.revokeObjectURL(a.href);
     toast.success("Backup downloaded");

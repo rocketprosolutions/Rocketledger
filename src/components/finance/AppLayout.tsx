@@ -22,6 +22,7 @@ import {
   Sun,
   Sparkles,
   Eye,
+  Command as CommandIcon,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useFinance } from "@/lib/finance/store";
@@ -30,6 +31,8 @@ import { Badge } from "@/components/ui/badge";
 import { NotificationBell } from "@/components/finance/NotificationBell";
 import { GlobalSearch } from "@/components/finance/GlobalSearch";
 import { LaunchTrail } from "@/components/finance/LaunchTrail";
+import { CommandPalette } from "@/components/finance/CommandPalette";
+import { MobileBottomNav } from "@/components/finance/MobileBottomNav";
 import { useMembership } from "@/lib/finance/membership";
 
 const NAV = [
@@ -62,6 +65,7 @@ export function AppLayout({
   actions?: ReactNode;
 }) {
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [paletteOpen, setPaletteOpen] = useState(false);
   const { state, updatePreferences } = useFinance();
   const { membership } = useMembership();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
@@ -158,6 +162,16 @@ export function AppLayout({
             )}
           </div>
           <GlobalSearch />
+          <Button
+            variant="ghost"
+            size="icon"
+            onClick={() => setPaletteOpen(true)}
+            aria-label="Command palette"
+            title="Command palette (Ctrl+K)"
+            className="shrink-0"
+          >
+            <CommandIcon className="h-5 w-5" />
+          </Button>
           {state.demoMode && (
             <Badge
               variant="secondary"
@@ -202,7 +216,7 @@ export function AppLayout({
             </span>
           </div>
         )}
-        <main className="px-3 py-4 sm:px-4 sm:py-6 lg:px-8 lg:py-8">{children}</main>
+        <main className="px-3 py-4 pb-20 sm:px-4 sm:py-6 lg:px-8 lg:pb-8 lg:py-8">{children}</main>
       </div>
 
       {/* Mobile close button when open */}
@@ -214,6 +228,9 @@ export function AppLayout({
           <X className="h-5 w-5" />
         </button>
       )}
+
+      <CommandPalette open={paletteOpen} setOpen={setPaletteOpen} />
+      <MobileBottomNav />
     </div>
   );
 }
