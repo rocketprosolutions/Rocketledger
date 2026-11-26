@@ -26,8 +26,10 @@ export function isConfirmed(state: FinanceState, id: string): boolean {
   return (state.confirmedLedgerIds ?? []).includes(id);
 }
 
-/** Apply the side effects of confirming a ledger row to the source records. */
-function applyConfirm(state: FinanceState, id: string, datePaid?: string): FinanceState {
+/** Apply the side effects of confirming a ledger row to the source records.
+ *  Exported so the ledger simulation can reuse the same logic the official
+ *  ledger uses, keeping the simulation perfectly in sync. */
+export function applyConfirm(state: FinanceState, id: string, datePaid?: string): FinanceState {
   let next = state;
   const paidDate = datePaid ?? todayISO();
 
@@ -65,8 +67,9 @@ function applyConfirm(state: FinanceState, id: string, datePaid?: string): Finan
   return next;
 }
 
-/** Reverse the side effects of unconfirming a ledger row. */
-function applyUnconfirm(state: FinanceState, id: string): FinanceState {
+/** Reverse the side effects of unconfirming a ledger row. Exported so the
+ *  ledger simulation can reuse the same logic. */
+export function applyUnconfirm(state: FinanceState, id: string): FinanceState {
   let next = state;
 
   if (id.startsWith("income-")) {

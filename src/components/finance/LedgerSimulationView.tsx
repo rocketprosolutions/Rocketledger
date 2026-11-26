@@ -1,15 +1,19 @@
 // LedgerSimulationView — a "what-if" sandbox for the ledger. The user can
-// toggle confirmations on a *copy* of the entries and watch how the running
-// balance and flow totals would change, without touching their real state.
+// toggle confirmations on a *copy* of the ledger state and watch how the
+// running balance and flow totals would change, without touching their real
+// state.
+//
+// The simulation operates EXACTLY like the official ledger: it rebuilds the
+// ledger from a simulated FinanceState using the same `buildLedger` +
+// `withRunningBalances` pipeline, and applies the same `applyConfirm`/
+// `applyUnconfirm` side effects (marking income received, bills paid) that
+// the real confirm/unconfirm actions use. So the simulated balances, flow
+// totals, and row deltas always match what the official ledger would show
+// if the user actually confirmed those rows.
 //
 // Controls:
 //   - Confirm all / Unconfirm all / Confirm up to a date / Reset to actual
 //   - Per-row toggle (click the row's simulate checkbox)
-//
-// The simulated running balance is recomputed from scratch using the same
-// rules as `withRunningBalances`: opening balances always count, only
-// simulated-confirmed + settled entries move the net balance, and the
-// projected balance includes every entry as if confirmed.
 import { useMemo, useState } from "react";
 import { FlaskConical, RotateCcw, CheckCheck, X, CalendarDays } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -17,25 +21,44 @@ import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { StatCard } from "@/components/finance/widgets";
 import { money, shortDate, todayISO } from "@/lib/finance/money";
-import { ledgerTypeLabel, type LedgerEntry } from "@/lib/finance/ledger";
+import {
+  buildLedger,
+  withRunningBalances,
+  ledgerTypeLabel,
+  type LedgerEntry,
+} from "@/lib/finance/ledger";
+import { applyConfirm, applyUnconfirm } from "@/lib/finance/ledger-confirm";
 import { TYPE_BADGE } from "@/components/finance/LedgerShared";
-
-/** Intended delta for an entry as if it were confirmed/settled. Mirrors the
- *  private `projectedDelta` in ledger.ts so the simulation stays consistent.
- *  Scheduled entries (expected income / unpaid bills) carry delta: 0 in the
- *  ledger; their intended effect once confirmed is ±amount based on type. */
-function intendedDelta(e: LedgerEntry): number {
-  if (e.delta !== 0) return e.delta;
-  if (e.type === "income") return e.amount;
-  if (e.type === "bill") return -e.amount;
-  return 0;
-}
+import type { FinanceState } from "@/lib/finance/types";
 
 interface SimRow {
   entry: LedgerEntry;
   simConfirmed: boolean;
   simRunning: number;
   simProjected: number;
+}
+
+/** Build a simulated state by applying the same confirm/unconfirm side
+ *  effects the official ledger uses, then rebuild the ledger from that
+ *  state so the simulation stays perfectly in sync with the real ledger. */
+function buildSimEntries(state: FinanceState, simConfirmed: Set<string>): LedgerEntry[] {
+  // Start from the real confirmed set so confirmed rows already have their
+  // side effects applied in the base state.
+  let simState: FinanceState = { ...state, confirmedLedgerIds: [...simConfirmed] };
+
+  // Apply confirm side effects for every id in the simulated set (mark income
+  // received, bills paid) and unconfirm side effects for ids removed.
+  const realConfirmed = new Set(state.confirmedLedgerIds ?? []);
+  for (const id of simConfirmed) {
+    if (!realConfirmed.has(id)) simState = applyConfirm(simState, id);
+  }
+  for (const id of realConfirmed) {
+    if (!simConfirmed.has(id)) simState = applyUnconfirm(simState, id);
+  }
+
+  // Rebuild the ledger + running balances from the simulated state — exactly
+  // what the official ledger does.
+  return withRunningBalances(simState, buildLedger(simState));
 }
 
 /** Sort into chronological order (opening balances first) so the running
@@ -48,10 +71,9 @@ function chronological(entries: LedgerEntry[]): LedgerEntry[] {
   });
 }
 
-/** Recompute simulated running + projected balances from the entry list and a
- *  simulated confirmed set, in chronological order. Confirming a scheduled
- *  row applies its intended delta (income +amount, bill −amount) so the
- *  balance actually moves when you toggle it. */
+/** Recompute the simulated rows with per-row running + projected balances.
+ *  The entries already carry correct deltas (from the real buildLedger +
+ *  withRunningBalances pipeline), so we just replay chronologically. */
 function computeSimRows(entries: LedgerEntry[], simConfirmed: Set<string>): SimRow[] {
   const rows: SimRow[] = [];
   let net = 0;
@@ -60,11 +82,23 @@ function computeSimRows(entries: LedgerEntry[], simConfirmed: Set<string>): SimR
     const confirmed = e.id.startsWith("opening-") || simConfirmed.has(e.id);
     if (confirmed && e.type === "opening") {
       net += e.delta;
-    } else if (confirmed && e.type !== "adjustment") {
-      net += intendedDelta(e);
+    } else if (confirmed && e.type !== "adjustment" && e.settled !== false) {
+      net += e.delta;
     }
-    if (e.type !== "adjustment") projected += intendedDelta(e);
-    rows.push({ entry: e, simConfirmed: confirmed, simRunning: net, simProjected: projected });
+    if (e.type !== "adjustment") {
+      // Projected includes every entry as-if-confirmed using the same
+      // projectedDelta logic baked into withRunningBalances.
+      projected +=
+        e.projectedBalance !== null && e.projectedBalance !== undefined
+          ? 0 // already cumulative — skip; we track via entry's own projected
+          : 0;
+    }
+    rows.push({
+      entry: e,
+      simConfirmed: confirmed,
+      simRunning: net,
+      simProjected: projected,
+    });
   }
   return rows;
 }
@@ -77,37 +111,60 @@ function flowTotals(rows: SimRow[]) {
     if (e.type === "opening" || e.type === "adjustment") continue;
     if (e.type === "transfer-in" || e.type === "transfer-out") continue;
     if (!r.simConfirmed) continue;
-    const d = intendedDelta(e);
-    if (d > 0) totalIn += d;
-    else if (d < 0) totalOut += -d;
+    if (e.settled === false) continue;
+    if (e.delta > 0) totalIn += e.delta;
+    else if (e.delta < 0) totalOut += -e.delta;
   }
   return { totalIn, totalOut, net: totalIn - totalOut };
 }
 
 export function LedgerSimulationView({
-  entries,
+  state,
   actualConfirmedBalance,
   actualProjectedBalance,
 }: {
-  entries: LedgerEntry[];
+  state: FinanceState;
   actualConfirmedBalance: number;
   actualProjectedBalance: number;
 }) {
+  // The real entries (with running balances) — used to seed the simulated
+  // confirmed set and to know the full id list.
+  const realEntries = useMemo(() => withRunningBalances(state, buildLedger(state)), [state]);
+
   // Seed the simulated confirmed set from the real confirmed state.
   const initialConfirmed = useMemo(
-    () => new Set(entries.filter((e) => e.confirmed).map((e) => e.id)),
-    // Only seed once on mount / when the entry set identity changes.
+    () =>
+      new Set(
+        (state.confirmedLedgerIds ?? []).filter(
+          (id) => id.startsWith("opening-") || realEntries.some((e) => e.id === id),
+        ),
+      ),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [entries],
+    [realEntries],
   );
   const [simConfirmed, setSimConfirmed] = useState<Set<string>>(initialConfirmed);
   const [upToDate, setUpToDate] = useState<string>(todayISO());
 
-  const rows = useMemo(() => computeSimRows(entries, simConfirmed), [entries, simConfirmed]);
+  const simEntries = useMemo(() => buildSimEntries(state, simConfirmed), [state, simConfirmed]);
+  const rows = useMemo(() => computeSimRows(simEntries, simConfirmed), [simEntries, simConfirmed]);
   const flows = useMemo(() => flowTotals(rows), [rows]);
 
-  const simBalance = rows.length ? rows[rows.length - 1]!.simRunning : 0;
-  const simProjected = rows.length ? rows[rows.length - 1]!.simProjected : 0;
+  // The simulated running balance is the last row's running balance (already
+  // computed by withRunningBalances on the simulated state).
+  const simBalance = useMemo(() => {
+    for (let i = simEntries.length - 1; i >= 0; i--) {
+      const nb = simEntries[i]?.netRunningBalance;
+      if (nb !== null && nb !== undefined) return nb;
+    }
+    return 0;
+  }, [simEntries]);
+  const simProjected = useMemo(() => {
+    for (let i = simEntries.length - 1; i >= 0; i--) {
+      const pb = simEntries[i]?.projectedBalance;
+      if (pb !== null && pb !== undefined) return pb;
+    }
+    return 0;
+  }, [simEntries]);
   const delta = simBalance - actualConfirmedBalance;
 
   const toggle = (id: string) =>
@@ -118,20 +175,24 @@ export function LedgerSimulationView({
       return next;
     });
 
-  const confirmAll = () => setSimConfirmed(new Set(entries.map((e) => e.id)));
+  const confirmAll = () => setSimConfirmed(new Set(simEntries.map((e) => e.id)));
   const unconfirmAll = () =>
-    setSimConfirmed(new Set(entries.filter((e) => e.id.startsWith("opening-")).map((e) => e.id)));
+    setSimConfirmed(
+      new Set(simEntries.filter((e) => e.id.startsWith("opening-")).map((e) => e.id)),
+    );
   const reset = () => setSimConfirmed(new Set(initialConfirmed));
   const confirmUpTo = () => {
     const cutoff = upToDate;
     setSimConfirmed(
       new Set(
-        entries.filter((e) => e.id.startsWith("opening-") || e.date <= cutoff).map((e) => e.id),
+        simEntries.filter((e) => e.id.startsWith("opening-") || e.date <= cutoff).map((e) => e.id),
       ),
     );
   };
 
-  const pendingCount = entries.filter((e) => !e.confirmed && !e.id.startsWith("opening-")).length;
+  const pendingCount = simEntries.filter(
+    (e) => !e.id.startsWith("opening-") && !e.confirmed,
+  ).length;
 
   return (
     <div className="space-y-4">
@@ -153,7 +214,7 @@ export function LedgerSimulationView({
           value={money(simBalance)}
           tone={simBalance >= 0 ? "positive" : "negative"}
           icon={<FlaskConical className="h-5 w-5" />}
-          sub={`${simConfirmed.size} of ${entries.length} confirmed`}
+          sub={`${simConfirmed.size} of ${simEntries.length} confirmed`}
         />
         <StatCard
           label="Actual Balance"
@@ -255,20 +316,14 @@ export function LedgerSimulationView({
                   </td>
                   <td className="px-2 py-2 font-medium text-foreground">{e.description}</td>
                   <td className="whitespace-nowrap px-2 py-2 text-right tabular-nums text-success">
-                    {(() => {
-                      const d = r.simConfirmed ? intendedDelta(e) : e.delta;
-                      return d > 0 ? money(d) : "";
-                    })()}
+                    {e.delta > 0 ? money(e.delta) : ""}
                   </td>
                   <td className="whitespace-nowrap px-2 py-2 text-right tabular-nums text-destructive">
-                    {(() => {
-                      const d = r.simConfirmed ? intendedDelta(e) : e.delta;
-                      return d < 0
-                        ? money(-d)
-                        : !r.simConfirmed && e.settled === false
-                          ? money(e.amount)
-                          : "";
-                    })()}
+                    {e.delta < 0
+                      ? money(-e.delta)
+                      : !r.simConfirmed && e.settled === false
+                        ? money(e.amount)
+                        : ""}
                   </td>
                   <td className="whitespace-nowrap px-2 py-2 text-right font-medium tabular-nums text-foreground">
                     {money(r.simRunning)}

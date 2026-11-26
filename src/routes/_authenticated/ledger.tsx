@@ -639,7 +639,7 @@ function LedgerPage() {
           {view === "simulation" ? (
             allEntries.length ? (
               <LedgerSimulationView
-                entries={allEntries}
+                state={state}
                 actualConfirmedBalance={runningBalance}
                 actualProjectedBalance={projectedBalance}
               />
