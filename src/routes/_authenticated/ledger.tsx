@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import {
   BookOpen,
   Download,
+  FileText,
   ArrowDownToLine,
   ArrowUpFromLine,
   TrendingUp,
@@ -34,6 +35,7 @@ import {
   type LedgerType,
   type LedgerEntry,
 } from "@/lib/finance/ledger";
+import { downloadLedgerCsv, downloadLedgerPdf } from "@/lib/finance/ledger-export";
 import {
   confirmEntry,
   unconfirmEntry,
@@ -315,43 +317,10 @@ function LedgerPage() {
     clearSelection();
   };
 
-  const exportCsv = () => {
-    const rows = [
-      [
-        "Date",
-        "Type",
-        "Description",
-        "Category",
-        "Account",
-        "In",
-        "Out",
-        "Confirmed",
-        "Running Balance",
-      ],
-      ...sorted.map((e) => [
-        e.date,
-        ledgerTypeLabel(e.type),
-        e.description,
-        e.category,
-        e.accountName ?? "",
-        e.delta > 0 ? (e.delta / 100).toFixed(2) : "",
-        e.delta < 0 ? (-e.delta / 100).toFixed(2) : "",
-        e.confirmed ? "Yes" : "No",
-        e.netRunningBalance !== null && e.netRunningBalance !== undefined
-          ? (e.netRunningBalance / 100).toFixed(2)
-          : "",
-      ]),
-    ];
-    const csv = rows
-      .map((r) => r.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(","))
-      .join("\n");
-    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `ledger-${todayISO()}.csv`;
-    a.click();
-    URL.revokeObjectURL(url);
+  const exportCsv = () => downloadLedgerCsv(sorted);
+  const exportPdf = () => {
+    downloadLedgerPdf(sorted, summary, runningBalance, projectedBalance);
+    toast.success("Ledger PDF downloaded");
   };
 
   const reset = () => {
@@ -482,6 +451,9 @@ function LedgerPage() {
             </Button>
             <Button variant="outline" size="sm" onClick={exportCsv} disabled={!sorted.length}>
               <Download className="h-4 w-4" /> CSV
+            </Button>
+            <Button size="sm" onClick={exportPdf} disabled={!sorted.length}>
+              <FileText className="h-4 w-4" /> PDF
             </Button>
           </div>
         }

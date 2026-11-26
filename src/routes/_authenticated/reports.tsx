@@ -1,8 +1,13 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useState, useMemo } from "react";
-import { Download, FileBarChart } from "lucide-react";
+import { Download, FileBarChart, FileText } from "lucide-react";
 import { useFinance } from "@/lib/finance/store";
 import { money, moneyShort, monthLabel, monthKey, isSameMonth } from "@/lib/finance/money";
+import {
+  exportAnnualReportPdf,
+  exportBillsReportPdf,
+  exportNetWorthPdf,
+} from "@/lib/finance/pdf-export";
 import {
   monthIncome,
   monthExpenses,
@@ -120,14 +125,68 @@ function ReportsPage() {
     toast.success("Exported report");
   };
 
+  const exportAnnualPdf = () => {
+    const months = [];
+    for (let i = 0; i < 12; i++) {
+      const d = new Date(year, i, 1);
+      const inc = monthIncome(state, d.getFullYear(), d.getMonth()).received;
+      const exp = monthExpenses(state, d.getFullYear(), d.getMonth());
+      months.push({
+        label: monthLabel(year, i),
+        income: inc,
+        expenses: exp,
+        net: inc - exp,
+      });
+    }
+    exportAnnualReportPdf({
+      year,
+      totalIncome: annual.totalIncome,
+      totalSpending: annual.totalSpending,
+      netCashFlow: annual.netCashFlow,
+      debtReduction: annual.debtReduction,
+      savingsContrib: annual.savingsContrib,
+      netWorth: netWorth(state),
+      upcomingBills: annualBills.upcoming,
+      overdueBills: annualBills.overdue,
+      months,
+      topCategories: annual.topCats.map((c) => ({ name: c.name, amount: c.amount })),
+    });
+    toast.success("PDF report downloaded");
+  };
+
+  const handleExportNetWorthPdf = () => {
+    const assets = netWorth(state) + totalDebt(state);
+    const liabilities = totalDebt(state);
+    exportNetWorthPdf({
+      assets,
+      liabilities,
+      netWorth: netWorth(state),
+      accounts: state.accounts
+        .filter((a) => a.active && a.includeInNetWorth)
+        .map((a) => ({ name: a.name, type: a.type, balance: a.currentBalance })),
+      debts: state.debts.map((d) => ({
+        name: d.nickname || d.creditor,
+        type: d.type,
+        balance: d.currentBalance,
+        apr: d.apr,
+      })),
+    });
+    toast.success("Net worth PDF downloaded");
+  };
+
   return (
     <AppLayout
       title="Reports & Analytics"
       description="Interactive financial reports"
       actions={
-        <Button size="sm" variant="outline" onClick={exportAnnual}>
-          <Download className="h-4 w-4" /> Export CSV
-        </Button>
+        <div className="flex gap-2">
+          <Button size="sm" variant="outline" onClick={exportAnnual}>
+            <Download className="h-4 w-4" /> CSV
+          </Button>
+          <Button size="sm" onClick={exportAnnualPdf}>
+            <FileText className="h-4 w-4" /> PDF
+          </Button>
+        </div>
       }
     >
       <div className="mb-4 flex flex-wrap items-center gap-2">
@@ -272,7 +331,14 @@ function ReportsPage() {
             </div>
           </TabsContent>
           <TabsContent value="networth">
-            <SectionCard title="Net Worth Snapshot">
+            <SectionCard
+              title="Net Worth Snapshot"
+              action={
+                <Button size="sm" variant="outline" onClick={handleExportNetWorthPdf}>
+                  <FileText className="h-4 w-4" /> Download PDF
+                </Button>
+              }
+            >
               <div className="grid grid-cols-3 gap-3">
                 <div className="rounded-lg bg-muted p-4">
                   <div className="text-xs text-muted-foreground">Assets</div>
@@ -381,11 +447,36 @@ function BillsReport({ state }: { state: ReturnType<typeof useFinance>["state"] 
     toast.success("Exported bills report");
   };
 
+  const exportBillsPdf = () => {
+    exportBillsReportPdf({
+      year,
+      upcoming: totalUpcoming,
+      overdue: totalOverdue,
+      paidThisYear: totalPaid,
+      annualized,
+      bills: [...bills]
+        .sort((a, b) => a.dueDate.localeCompare(b.dueDate))
+        .map((b) => ({
+          name: b.name,
+          payee: b.payee,
+          amountDue: b.amountDue,
+          dueDate: b.dueDate,
+          frequency: b.frequency,
+          status: BILL_STATUS_META[billStatus(b)]?.label || billStatus(b),
+          annualized: annualizedBill(b),
+        })),
+    });
+    toast.success("Bills PDF downloaded");
+  };
+
   return (
     <div className="space-y-4">
-      <div className="flex justify-end">
+      <div className="flex justify-end gap-2">
         <Button size="sm" variant="outline" onClick={exportBills}>
-          <Download className="h-4 w-4" /> Export Bills CSV
+          <Download className="h-4 w-4" /> CSV
+        </Button>
+        <Button size="sm" onClick={exportBillsPdf}>
+          <FileText className="h-4 w-4" /> PDF
         </Button>
       </div>
 
