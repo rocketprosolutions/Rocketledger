@@ -31,9 +31,11 @@ export function isConfirmed(state: FinanceState, id: string): boolean {
  *  ledger uses, keeping the simulation perfectly in sync. */
 export function applyConfirm(state: FinanceState, id: string, datePaid?: string): FinanceState {
   let next = state;
-  const paidDate = datePaid ?? todayISO();
 
-  // income-<id> → mark the income record as received
+  // income-<id> → mark the income record as received. The actual/received date
+  // defaults to the income's own expected date (NOT today) so confirming a
+  // transaction does not silently move its ledger row to today's date. The
+  // user can still override the date via the confirm popover.
   if (id.startsWith("income-")) {
     const incomeId = id.slice("income-".length);
     next = {
@@ -43,7 +45,7 @@ export function applyConfirm(state: FinanceState, id: string, datePaid?: string)
           ? {
               ...i,
               status: "received",
-              actualDate: paidDate,
+              actualDate: datePaid ?? i.expectedDate,
               updatedAt: new Date().toISOString(),
             }
           : i,
@@ -51,14 +53,21 @@ export function applyConfirm(state: FinanceState, id: string, datePaid?: string)
     };
   }
 
-  // bill-<id> → mark the bill as paid and record the paid date
+  // bill-<id> → mark the bill as paid. The paid date defaults to the bill's
+  // own due date (NOT today) for the same reason — confirming should not
+  // relocate the row to today unless the user explicitly picks a date.
   if (id.startsWith("bill-")) {
     const billId = id.slice("bill-".length);
     next = {
       ...next,
       bills: next.bills.map((b) =>
         b.id === billId && b.status !== "paid"
-          ? { ...b, status: "paid", paidDate, updatedAt: new Date().toISOString() }
+          ? {
+              ...b,
+              status: "paid",
+              paidDate: datePaid ?? b.dueDate,
+              updatedAt: new Date().toISOString(),
+            }
           : b,
       ),
     };
