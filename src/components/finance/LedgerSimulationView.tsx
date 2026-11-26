@@ -1,21 +1,23 @@
 // LedgerSimulationView — a "what-if" sandbox for the ledger. The user can
-// toggle confirmations on a *copy* of the ledger state and watch how the
-// running balance and flow totals would change, without touching their real
-// state.
+// toggle confirmations and edit dates on a *copy* of the ledger state and
+// watch how the running balance and flow totals would change, without
+// touching their real state.
 //
 // The simulation operates EXACTLY like the official ledger: it rebuilds the
 // ledger from a simulated FinanceState using the same `buildLedger` +
-// `withRunningBalances` pipeline, and applies the same `applyConfirm`/
-// `applyUnconfirm` side effects (marking income received, bills paid) that
-// the real confirm/unconfirm actions use. So the simulated balances, flow
-// totals, and row deltas always match what the official ledger would show
-// if the user actually confirmed those rows.
+// `withRunningBalances` pipeline, applies the same `applyConfirm`/
+// `applyUnconfirm` side effects (marking income received, bills paid), and
+// overrides source-record dates so the rebuild reflects the user's edits —
+// so simulated balances, flow totals, and row deltas always match what the
+// official ledger would show if the user actually confirmed those rows on
+// those dates.
 //
 // Controls:
 //   - Confirm all / Unconfirm all / Confirm up to a date / Reset to actual
-//   - Per-row toggle (click the row's simulate checkbox)
+//   - Per-row confirm toggle (click the row's simulate checkbox)
+//   - Per-row date edit (click the date cell — opening/adjustment rows excluded)
 import { useMemo, useState } from "react";
-import { FlaskConical, RotateCcw, CheckCheck, X, CalendarDays } from "lucide-react";
+import { FlaskConical, RotateCcw, CheckCheck, X, CalendarDays, CalendarClock } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
@@ -38,16 +40,76 @@ interface SimRow {
   simProjected: number;
 }
 
+/** Apply user-overridden dates to the source records so the simulated
+ *  ledger rebuilds with the new dates (affecting sort order, running
+ *  balances, and flow totals). Each ledger entry id maps to the underlying
+ *  record's date field, so editing a row's date moves the whole entry. */
+function applySimDates(state: FinanceState, simDates: Map<string, string>): FinanceState {
+  let next = state;
+  for (const [entryId, date] of simDates) {
+    if (!date) continue;
+    if (entryId.startsWith("income-")) {
+      const id = entryId.slice("income-".length);
+      next = {
+        ...next,
+        income: next.income.map((i) => (i.id === id ? { ...i, expectedDate: date } : i)),
+      };
+    } else if (entryId.startsWith("bill-")) {
+      const id = entryId.slice("bill-".length);
+      next = { ...next, bills: next.bills.map((b) => (b.id === id ? { ...b, dueDate: date } : b)) };
+    } else if (entryId.startsWith("expense-")) {
+      const id = entryId.slice("expense-".length);
+      next = {
+        ...next,
+        expenses: next.expenses.map((ex) => (ex.id === id ? { ...ex, date } : ex)),
+      };
+    } else if (entryId.startsWith("transfer-out-")) {
+      const id = entryId.slice("transfer-out-".length);
+      next = { ...next, transfers: next.transfers.map((t) => (t.id === id ? { ...t, date } : t)) };
+    } else if (entryId.startsWith("transfer-in-")) {
+      const id = entryId.slice("transfer-in-".length);
+      next = { ...next, transfers: next.transfers.map((t) => (t.id === id ? { ...t, date } : t)) };
+    } else if (entryId.startsWith("debt-")) {
+      const id = entryId.slice("debt-".length);
+      next = {
+        ...next,
+        debtPayments: next.debtPayments.map((p) => (p.id === id ? { ...p, date } : p)),
+      };
+    } else if (entryId.startsWith("savings-")) {
+      const id = entryId.slice("savings-".length);
+      next = {
+        ...next,
+        savingsContributions: next.savingsContributions.map((c) =>
+          c.id === id ? { ...c, date } : c,
+        ),
+      };
+    } else if (entryId.startsWith("tax-")) {
+      const id = entryId.slice("tax-".length);
+      next = {
+        ...next,
+        taxPayments: next.taxPayments.map((t) => (t.id === id ? { ...t, date } : t)),
+      };
+    } else if (entryId.startsWith("refund-")) {
+      const id = entryId.slice("refund-".length);
+      next = { ...next, refunds: next.refunds.map((r) => (r.id === id ? { ...r, date } : r)) };
+    }
+  }
+  return next;
+}
+
 /** Build a simulated state by applying the same confirm/unconfirm side
  *  effects the official ledger uses, then rebuild the ledger from that
- *  state so the simulation stays perfectly in sync with the real ledger. */
-function buildSimEntries(state: FinanceState, simConfirmed: Set<string>): LedgerEntry[] {
-  // Start from the real confirmed set so confirmed rows already have their
-  // side effects applied in the base state.
+ *  state so the simulation stays perfectly in sync with the real ledger.
+ *  Date overrides are applied first so the rebuild reflects the user's
+ *  edits. */
+function buildSimEntries(
+  state: FinanceState,
+  simConfirmed: Set<string>,
+  simDates: Map<string, string>,
+): LedgerEntry[] {
   let simState: FinanceState = { ...state, confirmedLedgerIds: [...simConfirmed] };
+  simState = applySimDates(simState, simDates);
 
-  // Apply confirm side effects for every id in the simulated set (mark income
-  // received, bills paid) and unconfirm side effects for ids removed.
   const realConfirmed = new Set(state.confirmedLedgerIds ?? []);
   for (const id of simConfirmed) {
     if (!realConfirmed.has(id)) simState = applyConfirm(simState, id);
@@ -56,8 +118,6 @@ function buildSimEntries(state: FinanceState, simConfirmed: Set<string>): Ledger
     if (!simConfirmed.has(id)) simState = applyUnconfirm(simState, id);
   }
 
-  // Rebuild the ledger + running balances from the simulated state — exactly
-  // what the official ledger does.
   return withRunningBalances(simState, buildLedger(simState));
 }
 
@@ -94,12 +154,7 @@ function computeSimRows(entries: LedgerEntry[], simConfirmed: Set<string>): SimR
       net += e.delta;
     }
     if (e.type !== "adjustment") {
-      // Projected includes every entry as-if-confirmed using the same
-      // projectedDelta logic baked into withRunningBalances.
-      projected +=
-        e.projectedBalance !== null && e.projectedBalance !== undefined
-          ? 0 // already cumulative — skip; we track via entry's own projected
-          : 0;
+      projected += e.projectedBalance !== null && e.projectedBalance !== undefined ? 0 : 0;
     }
     rows.push({
       entry: e,
@@ -139,6 +194,14 @@ export function LedgerSimulationView({
   // confirmed set and to know the full id list.
   const realEntries = useMemo(() => withRunningBalances(state, buildLedger(state)), [state]);
 
+  // Map of original (actual) dates by entry id — used to detect
+  // modifications and to revert a date back to its actual value.
+  const originalDates = useMemo(() => {
+    const m = new Map<string, string>();
+    for (const e of realEntries) m.set(e.id, e.date);
+    return m;
+  }, [realEntries]);
+
   // Seed the simulated confirmed set from the real confirmed state.
   const initialConfirmed = useMemo(
     () =>
@@ -151,9 +214,13 @@ export function LedgerSimulationView({
     [realEntries],
   );
   const [simConfirmed, setSimConfirmed] = useState<Set<string>>(initialConfirmed);
+  const [simDates, setSimDates] = useState<Map<string, string>>(new Map());
   const [upToDate, setUpToDate] = useState<string>(todayISO());
 
-  const simEntries = useMemo(() => buildSimEntries(state, simConfirmed), [state, simConfirmed]);
+  const simEntries = useMemo(
+    () => buildSimEntries(state, simConfirmed, simDates),
+    [state, simConfirmed, simDates],
+  );
   const rows = useMemo(() => computeSimRows(simEntries, simConfirmed), [simEntries, simConfirmed]);
   const flows = useMemo(() => flowTotals(rows), [rows]);
 
@@ -183,12 +250,25 @@ export function LedgerSimulationView({
       return next;
     });
 
+  /** Override a row's date in the simulation. Clearing the input (or
+   *  matching the original date) reverts the row to its actual date. */
+  const setSimDate = (id: string, date: string) =>
+    setSimDates((prev) => {
+      const next = new Map(prev);
+      if (!date || date === (originalDates.get(id) ?? "")) next.delete(id);
+      else next.set(id, date);
+      return next;
+    });
+
   const confirmAll = () => setSimConfirmed(new Set(simEntries.map((e) => e.id)));
   const unconfirmAll = () =>
     setSimConfirmed(
       new Set(simEntries.filter((e) => e.id.startsWith("opening-")).map((e) => e.id)),
     );
-  const reset = () => setSimConfirmed(new Set(initialConfirmed));
+  const reset = () => {
+    setSimConfirmed(new Set(initialConfirmed));
+    setSimDates(new Map());
+  };
   const confirmUpTo = () => {
     const cutoff = upToDate;
     setSimConfirmed(
@@ -201,6 +281,7 @@ export function LedgerSimulationView({
   const pendingCount = simEntries.filter(
     (e) => !e.id.startsWith("opening-") && !e.confirmed,
   ).length;
+  const editedDateCount = simDates.size;
 
   return (
     <div className="space-y-4">
@@ -209,9 +290,13 @@ export function LedgerSimulationView({
           <FlaskConical className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
           <div className="text-xs text-muted-foreground">
             <span className="font-medium text-foreground">Simulation mode</span> — toggle
-            confirmations to preview how your running balance would change. Nothing is saved until
-            you confirm from the main ledger views. {pendingCount} pending transaction
-            {pendingCount === 1 ? "" : "s"} to simulate.
+            confirmations and edit dates to preview how your running balance would change. Nothing
+            is saved until you confirm from the main ledger views. {pendingCount} pending
+            transaction{pendingCount === 1 ? "" : "s"} to simulate
+            {editedDateCount > 0
+              ? ` · ${editedDateCount} date${editedDateCount === 1 ? "" : "s"} edited`
+              : ""}
+            .
           </div>
         </div>
       </div>
@@ -279,11 +364,15 @@ export function LedgerSimulationView({
       </div>
 
       <div className="-mx-2 overflow-x-auto sm:mx-0">
-        <table className="w-full min-w-[680px] text-sm">
+        <table className="w-full min-w-[760px] text-sm">
           <thead className="ledger-sticky-head">
             <tr className="border-b border-border text-left text-xs uppercase tracking-wide text-muted-foreground">
               <th className="w-10 px-2 py-2">Sim</th>
-              <th className="px-2 py-2">Date</th>
+              <th className="px-2 py-2">
+                <span className="inline-flex items-center gap-1">
+                  <CalendarClock className="h-3 w-3" /> Date
+                </span>
+              </th>
               <th className="px-2 py-2">Type</th>
               <th className="px-2 py-2">Description</th>
               <th className="px-2 py-2 text-right">In</th>
@@ -296,6 +385,8 @@ export function LedgerSimulationView({
             {rows.map((r) => {
               const e = r.entry;
               const changed = r.simConfirmed !== !!e.confirmed;
+              const isDateEdited = simDates.has(e.id);
+              const canEditDate = e.type !== "opening" && e.type !== "adjustment";
               return (
                 <tr
                   key={e.id}
@@ -314,8 +405,23 @@ export function LedgerSimulationView({
                       className="h-4 w-4 cursor-pointer rounded border-border accent-primary"
                     />
                   </td>
-                  <td className="whitespace-nowrap px-2 py-2 text-muted-foreground">
-                    {shortDate(e.date)}
+                  <td className="whitespace-nowrap px-2 py-2">
+                    {canEditDate ? (
+                      <input
+                        type="date"
+                        value={e.date}
+                        onChange={(ev) => setSimDate(e.id, ev.target.value)}
+                        onClick={(ev) => ev.stopPropagation()}
+                        aria-label={`Edit date for ${e.description}`}
+                        className={`h-7 w-[128px] rounded border px-1.5 text-xs [color-scheme:dark] focus:outline-none ${
+                          isDateEdited
+                            ? "border-warning/60 bg-warning/10 text-warning"
+                            : "border-border/40 bg-transparent text-muted-foreground hover:border-primary/50 focus:border-primary"
+                        }`}
+                      />
+                    ) : (
+                      <span className="text-xs text-muted-foreground">{shortDate(e.date)}</span>
+                    )}
                   </td>
                   <td className="px-2 py-2">
                     <Badge variant="secondary" className={`text-[10px] ${TYPE_BADGE[e.type]}`}>
