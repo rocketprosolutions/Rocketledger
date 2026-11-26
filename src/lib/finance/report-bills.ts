@@ -1,5 +1,5 @@
 import type { Bill } from "./types";
-import { billStatus } from "./bill-status";
+import { billStatus, isBillPaid } from "./bill-status";
 import { isSameMonth } from "./money";
 import type { FinanceState } from "./types";
 
@@ -54,7 +54,10 @@ export function annualBillObligations(state: FinanceState, year: number): Annual
   for (const b of state.bills) {
     const st = billStatus(b);
     if (st === "paid" || st === "skipped") {
-      if (b.status === "paid" && new Date(b.dueDate + "T00:00:00").getFullYear() === year) {
+      if (
+        isBillPaid(b) &&
+        new Date((b.paidDate ?? b.dueDate) + "T00:00:00").getFullYear() === year
+      ) {
         paidThisYear += b.amountDue;
       }
       continue;

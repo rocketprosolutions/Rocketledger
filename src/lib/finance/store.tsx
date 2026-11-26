@@ -23,6 +23,7 @@ import type {
 import { uid, nowISO, todayISO, addMonths } from "./money";
 import { addBillOp, updateBillOp, deleteBillOp, payBillOp } from "./bill-ops";
 import { addRefundOp, updateRefundOp, deleteRefundOp } from "./refund-ops";
+import { isBillPaid } from "./bill-status";
 import { demoState } from "./demo-state";
 
 const STORAGE_KEY = "myfinance-pro-state-v1";
@@ -408,7 +409,8 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
           // Bill-linked expenses are only debited when the bill is paid, so
           // only refund them in that case (avoids inflating the account).
           const isBill = !!old.billId;
-          const billPaid = isBill && s.bills.find((b) => b.id === old.billId)?.status === "paid";
+          const linked = isBill ? s.bills.find((b) => b.id === old.billId) : undefined;
+          const billPaid = isBill && !!linked && isBillPaid(linked);
           if (!isBill || billPaid) {
             accounts = accounts.map((a) =>
               a.id === old.accountId

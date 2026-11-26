@@ -12,6 +12,7 @@
 
 import type { Bill, Frequency } from "./types";
 import { uid, nowISO } from "./money";
+import { isBillPaid } from "./bill-status";
 
 const RECURRING: Frequency[] = [
   "weekly",
@@ -139,7 +140,7 @@ export function generateUpcomingBills(
   for (const template of bills) {
     if (!isRecurringBill(template.frequency)) continue;
     // Only generate from a bill that is not yet paid/skipped (a live template).
-    if (template.status === "paid" || template.status === "skipped") continue;
+    if (isBillPaid(template) || template.status === "skipped") continue;
     const dates = generateBillOccurrenceDates(template.frequency, template.dueDate, monthsAhead);
     for (const date of dates) {
       const key = `${template.name}|${date}`;

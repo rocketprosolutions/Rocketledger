@@ -19,6 +19,7 @@ import {
   daysBetween,
 } from "@/lib/finance/money";
 import { billStatus } from "@/lib/finance/selectors";
+import { isBillPaid } from "@/lib/finance/bill-status";
 import { generateUpcomingBills } from "@/lib/finance/bill-recurring";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -346,7 +347,7 @@ export function MonthlyBillsView({
     .filter((b) => isSameMonth(b.dueDate, year, month))
     .sort((a, b) => a.dueDate.localeCompare(b.dueDate));
   const total = monthBills.reduce((s, b) => s + b.amountDue, 0);
-  const paid = monthBills.filter((b) => billStatus(b) === "paid");
+  const paid = monthBills.filter((b) => isBillPaid(b));
   const paidTotal = paid.reduce((s, b) => s + b.amountDue, 0);
 
   const shift = (delta: number) => {
@@ -433,6 +434,7 @@ function BillRow({
 }) {
   const days = daysBetween(todayISO(), b.dueDate);
   const st = billStatus(b);
+  const paid = isBillPaid(b);
   return (
     <div
       className={`flex flex-wrap items-center justify-between gap-2 rounded-lg border px-4 py-3 ${st === "overdue" ? "border-destructive/30 bg-destructive/5" : "border-border"}`}
@@ -450,7 +452,7 @@ function BillRow({
               <Repeat className="h-3 w-3" /> {b.frequency}
             </Badge>
           )}
-          {st === "paid" && (
+          {paid && (
             <Badge variant="secondary" className="text-[10px] bg-success/20 text-success">
               paid
             </Badge>
@@ -480,7 +482,7 @@ function BillRow({
         <span className="text-sm font-semibold tabular-nums text-foreground">
           {money(b.amountDue)}
         </span>
-        {st !== "paid" && (
+        {!paid && (
           <Button size="sm" variant="default" onClick={() => onPay(b)}>
             <CheckCircle2 className="h-4 w-4" />
           </Button>

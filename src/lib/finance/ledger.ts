@@ -10,6 +10,7 @@
 
 import type { FinanceState, Account } from "./types";
 import { isSameMonth } from "./money";
+import { isBillPaid } from "./bill-status";
 
 export type LedgerType =
   | "income"
@@ -127,7 +128,7 @@ export function buildLedger(state: FinanceState): LedgerEntry[] {
   // running balances and totals so they don't move cash that hasn't been
   // spent yet.
   for (const b of state.bills) {
-    const paid = b.status === "paid";
+    const paid = isBillPaid(b);
     const cat = b.categoryId
       ? (state.categories.find((c) => c.id === b.categoryId)?.name ?? "Bill")
       : "Bill";

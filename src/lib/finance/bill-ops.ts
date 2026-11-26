@@ -6,6 +6,7 @@
 import type { FinanceState, Bill, Expense } from "./types";
 import { uid, nowISO } from "./money";
 import { billToExpense } from "./bill-expense";
+import { isBillPaid } from "./bill-status";
 
 export function addBillOp(
   s: FinanceState,
@@ -62,7 +63,7 @@ export function payBillOp(
   date: string,
 ): FinanceState {
   const bill = s.bills.find((x) => x.id === billId);
-  if (!bill) return s;
+  if (!bill || isBillPaid(bill)) return s;
   const stamp = nowISO();
   let accounts = s.accounts;
   // Debit the account for the payment. The linked expense (created when the

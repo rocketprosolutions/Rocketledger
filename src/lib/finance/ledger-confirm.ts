@@ -21,6 +21,7 @@
 
 import type { FinanceState } from "./types";
 import { todayISO } from "./money";
+import { isBillPaid } from "./bill-status";
 
 export function isConfirmed(state: FinanceState, id: string): boolean {
   return (state.confirmedLedgerIds ?? []).includes(id);
@@ -61,7 +62,7 @@ export function applyConfirm(state: FinanceState, id: string, datePaid?: string)
     next = {
       ...next,
       bills: next.bills.map((b) =>
-        b.id === billId && b.status !== "paid"
+        b.id === billId && !isBillPaid(b)
           ? {
               ...b,
               status: "paid",
@@ -98,7 +99,7 @@ export function applyUnconfirm(state: FinanceState, id: string): FinanceState {
     next = {
       ...next,
       bills: next.bills.map((b) =>
-        b.id === billId && b.status === "paid"
+        b.id === billId && isBillPaid(b)
           ? { ...b, status: "upcoming", paidDate: null, updatedAt: new Date().toISOString() }
           : b,
       ),

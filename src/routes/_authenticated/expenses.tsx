@@ -15,6 +15,7 @@ import {
 import { useFinance } from "@/lib/finance/store";
 import { money, shortDate, todayISO, isSameMonth, nowISO, uid } from "@/lib/finance/money";
 import { monthExpenses, expensesByGroup, currentYearMonth } from "@/lib/finance/selectors";
+import { isBillPaid } from "@/lib/finance/bill-status";
 import { detectRecurring, detectDuplicates, detectLargeExpenses } from "@/lib/finance/detections";
 import { generateRecurringExpenses } from "@/lib/finance/expense-recurring";
 import { AppLayout } from "@/components/finance/AppLayout";
@@ -155,7 +156,8 @@ function ExpensePage() {
       for (const e of s.expenses) {
         if (!e.accountId) continue;
         const isBill = !!e.billId;
-        const billPaid = isBill && s.bills.find((b) => b.id === e.billId)?.status === "paid";
+        const linked = isBill ? s.bills.find((b) => b.id === e.billId) : undefined;
+        const billPaid = isBill && !!linked && isBillPaid(linked);
         if (!isBill || billPaid) {
           credits.set(e.accountId, (credits.get(e.accountId) ?? 0) + e.amount);
         }
