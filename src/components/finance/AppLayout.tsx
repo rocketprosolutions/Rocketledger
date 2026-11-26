@@ -33,6 +33,7 @@ import { GlobalSearch } from "@/components/finance/GlobalSearch";
 import { LaunchTrail } from "@/components/finance/LaunchTrail";
 import { CommandPalette } from "@/components/finance/CommandPalette";
 import { MobileBottomNav } from "@/components/finance/MobileBottomNav";
+import { ManualButton } from "@/components/finance/ManualDialog";
 import { useMembership } from "@/lib/finance/membership";
 
 const NAV = [
@@ -162,6 +163,7 @@ export function AppLayout({
             )}
           </div>
           <GlobalSearch />
+          <ManualButton />
           <Button
             variant="ghost"
             size="icon"
