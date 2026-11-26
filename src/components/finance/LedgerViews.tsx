@@ -116,7 +116,7 @@ export function sortEntries(entries: LedgerEntry[], field: SortField, dir: SortD
 }
 
 interface RowHandlers {
-  onConfirm: (id: string) => void;
+  onConfirm: (id: string, datePaid?: string) => void;
   onUnconfirm: (id: string) => void;
   onEdit: (e: LedgerEntry) => void;
   onNote: (e: LedgerEntry) => void;
@@ -150,36 +150,8 @@ function SelectCheckbox({
   );
 }
 
-export function ConfirmButton({
-  confirmed,
-  onConfirm,
-  onUnconfirm,
-}: {
-  confirmed: boolean;
-  onConfirm: () => void;
-  onUnconfirm: () => void;
-}) {
-  return (
-    <Button
-      size="icon"
-      variant={confirmed ? "secondary" : "outline"}
-      className={`h-8 w-8 shrink-0 ${
-        confirmed
-          ? "bg-success/20 text-success ring-1 ring-success/40 hover:bg-success/30"
-          : "text-muted-foreground hover:bg-accent"
-      }`}
-      onClick={(e) => {
-        e.stopPropagation();
-        if (confirmed) onUnconfirm();
-        else onConfirm();
-      }}
-      title={confirmed ? "Confirmed — click to unconfirm" : "Mark as confirmed"}
-      aria-pressed={confirmed}
-    >
-      <Check className="h-4 w-4" />
-    </Button>
-  );
-}
+import { ConfirmButton } from "./LedgerConfirmButton";
+export { ConfirmButton };
 
 function SortHeader({
   field,
@@ -363,7 +335,7 @@ export function DetailView({
                 <td className="px-2 py-2">
                   <ConfirmButton
                     confirmed={!!e.confirmed}
-                    onConfirm={() => onConfirm(e.id)}
+                    onConfirm={(d) => onConfirm(e.id, d)}
                     onUnconfirm={() => onUnconfirm(e.id)}
                   />
                 </td>
@@ -528,7 +500,7 @@ export function CompactView({
             />
             <ConfirmButton
               confirmed={!!e.confirmed}
-              onConfirm={() => onConfirm(e.id)}
+              onConfirm={(d) => onConfirm(e.id, d)}
               onUnconfirm={() => onUnconfirm(e.id)}
             />
             <div className="min-w-0 flex-1">
@@ -643,7 +615,7 @@ export function GroupedView({
                     />
                     <ConfirmButton
                       confirmed={!!e.confirmed}
-                      onConfirm={() => onConfirm(e.id)}
+                      onConfirm={(d) => onConfirm(e.id, d)}
                       onUnconfirm={() => onUnconfirm(e.id)}
                     />
                     <div className="min-w-0 flex-1">

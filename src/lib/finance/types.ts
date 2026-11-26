@@ -127,6 +127,7 @@ export interface Bill {
   autopay: boolean;
   minimumPayment: number; // cents
   status: BillStatus;
+  paidDate?: string | null; // ISO date the bill was paid (set when confirmed from the ledger)
   reminderDays: number;
   notes: string;
   createdAt: string;

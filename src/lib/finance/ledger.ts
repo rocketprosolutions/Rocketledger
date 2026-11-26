@@ -134,7 +134,9 @@ export function buildLedger(state: FinanceState): LedgerEntry[] {
     entries.push({
       id: `bill-${b.id}`,
       type: "bill",
-      date: b.dueDate,
+      // Once paid, the ledger row shows on the date the bill was actually
+      // paid (paidDate), not the original due date.
+      date: paid && b.paidDate ? b.paidDate : b.dueDate,
       description: b.name,
       category: cat,
       accountId: b.accountId,

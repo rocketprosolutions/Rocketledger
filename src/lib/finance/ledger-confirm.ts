@@ -7,9 +7,13 @@
 //
 // Confirming a row also reconciles the underlying record so the balance
 // actually moves:
-//   - Expected/overdue income  → marked "received" (delta becomes +net)
-//   - Unpaid bill              → marked "paid"     (delta becomes -amount)
+//   - Expected/overdue income  → marked "received" (delta becomes +net, actualDate = datePaid)
+//   - Unpaid bill              → marked "paid"     (delta becomes -amount, paidDate = datePaid)
 // Unconfirming reverses those transitions so the running balance reverts.
+//
+// `datePaid` lets the user record the actual date a transaction was paid or
+// received (defaults to today). For income it becomes `actualDate`; for bills
+// it becomes `paidDate`, which the ledger uses as the row date once paid.
 //
 // Opening-balance entries are auto-confirmed (they seed a real balance), and
 // entries are identified by their derived ledger `id`, so confirming is stable
@@ -23,8 +27,9 @@ export function isConfirmed(state: FinanceState, id: string): boolean {
 }
 
 /** Apply the side effects of confirming a ledger row to the source records. */
-function applyConfirm(state: FinanceState, id: string): FinanceState {
+function applyConfirm(state: FinanceState, id: string, datePaid?: string): FinanceState {
   let next = state;
+  const paidDate = datePaid ?? todayISO();
 
   // income-<id> → mark the income record as received
   if (id.startsWith("income-")) {
@@ -36,7 +41,7 @@ function applyConfirm(state: FinanceState, id: string): FinanceState {
           ? {
               ...i,
               status: "received",
-              actualDate: i.actualDate ?? todayISO(),
+              actualDate: paidDate,
               updatedAt: new Date().toISOString(),
             }
           : i,
@@ -44,14 +49,14 @@ function applyConfirm(state: FinanceState, id: string): FinanceState {
     };
   }
 
-  // bill-<id> → mark the bill as paid
+  // bill-<id> → mark the bill as paid and record the paid date
   if (id.startsWith("bill-")) {
     const billId = id.slice("bill-".length);
     next = {
       ...next,
       bills: next.bills.map((b) =>
         b.id === billId && b.status !== "paid"
-          ? { ...b, status: "paid", updatedAt: new Date().toISOString() }
+          ? { ...b, status: "paid", paidDate, updatedAt: new Date().toISOString() }
           : b,
       ),
     };
@@ -82,7 +87,7 @@ function applyUnconfirm(state: FinanceState, id: string): FinanceState {
       ...next,
       bills: next.bills.map((b) =>
         b.id === billId && b.status === "paid"
-          ? { ...b, status: "upcoming", updatedAt: new Date().toISOString() }
+          ? { ...b, status: "upcoming", paidDate: null, updatedAt: new Date().toISOString() }
           : b,
       ),
     };
@@ -91,10 +96,10 @@ function applyUnconfirm(state: FinanceState, id: string): FinanceState {
   return next;
 }
 
-export function confirmEntry(state: FinanceState, id: string): FinanceState {
+export function confirmEntry(state: FinanceState, id: string, datePaid?: string): FinanceState {
   const set = new Set(state.confirmedLedgerIds ?? []);
   set.add(id);
-  return applyConfirm({ ...state, confirmedLedgerIds: [...set] }, id);
+  return applyConfirm({ ...state, confirmedLedgerIds: [...set] }, id, datePaid);
 }
 
 export function unconfirmEntry(state: FinanceState, id: string): FinanceState {

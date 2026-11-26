@@ -241,8 +241,8 @@ function LedgerPage() {
 
   const clearSelection = () => setSelectedIds(new Set());
 
-  const onConfirm = (id: string) => {
-    setState((s) => confirmEntry(s, id));
+  const onConfirm = (id: string, datePaid?: string) => {
+    setState((s) => confirmEntry(s, id, datePaid));
     toast.success("Transaction confirmed — running balance updated.");
   };
   const onUnconfirm = (id: string) => {
