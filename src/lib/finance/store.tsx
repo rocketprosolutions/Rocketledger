@@ -25,6 +25,7 @@ import { addBillOp, updateBillOp, deleteBillOp, payBillOp } from "./bill-ops";
 import { addRefundOp, updateRefundOp, deleteRefundOp } from "./refund-ops";
 import { isBillPaid } from "./bill-status";
 import { demoState } from "./demo-state";
+import { hydrateState } from "./hydrate";
 
 const STORAGE_KEY = "myfinance-pro-state-v1";
 
@@ -175,12 +176,8 @@ function load(): FinanceState {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return emptyState();
-    const parsed = JSON.parse(raw) as FinanceState;
-    return {
-      ...emptyState(),
-      ...parsed,
-      categories: parsed.categories?.length ? parsed.categories : DEFAULT_CATEGORIES,
-    };
+    const parsed = JSON.parse(raw) as Partial<FinanceState>;
+    return hydrateState(parsed);
   } catch {
     return emptyState();
   }
@@ -410,7 +407,7 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
           // only refund them in that case (avoids inflating the account).
           const isBill = !!old.billId;
           const linked = isBill ? s.bills.find((b) => b.id === old.billId) : undefined;
-          const billPaid = isBill && !!linked && isBillPaid(linked);
+          const billPaid = linked ? isBillPaid(linked) : false;
           if (!isBill || billPaid) {
             accounts = accounts.map((a) =>
               a.id === old.accountId

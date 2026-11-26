@@ -167,6 +167,28 @@ export function hydrateState(persisted: Partial<FinanceState> | null | undefined
     const newExpenses = missing.map((b) => billToExpense(b, stamp));
     merged.expenses = [...merged.expenses, ...newExpenses];
   }
+  // Normalize stale "paid" bills: a bill marked paid with NO paidDate was set
+  // by old logic before paidDate existed. Reset it to a live status derived
+  // from its due date so it no longer shows as paid anywhere (bills page,
+  // ledger, dashboard, reports) until it is genuinely confirmed/paid.
+  let billsChanged = false;
+  merged.bills = merged.bills.map((b) => {
+    if (b.status === "paid" && !b.paidDate) {
+      billsChanged = true;
+      return { ...b, status: "upcoming" as const };
+    }
+    return b;
+  });
+  if (billsChanged) {
+    // Drop any ledger confirmations for bills that are no longer paid, so the
+    // ledger running balance doesn't count them as confirmed either.
+    const liveBillIds = new Set(merged.bills.filter((b) => b.paidDate).map((b) => `bill-${b.id}`));
+    if (merged.confirmedLedgerIds?.length) {
+      merged.confirmedLedgerIds = merged.confirmedLedgerIds.filter(
+        (id) => !id.startsWith("bill-") || liveBillIds.has(id),
+      );
+    }
+  }
   return merged;
 }
 

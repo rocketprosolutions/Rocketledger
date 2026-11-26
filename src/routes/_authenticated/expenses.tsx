@@ -157,7 +157,7 @@ function ExpensePage() {
         if (!e.accountId) continue;
         const isBill = !!e.billId;
         const linked = isBill ? s.bills.find((b) => b.id === e.billId) : undefined;
-        const billPaid = isBill && !!linked && isBillPaid(linked);
+        const billPaid = linked ? isBillPaid(linked) : false;
         if (!isBill || billPaid) {
           credits.set(e.accountId, (credits.get(e.accountId) ?? 0) + e.amount);
         }
