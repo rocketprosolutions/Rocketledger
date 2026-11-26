@@ -21,8 +21,10 @@ import { ledgerTypeLabel, type LedgerEntry } from "@/lib/finance/ledger";
 import { TYPE_BADGE } from "@/components/finance/LedgerShared";
 
 /** Intended delta for an entry as if it were confirmed/settled. Mirrors the
- *  private `projectedDelta` in ledger.ts so the simulation stays consistent. */
-function projectedDelta(e: LedgerEntry): number {
+ *  private `projectedDelta` in ledger.ts so the simulation stays consistent.
+ *  Scheduled entries (expected income / unpaid bills) carry delta: 0 in the
+ *  ledger; their intended effect once confirmed is ±amount based on type. */
+function intendedDelta(e: LedgerEntry): number {
   if (e.delta !== 0) return e.delta;
   if (e.type === "income") return e.amount;
   if (e.type === "bill") return -e.amount;
@@ -36,20 +38,32 @@ interface SimRow {
   simProjected: number;
 }
 
+/** Sort into chronological order (opening balances first) so the running
+ *  balance replays correctly regardless of the display sort the route uses. */
+function chronological(entries: LedgerEntry[]): LedgerEntry[] {
+  return [...entries].sort((a, b) => {
+    if (a.type === "opening" && b.type !== "opening") return -1;
+    if (b.type === "opening" && a.type !== "opening") return 1;
+    return a.date.localeCompare(b.date) || a.id.localeCompare(b.id);
+  });
+}
+
 /** Recompute simulated running + projected balances from the entry list and a
- *  simulated confirmed set, in chronological order. */
+ *  simulated confirmed set, in chronological order. Confirming a scheduled
+ *  row applies its intended delta (income +amount, bill −amount) so the
+ *  balance actually moves when you toggle it. */
 function computeSimRows(entries: LedgerEntry[], simConfirmed: Set<string>): SimRow[] {
   const rows: SimRow[] = [];
   let net = 0;
   let projected = 0;
-  for (const e of entries) {
+  for (const e of chronological(entries)) {
     const confirmed = e.id.startsWith("opening-") || simConfirmed.has(e.id);
-    if (confirmed && e.type !== "adjustment" && e.type !== "opening" && e.settled !== false) {
+    if (confirmed && e.type === "opening") {
       net += e.delta;
-    } else if (confirmed && e.type === "opening") {
-      net += e.delta;
+    } else if (confirmed && e.type !== "adjustment") {
+      net += intendedDelta(e);
     }
-    if (e.type !== "adjustment") projected += projectedDelta(e);
+    if (e.type !== "adjustment") projected += intendedDelta(e);
     rows.push({ entry: e, simConfirmed: confirmed, simRunning: net, simProjected: projected });
   }
   return rows;
@@ -62,10 +76,10 @@ function flowTotals(rows: SimRow[]) {
     const e = r.entry;
     if (e.type === "opening" || e.type === "adjustment") continue;
     if (e.type === "transfer-in" || e.type === "transfer-out") continue;
-    if (e.settled === false) continue;
     if (!r.simConfirmed) continue;
-    if (e.delta > 0) totalIn += e.delta;
-    else if (e.delta < 0) totalOut += -e.delta;
+    const d = intendedDelta(e);
+    if (d > 0) totalIn += d;
+    else if (d < 0) totalOut += -d;
   }
   return { totalIn, totalOut, net: totalIn - totalOut };
 }
@@ -241,10 +255,20 @@ export function LedgerSimulationView({
                   </td>
                   <td className="px-2 py-2 font-medium text-foreground">{e.description}</td>
                   <td className="whitespace-nowrap px-2 py-2 text-right tabular-nums text-success">
-                    {e.delta > 0 ? money(e.delta) : ""}
+                    {(() => {
+                      const d = r.simConfirmed ? intendedDelta(e) : e.delta;
+                      return d > 0 ? money(d) : "";
+                    })()}
                   </td>
                   <td className="whitespace-nowrap px-2 py-2 text-right tabular-nums text-destructive">
-                    {e.delta < 0 ? money(-e.delta) : e.settled === false ? money(e.amount) : ""}
+                    {(() => {
+                      const d = r.simConfirmed ? intendedDelta(e) : e.delta;
+                      return d < 0
+                        ? money(-d)
+                        : !r.simConfirmed && e.settled === false
+                          ? money(e.amount)
+                          : "";
+                    })()}
                   </td>
                   <td className="whitespace-nowrap px-2 py-2 text-right font-medium tabular-nums text-foreground">
                     {money(r.simRunning)}
