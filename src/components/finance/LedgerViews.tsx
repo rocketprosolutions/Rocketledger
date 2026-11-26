@@ -68,10 +68,13 @@ export const TYPE_BADGE: Record<LedgerType, string> = {
 };
 
 /** Sort entries by a field. Running balances were already computed in
- *  chronological order, so they remain correct after reordering. */
+ *  chronological order, so they remain correct after reordering. Opening
+ *  balances always stay pinned to the top regardless of the active sort. */
 export function sortEntries(entries: LedgerEntry[], field: SortField, dir: SortDir): LedgerEntry[] {
   const sign = dir === "asc" ? 1 : -1;
   return [...entries].sort((a, b) => {
+    if (a.type === "opening" && b.type !== "opening") return -1;
+    if (b.type === "opening" && a.type !== "opening") return 1;
     let cmp = 0;
     switch (field) {
       case "date":
