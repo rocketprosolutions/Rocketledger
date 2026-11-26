@@ -78,11 +78,11 @@ import {
 import {
   QuickAddIncome,
   QuickAddExpense,
-  QuickAddBill,
   QuickAddDebt,
   QuickAddTransfer,
   QuickAddGoal,
 } from "@/components/finance/quick-add";
+import { QuickAddBill } from "@/components/finance/QuickAddBillDialog";
 import { CustomizeDashboardDialog } from "@/components/finance/CustomizeDashboardDialog";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";

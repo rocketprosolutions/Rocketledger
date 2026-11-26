@@ -13,9 +13,29 @@ export function addBillOp(
   b: Omit<Bill, "id" | "createdAt" | "updatedAt">,
 ): FinanceState {
   const stamp = nowISO();
-  const bill: Bill = { ...b, id: uid(), createdAt: stamp, updatedAt: stamp };
+  const { paidDate, ...billFields } = b;
+  const bill: Bill = {
+    ...billFields,
+    paidDate: null,
+    id: uid(),
+    createdAt: stamp,
+    updatedAt: stamp,
+  };
   const expense = billToExpense(bill, stamp);
-  return { ...s, bills: [...s.bills, bill], expenses: [...s.expenses, expense] };
+  let next: FinanceState = {
+    ...s,
+    bills: [...s.bills, bill],
+    expenses: [...s.expenses, expense],
+  };
+  // If a paidDate was provided, immediately mark the bill as paid — this
+  // mirrors the ledger confirm path (debits the account, records a
+  // BillPayment, and adds the bill to confirmedLedgerIds) so the ledger
+  // shows it as confirmed on the correct date without requiring a separate
+  // confirm step.
+  if (paidDate) {
+    next = payBillOp(next, bill.id, b.amountDue, paidDate);
+  }
+  return next;
 }
 
 export function updateBillOp(s: FinanceState, id: string, patch: Partial<Bill>): FinanceState {
@@ -38,7 +58,28 @@ export function updateBillOp(s: FinanceState, id: string, patch: Partial<Bill>):
         }
       : e,
   );
-  return { ...s, bills: s.bills.map((x) => (x.id === id ? next : x)), expenses };
+  let result: FinanceState = {
+    ...s,
+    bills: s.bills.map((x) => (x.id === id ? next : x)),
+    expenses,
+  };
+  // Handle payment transitions when a paidDate is set or cleared from the
+  // bill dialog. This mirrors the ledger confirm/unconfirm paths so the
+  // account balance and confirmedLedgerIds stay in sync.
+  const wasPaid = isBillPaid(bill);
+  const willBePaid = !!next.paidDate && next.status === "paid";
+  if (willBePaid && wasPaid && bill.paidDate !== next.paidDate) {
+    // Already paid, date changed — reverse old payment and re-apply.
+    result = unpayBillOp(result, id);
+    result = payBillOp(result, id, next.amountDue, next.paidDate!);
+  } else if (willBePaid && !wasPaid) {
+    // Newly paid.
+    result = payBillOp(result, id, next.amountDue, next.paidDate!);
+  } else if (!willBePaid && wasPaid) {
+    // Unpaid — reverse the payment.
+    result = unpayBillOp(result, id);
+  }
+  return result;
 }
 
 export function deleteBillOp(s: FinanceState, id: string): FinanceState {
@@ -94,6 +135,38 @@ export function payBillOp(
     bills,
     billPayments: [...s.billPayments, payment],
     accounts,
+    confirmedLedgerIds: [...confirmedSet],
+  };
+}
+
+/** Reverse a bill payment — credits the account back, removes the
+ *  BillPayment records, clears paidDate/status, and removes the bill from
+ *  confirmedLedgerIds. Mirrors applyUnconfirm but also reverses the
+ *  account debit that payBillOp performed. */
+export function unpayBillOp(s: FinanceState, billId: string): FinanceState {
+  const bill = s.bills.find((x) => x.id === billId);
+  if (!bill || !isBillPaid(bill)) return s;
+  const stamp = nowISO();
+  const payments = s.billPayments.filter((p) => p.billId === billId);
+  const totalPaid = payments.reduce((sum, p) => sum + p.amount, 0);
+  let accounts = s.accounts;
+  if (bill.accountId && totalPaid > 0) {
+    accounts = accounts.map((a) =>
+      a.id === bill.accountId
+        ? { ...a, currentBalance: a.currentBalance + totalPaid, updatedAt: stamp }
+        : a,
+    );
+  }
+  const bills = s.bills.map((x) =>
+    x.id === billId ? { ...x, status: "upcoming" as const, paidDate: null, updatedAt: stamp } : x,
+  );
+  const confirmedSet = new Set(s.confirmedLedgerIds ?? []);
+  confirmedSet.delete(`bill-${billId}`);
+  return {
+    ...s,
+    bills,
+    accounts,
+    billPayments: s.billPayments.filter((p) => p.billId !== billId),
     confirmedLedgerIds: [...confirmedSet],
   };
 }

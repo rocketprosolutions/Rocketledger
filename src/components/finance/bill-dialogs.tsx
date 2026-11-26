@@ -170,6 +170,7 @@ export function BillDialog({
   const [categoryId, setCategoryId] = useState(editing?.categoryId || "");
   const [accountId, setAccountId] = useState<string | null>(editing?.accountId || null);
   const [autopay, setAutopay] = useState(editing?.autopay ?? false);
+  const [paidDate, setPaidDate] = useState(editing?.paidDate ?? "");
   void state;
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -276,6 +277,14 @@ export function BillDialog({
             />{" "}
             Autopay enabled
           </label>
+          <div className="space-y-1.5">
+            <Label className="text-xs font-medium">Date Paid (optional)</Label>
+            <Input type="date" value={paidDate} onChange={(e) => setPaidDate(e.target.value)} />
+            <p className="text-xs text-muted-foreground">
+              Set to mark this bill as paid on a specific date — it syncs to the ledger as
+              confirmed. Leave blank if not yet paid; the ledger confirm date will be used instead.
+            </p>
+          </div>
         </div>
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)}>
@@ -301,9 +310,12 @@ export function BillDialog({
                 accountId,
                 autopay,
                 minimumPayment: amountDue,
-                status: (editing?.status === "paid" || editing?.status === "skipped"
-                  ? editing.status
-                  : "upcoming") as BillStatus,
+                status: (paidDate
+                  ? "paid"
+                  : editing?.status === "skipped"
+                    ? "skipped"
+                    : "upcoming") as BillStatus,
+                paidDate: paidDate || null,
                 reminderDays: editing?.reminderDays ?? 3,
                 notes: editing?.notes || "",
               };

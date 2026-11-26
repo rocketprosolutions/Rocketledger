@@ -12,15 +12,17 @@ import { todayISO } from "@/lib/finance/money";
 
 export function ConfirmButton({
   confirmed,
+  defaultDate,
   onConfirm,
   onUnconfirm,
 }: {
   confirmed: boolean;
+  defaultDate?: string;
   onConfirm: (datePaid?: string) => void;
   onUnconfirm: () => void;
 }) {
   const [open, setOpen] = useState(false);
-  const [datePaid, setDatePaid] = useState(todayISO());
+  const [datePaid, setDatePaid] = useState(defaultDate ?? todayISO());
 
   if (confirmed) {
     return (
@@ -49,7 +51,7 @@ export function ConfirmButton({
           className="h-6 w-6 shrink-0 text-muted-foreground hover:bg-accent"
           onClick={(e) => {
             e.stopPropagation();
-            setDatePaid(todayISO());
+            setDatePaid(defaultDate ?? todayISO());
           }}
           title="Mark as paid / received"
           aria-pressed={false}

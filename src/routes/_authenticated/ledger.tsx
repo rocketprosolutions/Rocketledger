@@ -54,11 +54,11 @@ import { getLedgerNote, getLedgerTags } from "@/lib/finance/ledger-notes";
 import {
   QuickAddIncome,
   QuickAddExpense,
-  QuickAddBill,
   QuickAddTransfer,
   QuickAddDebt,
   QuickAddGoal,
 } from "@/components/finance/quick-add";
+import { QuickAddBill } from "@/components/finance/QuickAddBillDialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {

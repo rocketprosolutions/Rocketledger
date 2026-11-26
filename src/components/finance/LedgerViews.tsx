@@ -337,6 +337,7 @@ export function DetailView({
                 <td className="px-2 py-2">
                   <ConfirmButton
                     confirmed={!!e.confirmed}
+                    defaultDate={e.date}
                     onConfirm={(d) => onConfirm(e.id, d)}
                     onUnconfirm={() => onUnconfirm(e.id)}
                   />
@@ -502,6 +503,7 @@ export function CompactView({
             />
             <ConfirmButton
               confirmed={!!e.confirmed}
+              defaultDate={e.date}
               onConfirm={(d) => onConfirm(e.id, d)}
               onUnconfirm={() => onUnconfirm(e.id)}
             />
@@ -617,6 +619,7 @@ export function GroupedView({
                     />
                     <ConfirmButton
                       confirmed={!!e.confirmed}
+                      defaultDate={e.date}
                       onConfirm={(d) => onConfirm(e.id, d)}
                       onUnconfirm={() => onUnconfirm(e.id)}
                     />

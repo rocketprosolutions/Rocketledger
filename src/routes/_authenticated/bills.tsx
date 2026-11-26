@@ -22,7 +22,7 @@ import {
 } from "@/components/finance/bill-dialogs";
 import { AppLayout } from "@/components/finance/AppLayout";
 import { StatCard, SectionCard, EmptyState } from "@/components/finance/widgets";
-import { QuickAddBill } from "@/components/finance/quick-add";
+import { QuickAddBill } from "@/components/finance/QuickAddBillDialog";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
