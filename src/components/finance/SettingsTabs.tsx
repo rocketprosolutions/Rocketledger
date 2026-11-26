@@ -43,17 +43,20 @@ import {
 import { toast } from "sonner";
 import { money } from "@/lib/finance/money";
 import { useTour } from "@/components/finance/Tour";
+import { Zap } from "lucide-react";
 import { FamilyAccessCard } from "@/components/finance/FamilyAccessCard";
 import { SpendingAlertsSection } from "@/components/finance/SpendingAlertsSection";
+import { TemplatesSection } from "@/components/finance/TemplatesSection";
 import { cn } from "@/lib/utils";
 
-type TabId = "profile" | "preferences" | "categories" | "alerts" | "data" | "family";
+type TabId = "profile" | "preferences" | "categories" | "alerts" | "templates" | "data" | "family";
 
 const TABS: { id: TabId; label: string; icon: typeof SettingsIcon }[] = [
   { id: "profile", label: "Profile", icon: SettingsIcon },
   { id: "preferences", label: "Preferences", icon: SlidersHorizontal },
   { id: "categories", label: "Categories", icon: Tags },
   { id: "alerts", label: "Alerts", icon: Bell },
+  { id: "templates", label: "Templates", icon: Zap },
   { id: "data", label: "Data", icon: DatabaseBackup },
   { id: "family", label: "Family", icon: Users },
 ];
@@ -527,6 +530,8 @@ export function SettingsTabs() {
         )}
 
         {tab === "alerts" && <SpendingAlertsSection />}
+
+        {tab === "templates" && <TemplatesSection />}
 
         {tab === "family" && <FamilyAccessCard />}
       </div>

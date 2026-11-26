@@ -26,6 +26,7 @@ import { Route as AuthenticatedReportsRouteImport } from './routes/_authenticate
 import { Route as AuthenticatedSavingsRouteImport } from './routes/_authenticated/savings'
 import { Route as AuthenticatedSettingsRouteImport } from './routes/_authenticated/settings'
 import { Route as AuthenticatedTaxRouteImport } from './routes/_authenticated/tax'
+import { Route as AuthenticatedYearReviewRouteImport } from './routes/_authenticated/year-review'
 
 const AuthenticatedRouteRoute = AuthenticatedRouteRouteImport.update({
   id: '/_authenticated',
@@ -111,6 +112,11 @@ const AuthenticatedTaxRoute = AuthenticatedTaxRouteImport.update({
   path: '/tax',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedYearReviewRoute = AuthenticatedYearReviewRouteImport.update({
+  id: '/year-review',
+  path: '/year-review',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof AuthenticatedIndexRoute
@@ -129,6 +135,7 @@ export interface FileRoutesByFullPath {
   '/savings': typeof AuthenticatedSavingsRoute
   '/settings': typeof AuthenticatedSettingsRoute
   '/tax': typeof AuthenticatedTaxRoute
+  '/year-review': typeof AuthenticatedYearReviewRoute
 }
 export interface FileRoutesByTo {
   '/auth': typeof AuthRoute
@@ -146,6 +153,7 @@ export interface FileRoutesByTo {
   '/savings': typeof AuthenticatedSavingsRoute
   '/settings': typeof AuthenticatedSettingsRoute
   '/tax': typeof AuthenticatedTaxRoute
+  '/year-review': typeof AuthenticatedYearReviewRoute
   '/': typeof AuthenticatedIndexRoute
 }
 export interface FileRoutesById {
@@ -166,6 +174,7 @@ export interface FileRoutesById {
   '/_authenticated/savings': typeof AuthenticatedSavingsRoute
   '/_authenticated/settings': typeof AuthenticatedSettingsRoute
   '/_authenticated/tax': typeof AuthenticatedTaxRoute
+  '/_authenticated/year-review': typeof AuthenticatedYearReviewRoute
   '/_authenticated/': typeof AuthenticatedIndexRoute
 }
 export interface FileRouteTypes {
@@ -187,6 +196,7 @@ export interface FileRouteTypes {
     | '/savings'
     | '/settings'
     | '/tax'
+    | '/year-review'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/auth'
@@ -204,6 +214,7 @@ export interface FileRouteTypes {
     | '/savings'
     | '/settings'
     | '/tax'
+    | '/year-review'
     | '/'
   id:
     | '__root__'
@@ -223,6 +234,7 @@ export interface FileRouteTypes {
     | '/_authenticated/savings'
     | '/_authenticated/settings'
     | '/_authenticated/tax'
+    | '/_authenticated/year-review'
     | '/_authenticated/'
   fileRoutesById: FileRoutesById
 }
@@ -352,6 +364,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedTaxRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/year-review': {
+      id: '/_authenticated/year-review'
+      path: '/year-review'
+      fullPath: '/year-review'
+      preLoaderRoute: typeof AuthenticatedYearReviewRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
   }
 }
 
@@ -370,6 +389,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedSavingsRoute: typeof AuthenticatedSavingsRoute
   AuthenticatedSettingsRoute: typeof AuthenticatedSettingsRoute
   AuthenticatedTaxRoute: typeof AuthenticatedTaxRoute
+  AuthenticatedYearReviewRoute: typeof AuthenticatedYearReviewRoute
   AuthenticatedIndexRoute: typeof AuthenticatedIndexRoute
 }
 
@@ -388,6 +408,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedSavingsRoute: AuthenticatedSavingsRoute,
   AuthenticatedSettingsRoute: AuthenticatedSettingsRoute,
   AuthenticatedTaxRoute: AuthenticatedTaxRoute,
+  AuthenticatedYearReviewRoute: AuthenticatedYearReviewRoute,
   AuthenticatedIndexRoute: AuthenticatedIndexRoute,
 }
 

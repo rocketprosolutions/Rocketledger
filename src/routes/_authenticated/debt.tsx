@@ -16,6 +16,7 @@ import { totalDebt, totalDebtMinPayments, simulatePayoff } from "@/lib/finance/s
 import { AppLayout } from "@/components/finance/AppLayout";
 import { StatCard, SectionCard, EmptyState } from "@/components/finance/widgets";
 import { QuickAddDebt } from "@/components/finance/quick-add";
+import { DebtPayoffComparison } from "@/components/finance/DebtPayoffComparison";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
@@ -256,6 +257,10 @@ function DebtPage() {
             </p>
           </div>
         </SectionCard>
+      </div>
+
+      <div className="mt-4">
+        <DebtPayoffComparison state={state} />
       </div>
 
       <QuickAddDebt open={quick} onOpenChange={setQuick} />

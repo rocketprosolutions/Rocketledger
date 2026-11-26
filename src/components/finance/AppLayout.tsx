@@ -50,6 +50,7 @@ const NAV = [
   { to: "/forecast", label: "Cash Flow Forecast", icon: LineChart, tour: "nav-forecast" },
   { to: "/tax", label: "Tax Planning", icon: Landmark, tour: "nav-tax" },
   { to: "/reports", label: "Reports & Analytics", icon: FileBarChart, tour: "nav-reports" },
+  { to: "/year-review", label: "Year in Review", icon: Sparkles, tour: "nav-year-review" },
   { to: "/insights", label: "Financial Insights", icon: Lightbulb, tour: "nav-insights" },
   { to: "/settings", label: "Settings", icon: Settings, tour: "nav-settings" },
 ];

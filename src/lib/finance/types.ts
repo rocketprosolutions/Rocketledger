@@ -316,4 +316,19 @@ export interface FinanceState {
   favorites?: TransactionFavorite[];
   // Onboarding: true once the user has dismissed the setup wizard.
   setupWizardSeen?: boolean;
+  // Reusable transaction templates for one-click re-entry.
+  templates?: TransactionTemplate[];
+}
+
+export interface TransactionTemplate {
+  id: ID;
+  name: string;
+  kind: "income" | "expense" | "transfer";
+  amount: number; // cents
+  description: string;
+  categoryId?: ID | null;
+  accountId?: ID | null;
+  toAccountId?: ID | null; // transfers
+  source?: string; // income source
+  createdAt: string;
 }
