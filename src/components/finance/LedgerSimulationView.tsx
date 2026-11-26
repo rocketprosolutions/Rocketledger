@@ -61,12 +61,20 @@ function buildSimEntries(state: FinanceState, simConfirmed: Set<string>): Ledger
   return withRunningBalances(simState, buildLedger(simState));
 }
 
-/** Sort into chronological order (opening balances first) so the running
- *  balance replays correctly regardless of the display sort the route uses. */
-function chronological(entries: LedgerEntry[]): LedgerEntry[] {
+/** Sort exactly like the official ledger: opening balances first, then
+ *  confirmed transactions, then unconfirmed — each tier ordered by date.
+ *  This mirrors `sortEntries` in LedgerViews so the simulation displays in
+ *  the same order the user sees in the real ledger. */
+function chronological(entries: LedgerEntry[], simConfirmed: Set<string>): LedgerEntry[] {
+  const rank = (e: LedgerEntry) => {
+    if (e.type === "opening") return 0;
+    if (e.id.startsWith("opening-") || simConfirmed.has(e.id)) return 1;
+    return 2;
+  };
   return [...entries].sort((a, b) => {
-    if (a.type === "opening" && b.type !== "opening") return -1;
-    if (b.type === "opening" && a.type !== "opening") return 1;
+    const ra = rank(a);
+    const rb = rank(b);
+    if (ra !== rb) return ra - rb;
     return a.date.localeCompare(b.date) || a.id.localeCompare(b.id);
   });
 }
@@ -78,7 +86,7 @@ function computeSimRows(entries: LedgerEntry[], simConfirmed: Set<string>): SimR
   const rows: SimRow[] = [];
   let net = 0;
   let projected = 0;
-  for (const e of chronological(entries)) {
+  for (const e of chronological(entries, simConfirmed)) {
     const confirmed = e.id.startsWith("opening-") || simConfirmed.has(e.id);
     if (confirmed && e.type === "opening") {
       net += e.delta;
