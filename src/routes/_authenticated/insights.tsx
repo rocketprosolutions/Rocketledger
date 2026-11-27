@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { useFinance } from "@/lib/finance/store";
 import { generateInsights } from "@/lib/finance/selectors";
+import { generateAdvisoryInsights } from "@/lib/finance/advisory-insights";
 import { generateSmartInsights, lastYearComparison } from "@/lib/finance/smart-insights";
 import { money } from "@/lib/finance/money";
 import { AppLayout } from "@/components/finance/AppLayout";
@@ -61,9 +62,11 @@ const SEVERITY = {
 function InsightsPage() {
   const { state } = useFinance();
   const insights = useMemo(() => generateInsights(state), [state]);
+  const advisory = useMemo(() => generateAdvisoryInsights(state), [state]);
   const smart = useMemo(() => generateSmartInsights(state), [state]);
   const yoy = useMemo(() => lastYearComparison(state), [state]);
-  const cats = [...new Set(insights.map((i) => i.category))];
+  const allInsights = [...insights, ...advisory];
+  const cats = [...new Set(allInsights.map((i) => i.category))];
 
   return (
     <AppLayout title="Financial Insights" description="AI-assisted analysis of your data">
@@ -172,6 +175,43 @@ function InsightsPage() {
         </div>
       )}
 
+      {/* Advisory & knowledge — savings rate, debt health, cash runway, net worth, tax, education */}
+      {advisory.length > 0 && (
+        <div className="mb-6">
+          <div className="mb-3 flex items-center gap-2">
+            <Lightbulb className="h-5 w-5 text-primary" />
+            <h2 className="font-display text-lg font-semibold text-foreground">
+              Advisory &amp; Knowledge
+            </h2>
+            <Badge variant="secondary" className="text-[10px]">
+              from your data
+            </Badge>
+          </div>
+          <div className="grid gap-4 lg:grid-cols-2">
+            {advisory.map((ins) => {
+              const s = SEVERITY[ins.severity];
+              const Icon = s.icon;
+              return (
+                <div key={ins.id} className={`rounded-xl border p-4 ${s.bg}`}>
+                  <div className="mb-2 flex items-center justify-between">
+                    <div className="flex items-center gap-2">
+                      <Icon className={`h-5 w-5 ${s.color}`} />
+                      <h3 className="font-display text-sm font-semibold text-foreground">
+                        {ins.title}
+                      </h3>
+                    </div>
+                    <Badge variant="outline" className="text-[10px]">
+                      {ins.category}
+                    </Badge>
+                  </div>
+                  <p className="text-sm text-muted-foreground">{ins.detail}</p>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
       {insights.length ? (
         <div className="grid gap-4 lg:grid-cols-2">
           {insights.map((ins) => {
@@ -195,19 +235,19 @@ function InsightsPage() {
             );
           })}
         </div>
-      ) : (
+      ) : advisory.length === 0 ? (
         <EmptyState
           title="No insights yet"
           description="Add income, expenses, bills, and debt records to generate personalized insights from your data."
         />
-      )}
+      ) : null}
 
       <div className="mt-6">
         <SectionCard title="Insight Categories">
           {cats.length ? (
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
               {cats.map((c) => {
-                const count = insights.filter((i) => i.category === c).length;
+                const count = allInsights.filter((i) => i.category === c).length;
                 return (
                   <div key={c} className="rounded-lg border border-border p-3">
                     <div className="flex items-center gap-2">
