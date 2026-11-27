@@ -175,14 +175,6 @@ export function AppLayout({
           >
             <CommandIcon className="h-5 w-5" />
           </Button>
-          {state.demoMode && (
-            <Badge
-              variant="secondary"
-              className="hidden bg-warning/20 text-warning-foreground md:inline-flex"
-            >
-              Demo Mode
-            </Badge>
-          )}
           <NotificationBell />
           <Button
             variant="ghost"
