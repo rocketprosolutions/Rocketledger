@@ -43,12 +43,14 @@ export const setFinanceState = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const ctx = context as any as AuthCtx;
     const ownerId = await effectiveOwnerId(ctx);
-    const { error } = await ctx.supabase
+    const { data: row, error } = await ctx.supabase
       .from("finance_state")
       .upsert(
         { user_id: ownerId, data, updated_at: new Date().toISOString() },
         { onConflict: "user_id" },
-      );
+      )
+      .select("updated_at")
+      .single();
     if (error) throw error;
-    return data as any;
+    return { updated_at: (row as any)?.updated_at ?? null } as any;
   });

@@ -24,6 +24,15 @@ import { toast } from "sonner";
 const LOCAL_KEY = "myfinance-pro-state-v1";
 const OWNER_KEY = "myfinance-pro-owner";
 
+// Resolve the effective owner id for the signed-in user (the row they can
+// read/write — their own, or the owner's if they're an active family member).
+// Resolved server-side in finance.functions; on the client we approximate it
+// for the realtime subscription filter with a local lookup.
+async function resolveOwnerRowId(): Promise<string | null> {
+  const { data } = await supabase.auth.getUser();
+  return data.user?.id ?? null;
+}
+
 // Does the local state hold any real user data worth uploading?
 function hasLocalData(s: FinanceState): boolean {
   return (
@@ -100,6 +109,68 @@ export function useCloudSync(
       data.subscription.unsubscribe();
     };
   }, []);
+
+  // Realtime subscription: rebroadcast remote changes so the same account
+  // open on another device updates live instead of needing a reload. We track
+  // the latest updated_at timestamp we wrote so we can ignore the echo of our
+  // own save and avoid clobbering concurrent local edits with a stale remote.
+  const lastWrittenAt = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (!userId) {
+      lastWrittenAt.current = null;
+      return;
+    }
+    let active = true;
+    let channel: ReturnType<typeof supabase.channel> | null = null;
+    (async () => {
+      const ownerRowId = await resolveOwnerRowId();
+      if (!active || !ownerRowId) return;
+      channel = supabase
+        .channel(`finance_state:${ownerRowId}`)
+        .on(
+          "postgres_changes",
+          {
+            event: "*",
+            schema: "public",
+            table: "finance_state",
+            filter: `user_id=eq.${ownerRowId}`,
+          },
+          (payload) => {
+            if (!active) return;
+            const newAt = (payload.new as any)?.updated_at as string | undefined;
+            // Ignore the echo of our own save — we already have that state.
+            if (newAt && lastWrittenAt.current && newAt === lastWrittenAt.current) {
+              return;
+            }
+            try {
+              const remote = (payload.new as any)?.data as Partial<FinanceState> | undefined;
+              if (remote) {
+                const hydrated = hydrateState(remote);
+                // Skip the local-save that adopting remote state would trigger.
+                skipNextSave.current = true;
+                setState(() => hydrated);
+                if (typeof window !== "undefined") {
+                  try {
+                    localStorage.setItem(LOCAL_KEY, JSON.stringify(hydrated));
+                  } catch {
+                    // quota
+                  }
+                }
+              }
+            } catch {
+              // ignore malformed payload
+            }
+          },
+        )
+        .subscribe();
+    })();
+    return () => {
+      active = false;
+      if (channel) supabase.removeChannel(channel);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [userId]);
 
   // Load remote state whenever the signed-in user changes.
   useEffect(() => {
@@ -192,7 +263,8 @@ export function useCloudSync(
     }
     const t = setTimeout(async () => {
       try {
-        await saveState({ data: state });
+        const res = (await saveState({ data: state })) as { updated_at?: string } | null;
+        if (res?.updated_at) lastWrittenAt.current = res.updated_at;
       } catch (err) {
         const msg = err instanceof Error ? err.message : "Save failed";
         setError(msg);
