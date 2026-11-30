@@ -26,11 +26,21 @@ const OWNER_KEY = "myfinance-pro-owner";
 
 // Resolve the effective owner id for the signed-in user (the row they can
 // read/write — their own, or the owner's if they're an active family member).
-// Resolved server-side in finance.functions; on the client we approximate it
-// for the realtime subscription filter with a local lookup.
+// The finance_state row is keyed by the OWNER's user id, so a family member
+// must subscribe to the owner's row, not their own — otherwise realtime
+// updates never reach them.
 async function resolveOwnerRowId(): Promise<string | null> {
-  const { data } = await supabase.auth.getUser();
-  return data.user?.id ?? null;
+  const { data: authData } = await supabase.auth.getUser();
+  const myId = authData.user?.id ?? null;
+  if (!myId) return null;
+  // Am I a member of someone else's family? If so, subscribe to the owner.
+  const { data: memberRow } = await supabase
+    .from("family_members")
+    .select("owner_id")
+    .eq("member_id", myId)
+    .eq("status", "active")
+    .maybeSingle();
+  return (memberRow?.owner_id as string | undefined) ?? myId;
 }
 
 // Does the local state hold any real user data worth uploading?
