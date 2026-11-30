@@ -53,14 +53,13 @@ function ErrorComponent({ error, reset }: { error: Error; reset: () => void }) {
   // Detect that, unregister/clear the stale SW cache, and reload once so the
   // latest shell + chunks load cleanly instead of leaving the user stuck.
   const [reloading, setReloading] = useState(false);
+
+  // Always self-heal: clear stale caches + unregister the old service worker,
+  // then hard-reload so the latest shell + chunk hashes load cleanly. This
+  // handles the common PWA failure where a stale SW served a cached HTML
+  // shell referencing JS chunks that no longer exist on the server.
   useEffect(() => {
     if (reloading) return;
-    const msg = String(error?.message ?? error ?? "");
-    const isChunkLoad =
-      /Failed to (fetch|load) dynamically imported module|Importing a module script failed|error loading dynamically imported module|Expected a javascript module|Failed to load module script/i.test(
-        msg,
-      ) || /\.(js|mjs)\b/.test(msg);
-    if (!isChunkLoad) return;
     setReloading(true);
     (async () => {
       try {
@@ -75,10 +74,28 @@ function ErrorComponent({ error, reset }: { error: Error; reset: () => void }) {
       } catch {
         /* ignore — reload anyway */
       }
-      // Hard reload to pull the fresh shell + current chunk hashes.
       window.location.reload();
     })();
-  }, [error, reloading]);
+  }, [reloading]);
+
+  const manualReload = () => {
+    setReloading(true);
+    (async () => {
+      try {
+        if ("caches" in window) {
+          const keys = await caches.keys();
+          await Promise.all(keys.map((k) => caches.delete(k)));
+        }
+        if ("serviceWorker" in navigator) {
+          const regs = await navigator.serviceWorker.getRegistrations();
+          await Promise.all(regs.map((r) => r.unregister()));
+        }
+      } catch {
+        /* ignore */
+      }
+      window.location.reload();
+    })();
+  };
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-background px-4">
@@ -93,13 +110,10 @@ function ErrorComponent({ error, reset }: { error: Error; reset: () => void }) {
         </p>
         <div className="mt-6 flex flex-wrap justify-center gap-2">
           <button
-            onClick={() => {
-              router.invalidate();
-              reset();
-            }}
+            onClick={manualReload}
             className="inline-flex items-center justify-center rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
           >
-            Try again
+            Reload app
           </button>
           <a
             href="/"
