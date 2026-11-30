@@ -1,6 +1,6 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
-import { Sparkles, Mail, Lock, ArrowRight, Loader2 } from "lucide-react";
+import { Mail, Lock, ArrowRight, Loader2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -23,7 +23,6 @@ export const Route = createFileRoute("/auth")({
 });
 
 function AuthPage() {
-  const [mode, setMode] = useState<"signin" | "signup">("signin");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
@@ -37,25 +36,10 @@ function AuthPage() {
     }
     setLoading(true);
     try {
-      const appUrl = typeof window !== "undefined" ? `${window.location.origin}/auth` : undefined;
-      if (mode === "signup") {
-        const { data, error } = await supabase.auth.signUp(
-          appUrl ? { email, password, options: { emailRedirectTo: appUrl } } : { email, password },
-        );
-        if (error) throw error;
-        // If email confirmation is disabled, the session is created immediately.
-        if (data.session) {
-          toast.success("Account created");
-          await navigate({ to: "/" });
-        } else {
-          toast.success("Account created. Check your email to confirm.");
-        }
-      } else {
-        const { error } = await supabase.auth.signInWithPassword({ email, password });
-        if (error) throw error;
-        toast.success("Signed in");
-        await navigate({ to: "/" });
-      }
+      const { error } = await supabase.auth.signInWithPassword({ email, password });
+      if (error) throw error;
+      toast.success("Signed in");
+      await navigate({ to: "/" });
     } catch (err) {
       const message = err instanceof Error ? err.message : "Authentication failed";
       toast.error(message);
@@ -122,31 +106,6 @@ function AuthPage() {
         </div>
 
         <div className="rounded-2xl border border-border bg-card p-6 shadow-xl">
-          <div className="mb-6 flex gap-2 rounded-lg bg-muted p-1">
-            <button
-              type="button"
-              onClick={() => setMode("signin")}
-              className={`flex-1 rounded-md px-3 py-1.5 text-sm font-medium transition-colors ${
-                mode === "signin"
-                  ? "bg-background text-foreground shadow-sm"
-                  : "text-muted-foreground"
-              }`}
-            >
-              Sign in
-            </button>
-            <button
-              type="button"
-              onClick={() => setMode("signup")}
-              className={`flex-1 rounded-md px-3 py-1.5 text-sm font-medium transition-colors ${
-                mode === "signup"
-                  ? "bg-background text-foreground shadow-sm"
-                  : "text-muted-foreground"
-              }`}
-            >
-              Create account
-            </button>
-          </div>
-
           <form onSubmit={submit} className="space-y-4">
             <div className="space-y-1.5">
               <Label className="text-xs font-medium">Email</Label>
@@ -172,7 +131,7 @@ function AuthPage() {
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="••••••••"
                   className="pl-10"
-                  autoComplete={mode === "signup" ? "new-password" : "current-password"}
+                  autoComplete="current-password"
                 />
               </div>
             </div>
@@ -181,7 +140,7 @@ function AuthPage() {
                 <Loader2 className="h-4 w-4 animate-spin" />
               ) : (
                 <>
-                  {mode === "signin" ? "Sign in" : "Create account"}
+                  Sign in
                   <ArrowRight className="ml-2 h-4 w-4" />
                 </>
               )}
