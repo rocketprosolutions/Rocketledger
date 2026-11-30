@@ -43,6 +43,7 @@ export interface LedgerEntry {
   settled?: boolean; // false for scheduled (unpaid) bills / expected income — shown but not counted in balances/totals
   confirmed?: boolean; // true when the user has confirmed this row (only confirmed rows move the running balance)
   displayBalance?: number | null; // running balance accumulated in DISPLAY order (top-to-bottom of the sorted table)
+  displayProjectedBalance?: number | null; // projected balance accumulated in DISPLAY order (includes all entries as if settled)
 }
 
 const TYPE_META: Record<LedgerType, { label: string; sign: "in" | "out" | "neutral" }> = {
@@ -422,19 +423,32 @@ export function lastConfirmedBalance(state: FinanceState): number {
  */
 export function withDisplayBalance(entries: LedgerEntry[]): LedgerEntry[] {
   let bal = 0;
+  let proj = 0;
   let started = false;
   return entries.map((e) => {
     if (!started && e.type === "opening") {
       bal = e.delta;
+      proj = e.delta;
       started = true;
-      return { ...e, displayBalance: bal };
+      return { ...e, displayBalance: bal, displayProjectedBalance: proj };
     }
+    // Running balance: only confirmed + settled entries (and openings) move it.
     if (e.confirmed && e.type !== "adjustment" && e.settled !== false) {
       bal += e.delta;
     }
-    // Unconfirmed rows carry the current balance forward (unchanged) so the
-    // column reads continuously; they do not move it.
-    return { ...e, displayBalance: bal };
+    // Projected balance: ALL entries as if confirmed (forward-looking), so
+    // expected income adds +amount, unpaid bills subtract -amount, etc.
+    // Match the logic in `projectedDelta` but in display order.
+    if (e.type !== "adjustment") {
+      if (e.delta !== 0) {
+        proj += e.delta;
+      } else if (e.type === "income") {
+        proj += e.amount;
+      } else if (e.type === "bill") {
+        proj -= e.amount;
+      }
+    }
+    return { ...e, displayBalance: bal, displayProjectedBalance: proj };
   });
 }
 

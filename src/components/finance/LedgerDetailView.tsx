@@ -311,11 +311,13 @@ export function DetailView({
                 {columns.projected && (
                   <td
                     className={`whitespace-nowrap px-2 py-2 text-right tabular-nums ${
-                      (e.projectedBalance ?? 0) < 0 ? "text-destructive" : "text-muted-foreground"
+                      (e.displayProjectedBalance ?? 0) < 0
+                        ? "text-destructive"
+                        : "text-muted-foreground"
                     }`}
                   >
-                    {e.projectedBalance !== null && e.projectedBalance !== undefined
-                      ? money(e.projectedBalance)
+                    {e.displayProjectedBalance !== null && e.displayProjectedBalance !== undefined
+                      ? money(e.displayProjectedBalance)
                       : "—"}
                   </td>
                 )}

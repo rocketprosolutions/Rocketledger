@@ -86,6 +86,13 @@ export function CompactView({
                   Bal {money(e.displayBalance)}
                 </div>
               )}
+              {e.displayProjectedBalance !== null &&
+                e.displayProjectedBalance !== undefined &&
+                e.displayProjectedBalance !== e.displayBalance && (
+                  <div className="text-[10px] text-muted-foreground/70">
+                    Proj {money(e.displayProjectedBalance)}
+                  </div>
+                )}
             </div>
             <Button
               size="icon"
