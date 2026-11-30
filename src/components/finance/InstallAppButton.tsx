@@ -87,9 +87,26 @@ export function InstallAppButton({
   };
 
   const onInstall = async () => {
-    // iOS Safari has no install API at all — show the Share instructions.
+    // iOS Safari has no beforeinstallprompt API. The closest we can get is
+    // opening the native Share sheet (which includes "Add to Home Screen")
+    // via navigator.share(). Fall back to instructions if sharing is blocked.
     if (platform === "ios") {
-      toast.info("Tap the Share button → 'Add to Home Screen' to install RocketLedger.");
+      const url = typeof window !== "undefined" ? window.location.href : "";
+      if (navigator.share) {
+        try {
+          await navigator.share({
+            title: "RocketLedger — Personal Finance Manager",
+            text: "Install RocketLedger: tap “Add to Home Screen” below.",
+            url,
+          });
+          return;
+        } catch {
+          /* dismissed — fall through to toast */
+        }
+      }
+      toast.info("Tap the Share button → “Add to Home Screen” to install RocketLedger.", {
+        duration: 8000,
+      });
       return;
     }
     // Android/Chrome: we have the native prompt — fire it immediately.
