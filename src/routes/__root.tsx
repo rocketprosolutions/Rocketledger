@@ -81,7 +81,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
   head: () => ({
     meta: [
       { charSet: "utf-8" },
-      { name: "viewport", content: "width=device-width, initial-scale=1" },
+      { name: "viewport", content: "width=device-width, initial-scale=1, viewport-fit=cover" },
       { title: "RocketLedger — Personal Finance Manager" },
       {
         name: "description",
@@ -97,9 +97,24 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
+      { name: "apple-mobile-web-app-capable", content: "yes" },
+      { name: "apple-mobile-web-app-status-bar-style", content: "black-translucent" },
+      { name: "apple-mobile-web-app-title", content: "RocketLedger" },
+      { name: "mobile-web-app-capable", content: "yes" },
+      { name: "application-name", content: "RocketLedger" },
     ],
     links: [
       { rel: "stylesheet", href: appCss },
+      { rel: "manifest", href: "/manifest.json" },
+      {
+        rel: "apple-touch-icon",
+        href: "https://vibe.filesafe.space/1794182658360137575/assets/32e73678-eb99-42a9-916d-8dfe3b3d4b91.png",
+      },
+      {
+        rel: "icon",
+        type: "image/png",
+        href: "https://vibe.filesafe.space/1794182658360137575/assets/32e73678-eb99-42a9-916d-8dfe3b3d4b91.png",
+      },
       { rel: "preconnect", href: "https://fonts.googleapis.com" },
       { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
       {

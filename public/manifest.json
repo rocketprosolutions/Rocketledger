@@ -1,0 +1,32 @@
+{
+  "name": "RocketLedger — Personal Finance Manager",
+  "short_name": "RocketLedger",
+  "description": "Manage your money, budget, bills, debt, savings, taxes and forecasts in one private dashboard.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0a0f1f",
+  "theme_color": "#0a0f1f",
+  "categories": ["finance", "productivity", "business"],
+  "icons": [
+    {
+      "src": "https://vibe.filesafe.space/1794182658360137575/assets/32e73678-eb99-42a9-916d-8dfe3b3d4b91.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "https://vibe.filesafe.space/1794182658360137575/assets/32e73678-eb99-42a9-916d-8dfe3b3d4b91.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "https://vibe.filesafe.space/1794182658360137575/assets/32e73678-eb99-42a9-916d-8dfe3b3d4b91.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

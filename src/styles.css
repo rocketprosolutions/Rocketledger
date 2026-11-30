@@ -328,3 +328,29 @@
   outline-offset: -2px;
   border-radius: 4px;
 }
+
+/* ===== PWA / mobile standalone safe areas ===== */
+@utility safe-pt {
+  padding-top: env(safe-area-inset-top);
+}
+@utility safe-pb {
+  padding-bottom: env(safe-area-inset-bottom);
+}
+@utility safe-px {
+  padding-left: env(safe-area-inset-left);
+  padding-right: env(safe-area-inset-right);
+}
+
+html {
+  -webkit-tap-highlight-color: transparent;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+/* When launched as a standalone PWA, use the cosmic background directly on
+   the root so there's no white flash behind the app shell. */
+@media (display-mode: standalone) {
+  body {
+    background-color: var(--background);
+  }
+}
