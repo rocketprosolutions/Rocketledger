@@ -9,22 +9,50 @@ import type {
   Expense,
   Budget,
   Bill,
-  BillPayment,
   Debt,
-  DebtPayment,
   SavingsGoal,
-  SavingsContribution,
   TaxPayment,
   Transfer,
   Refund,
   ExpenseCategory,
   UserPreferences,
   TransactionFavorite,
+  Kid,
+  Chore,
 } from "./types";
 import { uid, nowISO, todayISO, addMonths } from "./money";
+import { addAccountOp, updateAccountOp, deleteAccountOp } from "./account-ops";
+import { addIncomeOp, updateIncomeOp, deleteIncomeOp } from "./income-ops";
+import { addExpenseOp, updateExpenseOp, deleteExpenseOp } from "./expense-ops";
+import {
+  addCategoryOp,
+  deleteCategoryOp,
+  addTaxPaymentOp,
+  deleteTaxPaymentOp,
+} from "./transfer-ops";
+import { upsertBudgetOp, deleteBudgetOp } from "./budget-ops";
 import { addBillOp, updateBillOp, deleteBillOp, payBillOp } from "./bill-ops";
+import { addDebtOp, updateDebtOp, deleteDebtOp, payDebtOp, deleteDebtPaymentOp } from "./debt-ops";
+import {
+  addGoalOp,
+  updateGoalOp,
+  deleteGoalOp,
+  contributeGoalOp,
+  deleteSavingsContributionOp,
+} from "./goal-ops";
+import { addTransferOp, updateTransferOp, deleteTransferOp } from "./transfer-ops";
 import { addRefundOp, updateRefundOp, deleteRefundOp } from "./refund-ops";
-import { isBillPaid } from "./bill-status";
+import {
+  addKidOp,
+  updateKidOp,
+  deleteKidOp,
+  addChoreOp,
+  updateChoreOp,
+  deleteChoreOp,
+  toggleChoreOp,
+  payAllowanceOp,
+  deleteAllowancePaymentOp,
+} from "./allowance-ops";
 import { demoState } from "./demo-state";
 import { hydrateState } from "./hydrate";
 
@@ -169,6 +197,9 @@ function emptyState(): FinanceState {
     refunds: [],
     preferences: DEFAULT_PREFS,
     demoMode: false,
+    kids: [],
+    chores: [],
+    allowancePayments: [],
   };
 }
 
@@ -184,73 +215,55 @@ function load(): FinanceState {
   }
 }
 
-function save(state: FinanceState) {
-  if (typeof window === "undefined") return;
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-  } catch {
-    // ignore quota errors
-  }
-}
-
-function addDays(iso: string, days: number): string {
-  const d = new Date(iso + "T00:00:00");
-  d.setDate(d.getDate() + days);
-  return d.toISOString().slice(0, 10);
-}
-
 interface FinanceContextValue {
   state: FinanceState;
   setState: (updater: (prev: FinanceState) => FinanceState) => void;
-  // Accounts
   addAccount: (a: Omit<Account, "id" | "createdAt" | "updatedAt">) => void;
   updateAccount: (id: string, patch: Partial<Account>) => void;
   deleteAccount: (id: string) => void;
-  // Income
   addIncome: (i: Omit<IncomeRecord, "id" | "createdAt" | "updatedAt">) => void;
   updateIncome: (id: string, patch: Partial<IncomeRecord>) => void;
   deleteIncome: (id: string) => void;
-  // Expenses
   addExpense: (e: Omit<Expense, "id" | "createdAt" | "updatedAt">) => void;
   updateExpense: (id: string, patch: Partial<Expense>) => void;
   deleteExpense: (id: string) => void;
-  // Categories
   addCategory: (c: Omit<ExpenseCategory, "id">) => void;
   deleteCategory: (id: string) => void;
-  // Budgets
   upsertBudget: (b: Omit<Budget, "id" | "createdAt" | "updatedAt"> & { id?: string }) => void;
   deleteBudget: (id: string) => void;
-  // Bills
   addBill: (b: Omit<Bill, "id" | "createdAt" | "updatedAt">) => void;
   updateBill: (id: string, patch: Partial<Bill>) => void;
   deleteBill: (id: string) => void;
   payBill: (billId: string, amount: number, date: string) => void;
-  // Debts
   addDebt: (d: Omit<Debt, "id" | "createdAt" | "updatedAt">) => void;
   updateDebt: (id: string, patch: Partial<Debt>) => void;
   deleteDebt: (id: string) => void;
   payDebt: (debtId: string, amount: number, date: string) => void;
-  // Goals
   addGoal: (g: Omit<SavingsGoal, "id" | "createdAt" | "updatedAt">) => void;
   updateGoal: (id: string, patch: Partial<SavingsGoal>) => void;
   deleteGoal: (id: string) => void;
   contributeGoal: (goalId: string, amount: number, date: string) => void;
-  // Tax
   addTaxPayment: (t: Omit<TaxPayment, "id" | "createdAt">) => void;
   deleteTaxPayment: (id: string) => void;
-  // Transfers
   addTransfer: (t: Omit<Transfer, "id" | "createdAt">) => void;
   updateTransfer: (id: string, patch: Partial<Transfer>) => void;
   deleteTransfer: (id: string) => void;
-  // Refunds / reversals
   addRefund: (r: Omit<Refund, "id" | "createdAt" | "updatedAt">) => void;
   updateRefund: (id: string, patch: Partial<Refund>) => void;
   deleteRefund: (id: string) => void;
   deleteDebtPayment: (id: string) => void;
   deleteSavingsContribution: (id: string) => void;
-  // Preferences
+  // Kids allowance
+  addKid: (k: Omit<Kid, "id" | "createdAt" | "updatedAt">) => void;
+  updateKid: (id: string, patch: Partial<Kid>) => void;
+  deleteKid: (id: string) => void;
+  addChore: (c: Omit<Chore, "id" | "createdAt" | "updatedAt">) => void;
+  updateChore: (id: string, patch: Partial<Chore>) => void;
+  deleteChore: (id: string) => void;
+  toggleChore: (id: string) => void;
+  payAllowance: (kidId: string, amount: number, date: string, note?: string) => void;
+  deleteAllowancePayment: (id: string) => void;
   updatePreferences: (patch: Partial<UserPreferences>) => void;
-  // Data
   loadDemo: () => void;
   clearAll: () => void;
   exportData: () => string;
@@ -266,378 +279,66 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
     setRawState((prev) => updater(prev));
   }, []);
 
-  // Cloud sync: load remote per-user state on mount, persist changes (debounced).
   const sync = useCloudSync(state, setState);
   void sync;
 
-  // Apply theme to document
   useEffect(() => {
     if (typeof document === "undefined") return;
     document.documentElement.classList.toggle("dark", state.preferences.theme === "dark");
   }, [state.preferences.theme]);
 
-  const stamp = () => nowISO();
-
   const value: FinanceContextValue = {
     state,
     setState,
-    addAccount: (a) =>
-      setState((s) => ({
-        ...s,
-        accounts: [...s.accounts, { ...a, id: uid(), createdAt: stamp(), updatedAt: stamp() }],
-      })),
-    updateAccount: (id, patch) =>
-      setState((s) => ({
-        ...s,
-        accounts: s.accounts.map((x) => (x.id === id ? { ...x, ...patch, updatedAt: stamp() } : x)),
-      })),
-    deleteAccount: (id) =>
-      setState((s) => ({ ...s, accounts: s.accounts.filter((x) => x.id !== id) })),
-
-    addIncome: (i) =>
-      setState((s) => {
-        const rec: IncomeRecord = { ...i, id: uid(), createdAt: stamp(), updatedAt: stamp() };
-        let accounts = s.accounts;
-        if (i.status === "received" && i.accountId) {
-          accounts = accounts.map((a) =>
-            a.id === i.accountId
-              ? {
-                  ...a,
-                  currentBalance:
-                    a.currentBalance + i.grossAmount - i.taxesWithheld - i.otherDeductions,
-                  updatedAt: stamp(),
-                }
-              : a,
-          );
-        }
-        return { ...s, income: [...s.income, rec], accounts };
-      }),
-    updateIncome: (id, patch) =>
-      setState((s) => {
-        const old = s.income.find((x) => x.id === id);
-        if (!old) return s;
-        const next = { ...old, ...patch, updatedAt: stamp() };
-        let accounts = s.accounts;
-        // Reverse old effect if it was received
-        if (old.status === "received" && old.accountId) {
-          accounts = accounts.map((a) =>
-            a.id === old.accountId
-              ? {
-                  ...a,
-                  currentBalance:
-                    a.currentBalance - (old.grossAmount - old.taxesWithheld - old.otherDeductions),
-                  updatedAt: stamp(),
-                }
-              : a,
-          );
-        }
-        // Apply new effect if received
-        if (next.status === "received" && next.accountId) {
-          accounts = accounts.map((a) =>
-            a.id === next.accountId
-              ? {
-                  ...a,
-                  currentBalance:
-                    a.currentBalance +
-                    (next.grossAmount - next.taxesWithheld - next.otherDeductions),
-                  updatedAt: stamp(),
-                }
-              : a,
-          );
-        }
-        return { ...s, income: s.income.map((x) => (x.id === id ? next : x)), accounts };
-      }),
-    deleteIncome: (id) =>
-      setState((s) => {
-        const old = s.income.find((x) => x.id === id);
-        let accounts = s.accounts;
-        if (old?.status === "received" && old.accountId) {
-          accounts = accounts.map((a) =>
-            a.id === old.accountId
-              ? {
-                  ...a,
-                  currentBalance:
-                    a.currentBalance - (old.grossAmount - old.taxesWithheld - old.otherDeductions),
-                  updatedAt: stamp(),
-                }
-              : a,
-          );
-        }
-        return { ...s, income: s.income.filter((x) => x.id !== id), accounts };
-      }),
-
-    addExpense: (e) =>
-      setState((s) => {
-        const rec: Expense = { ...e, id: uid(), createdAt: stamp(), updatedAt: stamp() };
-        let accounts = s.accounts;
-        if (e.accountId) {
-          accounts = accounts.map((a) =>
-            a.id === e.accountId
-              ? { ...a, currentBalance: a.currentBalance - e.amount, updatedAt: stamp() }
-              : a,
-          );
-        }
-        return { ...s, expenses: [...s.expenses, rec], accounts };
-      }),
-    updateExpense: (id, patch) =>
-      setState((s) => {
-        const old = s.expenses.find((x) => x.id === id);
-        if (!old) return s;
-        const next = { ...old, ...patch, updatedAt: stamp() };
-        let accounts = s.accounts;
-        if (old.accountId)
-          accounts = accounts.map((a) =>
-            a.id === old.accountId
-              ? { ...a, currentBalance: a.currentBalance + old.amount, updatedAt: stamp() }
-              : a,
-          );
-        if (next.accountId)
-          accounts = accounts.map((a) =>
-            a.id === next.accountId
-              ? { ...a, currentBalance: a.currentBalance - next.amount, updatedAt: stamp() }
-              : a,
-          );
-        return { ...s, expenses: s.expenses.map((x) => (x.id === id ? next : x)), accounts };
-      }),
-    deleteExpense: (id) =>
-      setState((s) => {
-        const old = s.expenses.find((x) => x.id === id);
-        let accounts = s.accounts;
-        if (old?.accountId) {
-          // Bill-linked expenses are only debited when the bill is paid, so
-          // only refund them in that case (avoids inflating the account).
-          const isBill = !!old.billId;
-          const linked = isBill ? s.bills.find((b) => b.id === old.billId) : undefined;
-          const billPaid = linked ? isBillPaid(linked) : false;
-          if (!isBill || billPaid) {
-            accounts = accounts.map((a) =>
-              a.id === old.accountId
-                ? { ...a, currentBalance: a.currentBalance + old.amount, updatedAt: stamp() }
-                : a,
-            );
-          }
-        }
-        return { ...s, expenses: s.expenses.filter((x) => x.id !== id), accounts };
-      }),
-
-    addCategory: (c) =>
-      setState((s) => ({ ...s, categories: [...s.categories, { ...c, id: uid() }] })),
-    deleteCategory: (id) =>
-      setState((s) => ({ ...s, categories: s.categories.filter((x) => x.id !== id) })),
-
-    upsertBudget: (b) =>
-      setState((s) => {
-        const existing = b.id
-          ? s.budgets.find((x) => x.id === b.id)
-          : s.budgets.find((x) => x.year === b.year && x.month === b.month);
-        if (existing) {
-          return {
-            ...s,
-            budgets: s.budgets.map((x) =>
-              x.id === existing.id ? { ...x, ...b, id: existing.id, updatedAt: stamp() } : x,
-            ),
-          };
-        }
-        return {
-          ...s,
-          budgets: [...s.budgets, { ...b, id: uid(), createdAt: stamp(), updatedAt: stamp() }],
-        };
-      }),
-    deleteBudget: (id) =>
-      setState((s) => ({ ...s, budgets: s.budgets.filter((x) => x.id !== id) })),
-
+    addAccount: (a) => setState((s) => addAccountOp(s, a)),
+    updateAccount: (id, patch) => setState((s) => updateAccountOp(s, id, patch)),
+    deleteAccount: (id) => setState((s) => deleteAccountOp(s, id)),
+    addIncome: (i) => setState((s) => addIncomeOp(s, i)),
+    updateIncome: (id, patch) => setState((s) => updateIncomeOp(s, id, patch)),
+    deleteIncome: (id) => setState((s) => deleteIncomeOp(s, id)),
+    addExpense: (e) => setState((s) => addExpenseOp(s, e)),
+    updateExpense: (id, patch) => setState((s) => updateExpenseOp(s, id, patch)),
+    deleteExpense: (id) => setState((s) => deleteExpenseOp(s, id)),
+    addCategory: (c) => setState((s) => addCategoryOp(s, c)),
+    deleteCategory: (id) => setState((s) => deleteCategoryOp(s, id)),
+    upsertBudget: (b) => setState((s) => upsertBudgetOp(s, b)),
+    deleteBudget: (id) => setState((s) => deleteBudgetOp(s, id)),
     addBill: (b) => setState((s) => addBillOp(s, b)),
     updateBill: (id, patch) => setState((s) => updateBillOp(s, id, patch)),
     deleteBill: (id) => setState((s) => deleteBillOp(s, id)),
     payBill: (billId, amount, date) => setState((s) => payBillOp(s, billId, amount, date)),
-
-    addDebt: (d) =>
-      setState((s) => ({
-        ...s,
-        debts: [...s.debts, { ...d, id: uid(), createdAt: stamp(), updatedAt: stamp() }],
-      })),
-    updateDebt: (id, patch) =>
-      setState((s) => ({
-        ...s,
-        debts: s.debts.map((x) => (x.id === id ? { ...x, ...patch, updatedAt: stamp() } : x)),
-      })),
-    deleteDebt: (id) => setState((s) => ({ ...s, debts: s.debts.filter((x) => x.id !== id) })),
-    payDebt: (debtId, amount, date) =>
-      setState((s) => {
-        const debt = s.debts.find((x) => x.id === debtId);
-        if (!debt) return s;
-        // Split into interest + principal
-        const monthlyRate = debt.apr / 100 / 12;
-        const interest = Math.round(debt.currentBalance * monthlyRate);
-        const principal = Math.max(0, amount - interest);
-        const newBalance = Math.max(0, debt.currentBalance - principal);
-        const payment: DebtPayment = {
-          id: uid(),
-          debtId,
-          amount,
-          principal,
-          interest,
-          date,
-          createdAt: stamp(),
-        };
-        let accounts = s.accounts;
-        // Find a checking account to debit if not specified
-        const debitAcc = accounts.find((a) => a.type === "checking" && a.active);
-        if (debitAcc)
-          accounts = accounts.map((a) =>
-            a.id === debitAcc.id
-              ? { ...a, currentBalance: a.currentBalance - amount, updatedAt: stamp() }
-              : a,
-          );
-        const debts = s.debts.map((x) =>
-          x.id === debtId ? { ...x, currentBalance: newBalance, updatedAt: stamp() } : x,
-        );
-        return { ...s, debts, debtPayments: [...s.debtPayments, payment], accounts };
-      }),
-
-    addGoal: (g) =>
-      setState((s) => ({
-        ...s,
-        goals: [...s.goals, { ...g, id: uid(), createdAt: stamp(), updatedAt: stamp() }],
-      })),
-    updateGoal: (id, patch) =>
-      setState((s) => ({
-        ...s,
-        goals: s.goals.map((x) => (x.id === id ? { ...x, ...patch, updatedAt: stamp() } : x)),
-      })),
-    deleteGoal: (id) => setState((s) => ({ ...s, goals: s.goals.filter((x) => x.id !== id) })),
+    addDebt: (d) => setState((s) => addDebtOp(s, d)),
+    updateDebt: (id, patch) => setState((s) => updateDebtOp(s, id, patch)),
+    deleteDebt: (id) => setState((s) => deleteDebtOp(s, id)),
+    payDebt: (debtId, amount, date) => setState((s) => payDebtOp(s, debtId, amount, date)),
+    addGoal: (g) => setState((s) => addGoalOp(s, g)),
+    updateGoal: (id, patch) => setState((s) => updateGoalOp(s, id, patch)),
+    deleteGoal: (id) => setState((s) => deleteGoalOp(s, id)),
     contributeGoal: (goalId, amount, date) =>
-      setState((s) => {
-        const goal = s.goals.find((x) => x.id === goalId);
-        if (!goal) return s;
-        const goals = s.goals.map((x) =>
-          x.id === goalId
-            ? {
-                ...x,
-                currentAmount: x.currentAmount + amount,
-                heldAmount: x.heldAmount + amount,
-                updatedAt: stamp(),
-              }
-            : x,
-        );
-        const contribution: SavingsContribution = {
-          id: uid(),
-          goalId,
-          amount,
-          date,
-          createdAt: stamp(),
-        };
-        return { ...s, goals, savingsContributions: [...s.savingsContributions, contribution] };
-      }),
-
-    addTaxPayment: (t) =>
-      setState((s) => ({
-        ...s,
-        taxPayments: [...s.taxPayments, { ...t, id: uid(), createdAt: stamp() }],
-      })),
-    deleteTaxPayment: (id) =>
-      setState((s) => ({ ...s, taxPayments: s.taxPayments.filter((x) => x.id !== id) })),
-
-    addTransfer: (t) =>
-      setState((s) => {
-        const transfer: Transfer = { ...t, id: uid(), createdAt: stamp() };
-        const accounts = s.accounts.map((a) => {
-          if (a.id === t.fromAccountId)
-            return { ...a, currentBalance: a.currentBalance - t.amount, updatedAt: stamp() };
-          if (a.id === t.toAccountId)
-            return { ...a, currentBalance: a.currentBalance + t.amount, updatedAt: stamp() };
-          return a;
-        });
-        return { ...s, transfers: [...s.transfers, transfer], accounts };
-      }),
-    updateTransfer: (id, patch) =>
-      setState((s) => {
-        const old = s.transfers.find((x) => x.id === id);
-        if (!old) return s;
-        const next = { ...old, ...patch };
-        let accounts = s.accounts;
-        // Reverse old effect
-        accounts = accounts.map((a) => {
-          if (a.id === old.fromAccountId)
-            return { ...a, currentBalance: a.currentBalance + old.amount, updatedAt: stamp() };
-          if (a.id === old.toAccountId)
-            return { ...a, currentBalance: a.currentBalance - old.amount, updatedAt: stamp() };
-          return a;
-        });
-        // Apply new effect
-        accounts = accounts.map((a) => {
-          if (a.id === next.fromAccountId)
-            return { ...a, currentBalance: a.currentBalance - next.amount, updatedAt: stamp() };
-          if (a.id === next.toAccountId)
-            return { ...a, currentBalance: a.currentBalance + next.amount, updatedAt: stamp() };
-          return a;
-        });
-        return { ...s, transfers: s.transfers.map((x) => (x.id === id ? next : x)), accounts };
-      }),
-    deleteTransfer: (id) =>
-      setState((s) => {
-        const t = s.transfers.find((x) => x.id === id);
-        if (!t) return s;
-        const accounts = s.accounts.map((a) => {
-          if (a.id === t.fromAccountId)
-            return { ...a, currentBalance: a.currentBalance + t.amount, updatedAt: stamp() };
-          if (a.id === t.toAccountId)
-            return { ...a, currentBalance: a.currentBalance - t.amount, updatedAt: stamp() };
-          return a;
-        });
-        return { ...s, transfers: s.transfers.filter((x) => x.id !== id), accounts };
-      }),
+      setState((s) => contributeGoalOp(s, goalId, amount, date)),
+    addTaxPayment: (t) => setState((s) => addTaxPaymentOp(s, t)),
+    deleteTaxPayment: (id) => setState((s) => deleteTaxPaymentOp(s, id)),
+    addTransfer: (t) => setState((s) => addTransferOp(s, t)),
+    updateTransfer: (id, patch) => setState((s) => updateTransferOp(s, id, patch)),
+    deleteTransfer: (id) => setState((s) => deleteTransferOp(s, id)),
     addRefund: (r) => setState((s) => addRefundOp(s, r)),
     updateRefund: (id, patch) => setState((s) => updateRefundOp(s, id, patch)),
     deleteRefund: (id) => setState((s) => deleteRefundOp(s, id)),
-    deleteDebtPayment: (id) =>
-      setState((s) => {
-        const p = s.debtPayments.find((x) => x.id === id);
-        if (!p) return s;
-        let accounts = s.accounts;
-        const debitAcc = accounts.find((a) => a.type === "checking" && a.active);
-        if (debitAcc)
-          accounts = accounts.map((a) =>
-            a.id === debitAcc.id
-              ? { ...a, currentBalance: a.currentBalance + p.amount, updatedAt: stamp() }
-              : a,
-          );
-        const debts = s.debts.map((d) =>
-          d.id === p.debtId
-            ? { ...d, currentBalance: d.currentBalance + p.principal, updatedAt: stamp() }
-            : d,
-        );
-        return {
-          ...s,
-          debts,
-          debtPayments: s.debtPayments.filter((x) => x.id !== id),
-          accounts,
-        };
-      }),
-    deleteSavingsContribution: (id) =>
-      setState((s) => {
-        const c = s.savingsContributions.find((x) => x.id === id);
-        if (!c) return s;
-        const goals = s.goals.map((g) =>
-          g.id === c.goalId
-            ? {
-                ...g,
-                currentAmount: Math.max(0, g.currentAmount - c.amount),
-                heldAmount: Math.max(0, g.heldAmount - c.amount),
-                updatedAt: stamp(),
-              }
-            : g,
-        );
-        return {
-          ...s,
-          goals,
-          savingsContributions: s.savingsContributions.filter((x) => x.id !== id),
-        };
-      }),
-
+    deleteDebtPayment: (id) => setState((s) => deleteDebtPaymentOp(s, id)),
+    deleteSavingsContribution: (id) => setState((s) => deleteSavingsContributionOp(s, id)),
+    // Kids allowance
+    addKid: (k) => setState((s) => addKidOp(s, k)),
+    updateKid: (id, patch) => setState((s) => updateKidOp(s, id, patch)),
+    deleteKid: (id) => setState((s) => deleteKidOp(s, id)),
+    addChore: (c) => setState((s) => addChoreOp(s, c)),
+    updateChore: (id, patch) => setState((s) => updateChoreOp(s, id, patch)),
+    deleteChore: (id) => setState((s) => deleteChoreOp(s, id)),
+    toggleChore: (id) => setState((s) => toggleChoreOp(s, id)),
+    payAllowance: (kidId, amount, date, note) =>
+      setState((s) => payAllowanceOp(s, kidId, amount, date, note)),
+    deleteAllowancePayment: (id) => setState((s) => deleteAllowancePaymentOp(s, id)),
     updatePreferences: (patch) =>
       setState((s) => ({ ...s, preferences: { ...s.preferences, ...patch } })),
-
     loadDemo: () => setRawState(demoState()),
     clearAll: () => setRawState(emptyState()),
     exportData: () => JSON.stringify(state, null, 2),

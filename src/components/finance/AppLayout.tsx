@@ -22,6 +22,7 @@ import {
   Sun,
   Sparkles,
   Eye,
+  Baby,
   Command as CommandIcon,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -46,6 +47,7 @@ const NAV = [
   { to: "/bills", label: "Bills", icon: Receipt, tour: "nav-bills" },
   { to: "/debt", label: "Debt Manager", icon: CreditCard, tour: "nav-debt" },
   { to: "/savings", label: "Savings & Goals", icon: PiggyBank, tour: "nav-savings" },
+  { to: "/allowance", label: "Kids Allowance", icon: Baby, tour: "nav-allowance" },
   { to: "/calendar", label: "Financial Calendar", icon: Calendar, tour: "nav-calendar" },
   { to: "/forecast", label: "Cash Flow Forecast", icon: LineChart, tour: "nav-forecast" },
   { to: "/tax", label: "Tax Planning", icon: Landmark, tour: "nav-tax" },

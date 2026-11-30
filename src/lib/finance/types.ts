@@ -318,6 +318,49 @@ export interface FinanceState {
   setupWizardSeen?: boolean;
   // Reusable transaction templates for one-click re-entry.
   templates?: TransactionTemplate[];
+  // Kids allowance: children (under 18), their chore lists with pay amounts,
+  // and a history of allowance payouts.
+  kids?: Kid[];
+  chores?: Chore[];
+  allowancePayments?: AllowancePayment[];
+}
+
+export interface Kid {
+  id: ID;
+  name: string;
+  birthdate: string; // ISO date — used to compute age (under 18)
+  color: string; // hex accent color for the kid's avatar/cards
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type ChoreStatus = "pending" | "done";
+
+export interface Chore {
+  id: ID;
+  kidId: ID;
+  name: string;
+  payAmount: number; // cents earned for completing this chore
+  // Cadence: how often the chore resets to pending.
+  // "one-time" stays done once completed; the rest reset on their schedule.
+  cadence: "one-time" | "daily" | "weekly" | "monthly";
+  status: ChoreStatus;
+  lastCompletedAt: string | null; // ISO timestamp when last marked done
+  // Due date for the current cycle (for weekly/monthly chores).
+  dueDate: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface AllowancePayment {
+  id: ID;
+  kidId: ID;
+  amount: number; // cents paid out
+  date: string; // ISO date
+  // Optional comma-separated list of chore ids that were paid out.
+  choreIds?: string[];
+  note?: string;
+  createdAt: string;
 }
 
 export interface TransactionTemplate {
