@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
+import { InstallAppButton } from "@/components/finance/InstallAppButton";
 
 export const Route = createFileRoute("/auth")({
   ssr: false,
@@ -190,6 +191,9 @@ function AuthPage() {
           <p className="mt-4 text-center text-xs text-muted-foreground">
             Email &amp; password only. Your financial data is private to your account.
           </p>
+          <div className="mt-5 flex items-center justify-center border-t border-border pt-4">
+            <InstallAppButton variant="outline" size="sm" showLabel />
+          </div>
         </div>
       </div>
     </div>

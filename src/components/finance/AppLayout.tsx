@@ -37,6 +37,7 @@ import { MobileBottomNav } from "@/components/finance/MobileBottomNav";
 import { ManualButton } from "@/components/finance/ManualDialog";
 import { WhatsNewBanner } from "@/components/finance/WhatsNewBanner";
 import { MobileTestBanner } from "@/components/finance/MobileTestBanner";
+import { InstallAppButton } from "@/components/finance/InstallAppButton";
 import { useMembership } from "@/lib/finance/membership";
 
 const NAV = [
@@ -170,6 +171,7 @@ export function AppLayout({
           </div>
           <GlobalSearch />
           <ManualButton />
+          <InstallAppButton variant="ghost" size="icon" showLabel={false} />
           <Button
             variant="ghost"
             size="icon"
