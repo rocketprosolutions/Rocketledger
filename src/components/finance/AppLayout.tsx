@@ -36,6 +36,7 @@ import { CommandPalette } from "@/components/finance/CommandPalette";
 import { MobileBottomNav } from "@/components/finance/MobileBottomNav";
 import { ManualButton } from "@/components/finance/ManualDialog";
 import { WhatsNewBanner } from "@/components/finance/WhatsNewBanner";
+import { MobileTestBanner } from "@/components/finance/MobileTestBanner";
 import { useMembership } from "@/lib/finance/membership";
 
 const NAV = [
@@ -217,6 +218,7 @@ export function AppLayout({
         )}
         <main className="px-3 py-4 pb-24 sm:px-4 sm:py-6 sm:pb-8 lg:px-8 lg:pb-8 lg:py-8">
           <WhatsNewBanner />
+          <MobileTestBanner />
           {children}
         </main>
       </div>
