@@ -104,9 +104,10 @@ export function InstallAppButton({
           /* dismissed — fall through to toast */
         }
       }
-      toast.info("Tap the Share button → “Add to Home Screen” to install RocketLedger.", {
-        duration: 8000,
-      });
+      toast.info(
+        "Tap the Share button (square with up arrow) or the ••• button at the bottom → “Add to Home Screen” to install RocketLedger as an app.",
+        { duration: 10000 },
+      );
       return;
     }
     // Android/Chrome: we have the native prompt — fire it immediately.
@@ -130,13 +131,13 @@ export function InstallAppButton({
       }
       if (opened) {
         toast.info(
-          "Opened RocketLedger in a new tab — tap the browser menu → 'Install app' or 'Add to Home Screen'.",
-          { duration: 8000 },
+          "Opened RocketLedger in a new tab — tap the browser menu (⋮ or •••) → “Install app” or “Add to Home Screen”.",
+          { duration: 10000 },
         );
       } else {
         toast.info(
-          "Open RocketLedger directly in a new tab, then use the browser menu → 'Install app' / 'Add to Home Screen'.",
-          { duration: 8000 },
+          "Open RocketLedger directly in a new tab, then tap the browser menu (⋮ or •••) → “Install app” / “Add to Home Screen”.",
+          { duration: 10000 },
         );
       }
       return;
@@ -150,9 +151,10 @@ export function InstallAppButton({
       if (!pendingInstall.current) return;
       pendingInstall.current = false;
       setInstalling(false);
-      toast.info("Use your browser menu → 'Install RocketLedger' or 'Add to Home Screen'.", {
-        duration: 8000,
-      });
+      toast.info(
+        "Tap the browser menu (⋮ or •••) → “Install RocketLedger” or “Add to Home Screen”.",
+        { duration: 10000 },
+      );
     }, 6000);
     pendingInstallTimer.current = timer;
   };
