@@ -205,10 +205,27 @@ export function useCloudSync(
     const owner = readOwner();
     const localBelongsToUser = owner === userId;
 
+    const delay = (ms: number) => new Promise((r) => setTimeout(r, ms));
     (async () => {
+      // The first call right after sign-in can race the session token
+      // propagation (the server fn fires before the bearer is fully
+      // attached) — retry a couple of times so a transient 401 doesn't
+      // strand a family member on an empty state.
+      let remote: Partial<FinanceState> | null = null;
+      let lastErr: unknown = null;
+      for (let attempt = 0; attempt < 3; attempt++) {
+        try {
+          remote = (await fetchState()) as Partial<FinanceState> | null;
+          lastErr = null;
+          break;
+        } catch (err) {
+          lastErr = err;
+          if (attempt < 2) await delay(800 * (attempt + 1));
+        }
+      }
+      if (!active) return;
       try {
-        const remote = (await fetchState()) as Partial<FinanceState> | null;
-        if (!active) return;
+        if (lastErr) throw lastErr;
         if (remote) {
           // Remote has data — adopt it as the source of truth for this user.
           const hydrated = hydrateState(remote);
@@ -244,10 +261,10 @@ export function useCloudSync(
         }
         if (active) setRemoteLoaded(true);
       } catch (err) {
-        // A transient failure (401/timeout during the sign-in race, a blip
-        // in membership resolution) must NOT crash the app into the error
-        // boundary. Fall back to local/empty state so the UI still renders,
-        // and surface a non-fatal toast so the user can retry by reloading.
+        // A persistent failure (after retries) must NOT crash the app into
+        // the error boundary. Fall back to local/empty state so the UI
+        // still renders, and surface a non-fatal toast so the user can
+        // retry by reloading.
         if (active) {
           const msg = err instanceof Error ? err.message : "Load failed";
           setError(msg);
