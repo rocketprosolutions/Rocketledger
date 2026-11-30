@@ -24,6 +24,7 @@ import {
   Eye,
   Baby,
   Command as CommandIcon,
+  LogOut,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useFinance } from "@/lib/finance/store";
@@ -137,8 +138,12 @@ export function AppLayout({
             );
           })}
         </nav>
-        <div className="border-t border-sidebar-border p-3 lg:hidden">
+        <div className="space-y-2 border-t border-sidebar-border p-3 lg:hidden">
           <InstallAppButton variant="outline" size="default" showLabel />
+          <Button variant="outline" size="default" onClick={signOut} className="w-full">
+            <LogOut className="h-4 w-4" />
+            Sign out
+          </Button>
         </div>
       </aside>
 
