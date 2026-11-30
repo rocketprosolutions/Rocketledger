@@ -52,6 +52,8 @@ import {
   toggleChoreOp,
   payAllowanceOp,
   deleteAllowancePaymentOp,
+  addGreenlightLoadOp,
+  deleteGreenlightLoadOp,
 } from "./allowance-ops";
 import { demoState } from "./demo-state";
 import { hydrateState } from "./hydrate";
@@ -263,6 +265,8 @@ interface FinanceContextValue {
   toggleChore: (id: string) => void;
   payAllowance: (kidId: string, amount: number, date: string, note?: string) => void;
   deleteAllowancePayment: (id: string) => void;
+  addGreenlightLoad: (kidId: string, amount: number, date: string, note?: string) => void;
+  deleteGreenlightLoad: (id: string) => void;
   updatePreferences: (patch: Partial<UserPreferences>) => void;
   loadDemo: () => void;
   clearAll: () => void;
@@ -337,6 +341,9 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
     payAllowance: (kidId, amount, date, note) =>
       setState((s) => payAllowanceOp(s, kidId, amount, date, note)),
     deleteAllowancePayment: (id) => setState((s) => deleteAllowancePaymentOp(s, id)),
+    addGreenlightLoad: (kidId, amount, date, note) =>
+      setState((s) => addGreenlightLoadOp(s, kidId, amount, date, note)),
+    deleteGreenlightLoad: (id) => setState((s) => deleteGreenlightLoadOp(s, id)),
     updatePreferences: (patch) =>
       setState((s) => ({ ...s, preferences: { ...s.preferences, ...patch } })),
     loadDemo: () => setRawState(demoState()),

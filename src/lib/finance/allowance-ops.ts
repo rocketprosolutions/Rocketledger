@@ -6,7 +6,7 @@
 // nested lookup. Toggling a chore flips its status; cadence-based chores
 // record lastCompletedAt for reset scheduling.
 
-import type { FinanceState, Kid, Chore, AllowancePayment } from "./types";
+import type { FinanceState, Kid, Chore, AllowancePayment, GreenlightLoad } from "./types";
 import { uid, nowISO, todayISO } from "./money";
 
 export function addKidOp(
@@ -109,6 +109,36 @@ export function deleteAllowancePaymentOp(s: FinanceState, id: string): FinanceSt
   };
 }
 
+// ── Greenlight sync ops ────────────────────────────────────────────────
+
+export function addGreenlightLoadOp(
+  s: FinanceState,
+  kidId: string,
+  amount: number,
+  date: string,
+  note?: string,
+): FinanceState {
+  const load: GreenlightLoad = {
+    id: uid(),
+    kidId,
+    amount,
+    date,
+    ...(note ? { note } : {}),
+    createdAt: nowISO(),
+  };
+  return {
+    ...s,
+    greenlightLoads: [...(s.greenlightLoads ?? []), load],
+  };
+}
+
+export function deleteGreenlightLoadOp(s: FinanceState, id: string): FinanceState {
+  return {
+    ...s,
+    greenlightLoads: (s.greenlightLoads ?? []).filter((x) => x.id !== id),
+  };
+}
+
 // ── Selectors (pure, no state mutation) ────────────────────────────────
 
 export function kidAge(kid: Kid): number {
@@ -151,6 +181,20 @@ export function paymentsForKid(state: FinanceState, kidId: string): AllowancePay
   return (state.allowancePayments ?? [])
     .filter((p) => p.kidId === kidId)
     .sort((a, b) => b.date.localeCompare(a.date));
+}
+
+/** Greenlight loads for a kid, newest first. */
+export function greenlightLoadsForKid(state: FinanceState, kidId: string): GreenlightLoad[] {
+  return (state.greenlightLoads ?? [])
+    .filter((l) => l.kidId === kidId)
+    .sort((a, b) => b.date.localeCompare(a.date));
+}
+
+/** Total loaded to a kid's Greenlight card across all loads. */
+export function totalGreenlightLoaded(state: FinanceState, kidId: string): number {
+  return (state.greenlightLoads ?? [])
+    .filter((l) => l.kidId === kidId)
+    .reduce((sum, l) => sum + l.amount, 0);
 }
 
 export { todayISO };

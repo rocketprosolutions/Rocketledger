@@ -323,6 +323,18 @@ export interface FinanceState {
   kids?: Kid[];
   chores?: Chore[];
   allowancePayments?: AllowancePayment[];
+  // Greenlight sync: records of money loaded to each kid's Greenlight card,
+  // for reconciling earned allowance vs. actually loaded funds.
+  greenlightLoads?: GreenlightLoad[];
+}
+
+export interface GreenlightLoad {
+  id: ID;
+  kidId: ID;
+  amount: number; // cents loaded to the Greenlight card
+  date: string; // ISO date
+  note?: string;
+  createdAt: string;
 }
 
 export interface Kid {

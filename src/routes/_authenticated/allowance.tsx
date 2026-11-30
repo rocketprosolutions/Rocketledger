@@ -45,6 +45,7 @@ import {
 } from "@/components/ui/dialog";
 import { toast } from "sonner";
 import type { Kid, Chore } from "@/lib/finance/types";
+import { GreenlightSyncCard } from "@/components/finance/GreenlightSyncCard";
 
 export const Route = createFileRoute("/_authenticated/allowance")({
   head: () => ({
@@ -362,6 +363,8 @@ function AllowancePage() {
                     </div>
                   </div>
                 )}
+
+                <GreenlightSyncCard kid={kid} />
               </SectionCard>
             );
           })}
@@ -481,7 +484,7 @@ function KidDialog({
 }) {
   const [name, setName] = useState(editing?.name || "");
   const [birthdate, setBirthdate] = useState(editing?.birthdate || "");
-  const [color, setColor] = useState(editing?.color ?? KID_COLORS[0] ?? "#5b8def");
+  const [color, setColor] = useState<string>(editing?.color ?? KID_COLORS[0] ?? "#5b8def");
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
@@ -534,10 +537,10 @@ function KidDialog({
                 return;
               }
               if (editing) {
-                onUpdate(editing.id, { name: name.trim(), birthdate, color: color });
+                onUpdate(editing.id, { name: name.trim(), birthdate, color });
                 toast.success("Kid updated");
               } else {
-                onAdd({ name: name.trim(), birthdate, color: color ?? KID_COLORS[0] ?? "#5b8def" });
+                onAdd({ name: name.trim(), birthdate, color });
                 toast.success("Kid added");
               }
               onOpenChange(false);
