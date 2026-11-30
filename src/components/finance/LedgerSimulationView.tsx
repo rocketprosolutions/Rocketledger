@@ -311,8 +311,22 @@ export function LedgerSimulationView({
       new Set(simEntries.filter((e) => e.id.startsWith("opening-")).map((e) => e.id)),
     );
   const reset = () => {
-    setSimConfirmed(new Set(initialConfirmed));
+    // Rebuild the simulated confirmed set directly from the CURRENT live
+    // ledger (not the stale `initialConfirmed` snapshot) and clear all date
+    // overrides + the persisted sim state, so the sim mirrors the real
+    // ledger exactly.
+    const liveConfirmed = new Set(
+      (state.confirmedLedgerIds ?? []).filter(
+        (id) => id.startsWith("opening-") || realEntries.some((e) => e.id === id),
+      ),
+    );
+    setSimConfirmed(liveConfirmed);
     setSimDates(new Map());
+    try {
+      localStorage.removeItem(SIM_KEY);
+    } catch {
+      // ignore
+    }
   };
   const confirmUpTo = () => {
     const cutoff = upToDate;
