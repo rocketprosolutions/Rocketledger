@@ -29,7 +29,8 @@ const SECTIONS: ManualSection[] = [
     body: [
       "The dashboard is your daily snapshot. Available Cash comes from your confirmed ledger balance. Monthly Income and Monthly Expenses come from the Income Manager and Expense Tracker.",
       "Every card is clickable — tap Available Cash to go to My Accounts, Monthly Income to the Income Manager, and so on.",
-      "The Cash Runway card shows how many days your available cash covers essential expenses if income stops. Customize which cards show via the gear icon.",
+      "The Cash Runway card shows how many days your available cash covers essential expenses if income stops. The Weekly Summary card shows this week's spending at a glance, and the Upcoming Obligations widget shows what bills are due next.",
+      "Customize which cards show via the gear icon. The Monthly Recap banner highlights how you're tracking against your budget this month.",
     ],
   },
   {
@@ -40,8 +41,9 @@ const SECTIONS: ManualSection[] = [
       "The ledger is the heart of RocketLedger — a unified, chronological log of every financial movement: income, expenses, bills, transfers, debt payments, and refunds.",
       "Transactions start UNCONFIRMED. Your Running Balance only changes when you click the green checkmark to confirm a transaction. The Projected Balance column shows what the balance will be once everything is confirmed.",
       "Confirmed transactions get a blue highlight and green outline, and sort to the top (after opening balances). Unconfirmed transactions have a darker background.",
-      "Use the Simulation tab to test what-if scenarios — check and uncheck transactions to see how your balance would change without affecting the real ledger.",
-      "You can edit any transaction inline (click a cell) or via the pencil button. Add notes and tags to any transaction for better tracking.",
+      "Use the Simulation tab to test what-if scenarios — check and uncheck transactions, and even edit dates, to see how your balance would change without affecting the real ledger. The simulation always mirrors the official ledger when you enter it.",
+      "You can edit any transaction inline (click a cell) or via the pencil button. Add notes and tags to any transaction. Set a Date Paid to override the confirm date for bills.",
+      "Export the ledger to a CSV or PDF from the filters section. Sort by any column — opening balances always stay pinned to the top, then confirmed transactions, then unconfirmed, each by date.",
     ],
   },
   {
@@ -71,6 +73,7 @@ const SECTIONS: ManualSection[] = [
     body: [
       "Log expenses by category, date, and account. Expenses debit the linked account and count toward your monthly spending and budget.",
       "Flag an expense as recurring and use 'Generate Recurring' to create future occurrences in bulk.",
+      "Split a single transaction across multiple categories with the Split & Categorize dialog — handy for big purchases that span several budget buckets.",
       "Duplicate detection flags possible duplicate expenses (same amount + merchant) for your review.",
     ],
   },
@@ -81,18 +84,20 @@ const SECTIONS: ManualSection[] = [
     body: [
       "Bills are unified with expenses — adding a bill automatically creates a linked expense so it counts in spending totals, budgets, and reports.",
       "Set frequency (weekly, biweekly, semi-monthly, monthly, quarterly, annual, one-time). Use 'Generate Upcoming' to create future bill occurrences.",
-      "The Monthly tab shows bills grouped by month. Mark a bill paid to debit the account and record the payment.",
+      "The Monthly tab shows bills grouped by month. Mark a bill paid to debit the account and record the payment — this also confirms it in the ledger and sets the paid date.",
+      "Use the optional Date Paid field (in the ledger or the edit dialog) to override the confirm date for reporting accuracy — the bill's effective date goes off the Date Paid when set, otherwise the confirm date.",
       "Annualized bill totals in reports are calculated per-bill (not per-occurrence) to avoid inflation.",
     ],
   },
   {
     id: "budget",
-    title: "Monthly Budget",
+    title: "Monthly Budget & Envelopes",
     icon: "🐷",
     body: [
       "Set spending limits per category for each month. Progress bars show how much you've spent vs. your limit, with color-coded warnings as you approach the limit.",
       "Bills count toward budget categories automatically since bills create linked expenses.",
       "Use the 50/30/20 method or set custom allocations in Settings.",
+      "The Envelope tab uses the envelope-budgeting method — allocate funds per category and watch the balance roll over month to month when a budget has 'Allow rollover' enabled. Spend from an envelope and the remaining balance carries forward, so you can save up for larger purchases.",
     ],
   },
   {
@@ -101,7 +106,8 @@ const SECTIONS: ManualSection[] = [
     icon: "💳",
     body: [
       "Track loans and credit card balances with APR, minimum payment, and payoff strategy. Payments split automatically into interest and principal.",
-      "Use the snowball or avalanche method to plan your payoff order. The debt-free date is calculated from your payment plan.",
+      "Use the snowball (smallest balance first) or avalanche (highest APR first) method to plan your payoff order. The Debt Payoff Comparison card shows side-by-side projections so you can pick the strategy that saves you the most money.",
+      "The debt-free date is calculated from your payment plan and updates as you log payments.",
     ],
   },
   {
@@ -114,6 +120,16 @@ const SECTIONS: ManualSection[] = [
     ],
   },
   {
+    id: "allowance",
+    title: "Kids Allowance",
+    icon: "🧒",
+    body: [
+      "Track an allowance for kids under 18. Create a kid profile with a name, color, and birthdate, then add chores with a pay amount and due date.",
+      "Mark chores complete to add to the kid's earned balance. Use the Greenlight Sync card to record card loads and export pending payouts as CSV to load into Greenlight manually.",
+      "Each kid shows earned, loaded, and unsynced totals so you always know what still needs to be paid out.",
+    ],
+  },
+  {
     id: "forecast",
     title: "Cash Flow Forecast",
     icon: "📉",
@@ -123,12 +139,59 @@ const SECTIONS: ManualSection[] = [
     ],
   },
   {
+    id: "calendar",
+    title: "Calendar",
+    icon: "📅",
+    body: [
+      "A month-grid calendar showing every bill, income, and expense on the day it hits. Spot cash-flow crunches at a glance — days with multiple bills stand out visually.",
+      "Jump between months and click a day to see its full transaction list.",
+    ],
+  },
+  {
+    id: "tax",
+    title: "Tax Tracking",
+    icon: "🧮",
+    body: [
+      "Track tax-deductible expenses and charitable contributions throughout the year by category. Mark expenses as deductible so they roll up into your tax summary.",
+      "Estimate your annual tax liability and see your effective rate. The Year Review page ties it all together with a full annual breakdown.",
+    ],
+  },
+  {
     id: "reports",
     title: "Reports & Analytics",
     icon: "📋",
     body: [
       "Annual Summary combines income, expenses, and bills in one view with a monthly bar chart. The Bills tab shows upcoming, overdue, paid, and annualized bill totals.",
+      "Export full summary reports, bill lists, and net-worth statements as PDFs with one click.",
       "Export your data as a backup file from Settings anytime.",
+    ],
+  },
+  {
+    id: "insights",
+    title: "Financial Insights",
+    icon: "💡",
+    body: [
+      "Smart Insights flag anomalies in your spending — unusual transactions, category spikes, and month-over-month trends — so you catch problems early.",
+      "Year-over-year stat cards compare this month's income and spending to the same month last year.",
+      "The Advisory & Knowledge section benchmarks your finances against healthy targets: Savings Rate (vs the 50/30/20 rule), Debt-to-Income ratio, and expense stability — with plain-English advice on what to improve.",
+    ],
+  },
+  {
+    id: "year-review",
+    title: "Year Review",
+    icon: "🗓️",
+    body: [
+      "A full annual recap: total income, spending, net savings, and category breakdowns across the whole year, presented as a shareable summary.",
+      "See your biggest wins and your highest-spending categories, and compare year-over-year growth at a glance.",
+    ],
+  },
+  {
+    id: "templates",
+    title: "Templates",
+    icon: "📋",
+    body: [
+      "Save your common transactions as templates so you can record them in one click — recurring bills, regular paychecks, or frequent transfers.",
+      "Templates live in Settings and speed up data entry for anything you log repeatedly.",
     ],
   },
   {
@@ -141,13 +204,34 @@ const SECTIONS: ManualSection[] = [
     ],
   },
   {
+    id: "pwa",
+    title: "Install as an App",
+    icon: "📱",
+    body: [
+      "RocketLedger is a Progressive Web App — install it on your phone or desktop home screen without an app store.",
+      "On Android: open the menu (⋮) and tap 'Install and create shortcut'. On iOS: tap the Share button, then 'Add to Home Screen'.",
+      "Updates are automatic — the app fetches the latest version each time it opens, and a 'What's New' banner highlights recent changes on the first launch of each session.",
+      "Press Ctrl+K (or ⌘K) anywhere to open the Command Palette and jump to any page instantly.",
+    ],
+  },
+  {
     id: "sync",
     title: "Cloud Sync & Data",
     icon: "☁️",
     body: [
       "Your data syncs automatically to your private cloud account when you log in. New sign-ups start with a fresh, empty account.",
+      "Realtime sync keeps multiple devices in step — changes on one device appear on the others within moments when both are open.",
       "Export a backup from Settings → Data, or clear all data to start fresh. Demo data can be loaded from Settings too.",
       "Each user's data is isolated — you never see another user's data, and they never see yours.",
+    ],
+  },
+  {
+    id: "notifications",
+    title: "Notifications & Alerts",
+    icon: "🔔",
+    body: [
+      "Enable push notifications in Settings to get reminders for upcoming bills, budget thresholds, and spending alerts — even when the app isn't open.",
+      "The notification bell in the header shows your recent in-app alerts at a glance.",
     ],
   },
 ];
