@@ -481,7 +481,7 @@ function KidDialog({
 }) {
   const [name, setName] = useState(editing?.name || "");
   const [birthdate, setBirthdate] = useState(editing?.birthdate || "");
-  const [color, setColor] = useState(editing?.color || KID_COLORS[0]);
+  const [color, setColor] = useState(editing?.color ?? KID_COLORS[0] ?? "#5b8def");
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
@@ -534,10 +534,10 @@ function KidDialog({
                 return;
               }
               if (editing) {
-                onUpdate(editing.id, { name: name.trim(), birthdate, color });
+                onUpdate(editing.id, { name: name.trim(), birthdate, color: color });
                 toast.success("Kid updated");
               } else {
-                onAdd({ name: name.trim(), birthdate, color });
+                onAdd({ name: name.trim(), birthdate, color: color ?? KID_COLORS[0] ?? "#5b8def" });
                 toast.success("Kid added");
               }
               onOpenChange(false);
