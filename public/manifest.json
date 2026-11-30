@@ -11,21 +11,21 @@
   "categories": ["finance", "productivity", "business"],
   "icons": [
     {
-      "src": "https://vibe.filesafe.space/1794182658360137575/attachments/27f8abec-b6e5-46b0-a737-ccaf8237b8fa.webp",
+      "src": "https://vibe.filesafe.space/1794182658360137575/assets/b9ee0892-68c8-4a52-8524-82747fb403bc.png",
       "sizes": "192x192",
-      "type": "image/webp",
+      "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "https://vibe.filesafe.space/1794182658360137575/attachments/27f8abec-b6e5-46b0-a737-ccaf8237b8fa.webp",
+      "src": "https://vibe.filesafe.space/1794182658360137575/assets/b9ee0892-68c8-4a52-8524-82747fb403bc.png",
       "sizes": "512x512",
-      "type": "image/webp",
+      "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "https://vibe.filesafe.space/1794182658360137575/attachments/27f8abec-b6e5-46b0-a737-ccaf8237b8fa.webp",
+      "src": "https://vibe.filesafe.space/1794182658360137575/assets/b9ee0892-68c8-4a52-82747fb403bc.png",
       "sizes": "512x512",
-      "type": "image/webp",
+      "type": "image/png",
       "purpose": "maskable"
     }
   ]
