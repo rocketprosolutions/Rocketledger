@@ -252,19 +252,17 @@ export function LedgerSimulationView({
   }, [simEntries]);
   const delta = simBalance - actualConfirmedBalance;
 
-  /** Apply the simulated confirmation set to the real ledger immediately so
-   *  the simulation persists as the user toggles rows. Falls back to a
-   *  no-op when no `onApply` callback is wired (e.g. preview/standalone). */
-  const applyAndSet = (next: Set<string>) => {
-    setSimConfirmed(next);
-    onApply?.([...next]);
-  };
+  // The simulation is a SANDBOX — toggling rows only mutates the local
+  // simulated state. Nothing is committed to the real ledger until the user
+  // explicitly clicks "Apply to ledger".
 
   const toggle = (id: string) => {
-    const next = new Set(simConfirmed);
-    if (next.has(id)) next.delete(id);
-    else next.add(id);
-    applyAndSet(next);
+    setSimConfirmed((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
   };
 
   /** Override a row's date in the simulation. Clearing the input (or
@@ -277,16 +275,18 @@ export function LedgerSimulationView({
       return next;
     });
 
-  const confirmAll = () => applyAndSet(new Set(simEntries.map((e) => e.id)));
+  const confirmAll = () => setSimConfirmed(new Set(simEntries.map((e) => e.id)));
   const unconfirmAll = () =>
-    applyAndSet(new Set(simEntries.filter((e) => e.id.startsWith("opening-")).map((e) => e.id)));
+    setSimConfirmed(
+      new Set(simEntries.filter((e) => e.id.startsWith("opening-")).map((e) => e.id)),
+    );
   const reset = () => {
-    applyAndSet(new Set(initialConfirmed));
+    setSimConfirmed(new Set(initialConfirmed));
     setSimDates(new Map());
   };
   const confirmUpTo = () => {
     const cutoff = upToDate;
-    applyAndSet(
+    setSimConfirmed(
       new Set(
         simEntries.filter((e) => e.id.startsWith("opening-") || e.date <= cutoff).map((e) => e.id),
       ),
@@ -305,9 +305,10 @@ export function LedgerSimulationView({
           <FlaskConical className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
           <div className="text-xs text-muted-foreground">
             <span className="font-medium text-foreground">Simulation mode</span> — toggle
-            confirmations and edit dates to preview how your running balance would change. Nothing
-            is saved until you confirm from the main ledger views. {pendingCount} pending
-            transaction{pendingCount === 1 ? "" : "s"} to simulate
+            confirmations and edit dates to preview how your running balance would change. This is a
+            sandbox — nothing is saved until you click{" "}
+            <span className="font-medium text-foreground">Apply to ledger</span>. {pendingCount}{" "}
+            pending transaction{pendingCount === 1 ? "" : "s"} to simulate
             {editedDateCount > 0
               ? ` · ${editedDateCount} date${editedDateCount === 1 ? "" : "s"} edited`
               : ""}
