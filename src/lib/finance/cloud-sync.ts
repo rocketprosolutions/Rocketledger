@@ -183,6 +183,11 @@ export function useCloudSync(
             },
             (payload) => {
               if (!active) return;
+              // If local has unsaved changes (dirty), local is AHEAD of the
+              // remote — adopting a realtime payload here would overwrite the
+              // user's uncommitted edits with stale remote data. Skip until
+              // the debounced save confirms and clears the dirty flag.
+              if (readDirty()) return;
               const newAt = (payload.new as any)?.updated_at as string | undefined;
               // Ignore the echo of our own save — we already have that state.
               if (newAt && lastWrittenAt.current && newAt === lastWrittenAt.current) {
@@ -360,8 +365,13 @@ export function useCloudSync(
     }
     if (skipNextSave.current) {
       skipNextSave.current = false;
-      // Adopting remote state is not a user change — stay clean.
-      writeDirty(false);
+      // Do NOT clear dirty here. The load effect's re-push branch (branch 1)
+      // sets skipNextSave=true AND keeps dirty=true until its own save
+      // confirms. If we cleared dirty here, a failed re-push (or a second
+      // refresh during the re-push) would fall through to branch 2 on the
+      // next load and adopt the stale remote — reverting the user's change.
+      // Dirty is cleared explicitly by branch 2 (adopt remote, already in
+      // sync) or by a confirmed save (line below), never by this skip path.
       return;
     }
     // A genuine user edit: mark dirty immediately so a refresh before the
