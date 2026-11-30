@@ -252,13 +252,20 @@ export function LedgerSimulationView({
   }, [simEntries]);
   const delta = simBalance - actualConfirmedBalance;
 
-  const toggle = (id: string) =>
-    setSimConfirmed((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
+  /** Apply the simulated confirmation set to the real ledger immediately so
+   *  the simulation persists as the user toggles rows. Falls back to a
+   *  no-op when no `onApply` callback is wired (e.g. preview/standalone). */
+  const applyAndSet = (next: Set<string>) => {
+    setSimConfirmed(next);
+    onApply?.([...next]);
+  };
+
+  const toggle = (id: string) => {
+    const next = new Set(simConfirmed);
+    if (next.has(id)) next.delete(id);
+    else next.add(id);
+    applyAndSet(next);
+  };
 
   /** Override a row's date in the simulation. Clearing the input (or
    *  matching the original date) reverts the row to its actual date. */
@@ -270,18 +277,16 @@ export function LedgerSimulationView({
       return next;
     });
 
-  const confirmAll = () => setSimConfirmed(new Set(simEntries.map((e) => e.id)));
+  const confirmAll = () => applyAndSet(new Set(simEntries.map((e) => e.id)));
   const unconfirmAll = () =>
-    setSimConfirmed(
-      new Set(simEntries.filter((e) => e.id.startsWith("opening-")).map((e) => e.id)),
-    );
+    applyAndSet(new Set(simEntries.filter((e) => e.id.startsWith("opening-")).map((e) => e.id)));
   const reset = () => {
-    setSimConfirmed(new Set(initialConfirmed));
+    applyAndSet(new Set(initialConfirmed));
     setSimDates(new Map());
   };
   const confirmUpTo = () => {
     const cutoff = upToDate;
-    setSimConfirmed(
+    applyAndSet(
       new Set(
         simEntries.filter((e) => e.id.startsWith("opening-") || e.date <= cutoff).map((e) => e.id),
       ),
