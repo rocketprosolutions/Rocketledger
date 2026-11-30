@@ -198,8 +198,13 @@ export function useCloudSync(
               // the debounced save confirms and clears the dirty flag.
               if (readDirty()) return;
               const newAt = (payload.new as any)?.updated_at as string | undefined;
-              // Ignore the echo of our own save — we already have that state.
-              if (newAt && lastWrittenAt.current && newAt === lastWrittenAt.current) {
+              // Ignore any remote that isn't STRICTLY newer than our last
+              // write. A stale DB read can deliver a row older than what we
+              // just saved (e.g. an unconfirm) — adopting it would revert our
+              // own change. Only adopt when another device genuinely wrote a
+              // newer row. This is what stops "I unconfirmed it then it
+              // reverted back" on mobile.
+              if (newAt && lastWrittenAt.current && newAt <= lastWrittenAt.current) {
                 return;
               }
               try {
@@ -282,10 +287,22 @@ export function useCloudSync(
       // attached) — retry a couple of times so a transient 401 doesn't
       // strand a family member on an empty state.
       let remote: Partial<FinanceState> | null = null;
+      let remoteAt: string | null = null;
       let lastErr: unknown = null;
       for (let attempt = 0; attempt < 3; attempt++) {
         try {
-          remote = (await fetchState()) as Partial<FinanceState> | null;
+          const res = (await fetchState()) as
+            | { data: Partial<FinanceState> | null; updated_at: string | null }
+            | Partial<FinanceState>
+            | null;
+          // getFinanceState now returns { data, updated_at }; unwrap it.
+          // Fall back to treating a bare object as the data for back-compat.
+          if (res && typeof res === "object" && "data" in res) {
+            remote = (res as any).data as Partial<FinanceState> | null;
+            remoteAt = (res as any).updated_at ?? null;
+          } else {
+            remote = res as Partial<FinanceState> | null;
+          }
           lastErr = null;
           break;
         } catch (err) {
@@ -293,6 +310,11 @@ export function useCloudSync(
           if (attempt < 2) await delay(800 * (attempt + 1));
         }
       }
+      // Seed lastWrittenAt from the loaded row so the realtime/poll
+      // timestamp guard works from the very first load (not only after the
+      // first debounced save). This is what stops a stale DB read from
+      // reverting a just-made confirm/unconfirm during the save window.
+      if (remoteAt) lastWrittenAt.current = remoteAt;
       if (!active) return;
       try {
         if (lastErr) throw lastErr;
@@ -406,10 +428,24 @@ export function useCloudSync(
       // Don't poll-pull if local has unsaved changes — that would clobber them.
       if (readDirty()) return;
       try {
-        const remote = (await fetchState()) as Partial<FinanceState> | null;
+        const res = (await fetchState()) as
+          | { data: Partial<FinanceState> | null; updated_at: string | null }
+          | Partial<FinanceState>
+          | null;
+        const remote =
+          res && typeof res === "object" && "data" in res
+            ? ((res as any).data as Partial<FinanceState> | null)
+            : (res as Partial<FinanceState> | null);
         if (!active || !remote) return;
-        const remoteAt = (remote as any)?.updated_at as string | undefined;
-        if (remoteAt && lastWrittenAt.current && remoteAt === lastWrittenAt.current) return;
+        const remoteAt =
+          res && typeof res === "object" && "updated_at" in res
+            ? ((res as any).updated_at as string | undefined)
+            : undefined;
+        // Don't adopt a remote row that isn't strictly newer than our last
+        // write — it's a stale DB read (older than what we just saved) and
+        // adopting it would revert our own unconfirm/confirm. This is the
+        // fix for "I unconfirmed it and it reverted back" on mobile.
+        if (remoteAt && lastWrittenAt.current && remoteAt <= lastWrittenAt.current) return;
         const hydrated = hydrateState(remote);
         const localIds = new Set(stateRef.current.confirmedLedgerIds ?? []);
         const remoteIds = hydrated.confirmedLedgerIds ?? [];

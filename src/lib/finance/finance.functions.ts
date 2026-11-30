@@ -30,11 +30,17 @@ export const getFinanceState = createServerFn({ method: "GET" })
     const ownerId = await effectiveOwnerId(ctx);
     const { data, error } = await ctx.supabase
       .from("finance_state")
-      .select("data")
+      .select("data, updated_at")
       .eq("user_id", ownerId)
       .maybeSingle();
     if (error) throw error;
-    return (data?.data ?? null) as any;
+    // Return the row's updated_at alongside the data so cloud-sync can
+    // timestamp-guard remote adoptions against our own last write (the
+    // fix for a stale DB read reverting a just-made confirm/unconfirm).
+    return {
+      data: (data?.data ?? null) as any,
+      updated_at: (data?.updated_at as string | undefined) ?? null,
+    } as any;
   });
 
 export const setFinanceState = createServerFn({ method: "POST" })
