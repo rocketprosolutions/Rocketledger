@@ -173,7 +173,7 @@ export function AppLayout({
             onClick={() => setPaletteOpen(true)}
             aria-label="Command palette"
             title="Command palette (Ctrl+K)"
-            className="shrink-0"
+            className="hidden shrink-0 sm:inline-flex"
           >
             <CommandIcon className="h-5 w-5" />
           </Button>
@@ -213,7 +213,9 @@ export function AppLayout({
             </span>
           </div>
         )}
-        <main className="px-3 py-4 pb-20 sm:px-4 sm:py-6 lg:px-8 lg:pb-8 lg:py-8">{children}</main>
+        <main className="px-3 py-4 pb-24 sm:px-4 sm:py-6 sm:pb-8 lg:px-8 lg:pb-8 lg:py-8">
+          {children}
+        </main>
       </div>
 
       {/* Mobile close button when open */}

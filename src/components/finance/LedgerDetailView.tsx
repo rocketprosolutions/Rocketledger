@@ -88,8 +88,8 @@ export function DetailView({
 }) {
   const allSelected = entries.length > 0 && entries.every((e) => selectedIds.has(e.id));
   return (
-    <div className="-mx-2 overflow-x-auto sm:mx-0">
-      <table className="w-full min-w-[640px] text-sm">
+    <div className="-mx-3 overflow-x-auto touch-scroll px-3 pb-2 sm:mx-0 sm:px-0">
+      <table className="w-full min-w-[600px] text-sm">
         <thead className="ledger-sticky-head">
           <tr className="border-b border-border text-left text-xs uppercase tracking-wide text-muted-foreground">
             <th className="w-8 px-2 py-2">

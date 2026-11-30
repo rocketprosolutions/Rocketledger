@@ -219,7 +219,10 @@ function DashboardPage() {
         }
       >
         {/* Quick actions */}
-        <div className="mb-6 flex flex-wrap gap-2" data-tour="dash-quickactions">
+        <div
+          className="-mx-3 mb-6 flex gap-2 overflow-x-auto px-3 pb-1 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 touch-scroll"
+          data-tour="dash-quickactions"
+        >
           <QuickActionBtn
             icon={TrendingUp}
             label="Add Income"

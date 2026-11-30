@@ -351,7 +351,7 @@ function LedgerPage() {
 
   return (
     <AppLayout title="Transaction Ledger" description="Unified log of every financial movement">
-      <div className="mb-4 flex flex-wrap gap-2">
+      <div className="-mx-3 mb-4 flex gap-2 overflow-x-auto px-3 pb-1 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 touch-scroll">
         <Button size="sm" onClick={() => setAddIncome(true)}>
           <TrendingUp className="h-4 w-4" /> Add Income
         </Button>
@@ -420,7 +420,7 @@ function LedgerPage() {
             </Button>
           ))}
         </div>
-        <div className="flex flex-wrap gap-2">
+        <div className="-mx-3 flex gap-2 overflow-x-auto px-3 pb-1 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 touch-scroll">
           <Button
             size="sm"
             variant="outline"

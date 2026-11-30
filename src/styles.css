@@ -171,6 +171,25 @@
   scrollbar-color: var(--color-border) transparent;
 }
 
+/* Horizontal scroll rows on mobile (quick actions, view toggles, etc.)
+   — smooth momentum scrolling on touch, hidden scrollbars. */
+@utility touch-scroll {
+  -webkit-overflow-scrolling: touch;
+  scroll-snap-type: x proximity;
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+/* Respect iPhone notch / home-indicator insets so fixed bars aren't clipped. */
+@utility safe-bottom {
+  padding-bottom: env(safe-area-inset-bottom);
+}
+@utility safe-top {
+  padding-top: env(safe-area-inset-top);
+}
+
 /* ===== RocketLedger Orbit Animations ===== */
 @keyframes rl-spin {
   from {
