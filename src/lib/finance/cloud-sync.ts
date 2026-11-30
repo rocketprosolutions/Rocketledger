@@ -108,7 +108,7 @@ function readDirty(): boolean {
   }
 }
 
-function writeDirty(v: boolean) {
+export function writeDirty(v: boolean) {
   if (typeof window === "undefined") return;
   try {
     if (v) localStorage.setItem(DIRTY_KEY, "1");
@@ -120,7 +120,7 @@ function writeDirty(v: boolean) {
 
 export function useCloudSync(
   state: FinanceState,
-  setState: (updater: (prev: FinanceState) => FinanceState) => void,
+  setRawState: (updater: (prev: FinanceState) => FinanceState) => void,
 ): { loading: boolean; error: string | null; remoteLoaded: boolean } {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -144,7 +144,7 @@ export function useCloudSync(
       // and this device doesn't leak the previous user's finances.
       if (event === "SIGNED_OUT") {
         clearLocal();
-        setState(() => emptyState());
+        setRawState(() => emptyState());
       }
       setUserId(session?.user?.id ?? null);
     });
@@ -199,7 +199,7 @@ export function useCloudSync(
                   const hydrated = hydrateState(remote);
                   // Skip the local-save that adopting remote state would trigger.
                   skipNextSave.current = true;
-                  setState(() => hydrated);
+                  setRawState(() => hydrated);
                   if (typeof window !== "undefined") {
                     try {
                       localStorage.setItem(LOCAL_KEY, JSON.stringify(hydrated));
@@ -279,7 +279,7 @@ export function useCloudSync(
           // than local, so keep local as the source of truth and re-push it
           // instead of clobbering it with the stale remote (the cause of
           // "I made a change and refresh reverted it").
-          setState(() => hydrateState(state));
+          setRawState(() => hydrateState(state));
           try {
             await saveState({ data: state });
             writeDirty(false);
@@ -295,7 +295,7 @@ export function useCloudSync(
           // Remote has data and local isn't ahead of it — adopt remote as the
           // source of truth for this user.
           const hydrated = hydrateState(remote);
-          setState(() => hydrated);
+          setRawState(() => hydrated);
           if (typeof window !== "undefined") {
             try {
               localStorage.setItem(LOCAL_KEY, JSON.stringify(hydrated));
@@ -323,7 +323,7 @@ export function useCloudSync(
         } else {
           // Brand-new account (or local data belongs to someone else): start
           // with a clean, empty state. Never upload another user's data.
-          setState(() => emptyState());
+          setRawState(() => emptyState());
           clearLocal();
           writeOwner(userId);
         }
@@ -337,7 +337,7 @@ export function useCloudSync(
           const msg = err instanceof Error ? err.message : "Load failed";
           setError(msg);
           const fallback = localBelongsToUser ? state : emptyState();
-          setState(() => hydrateState(fallback));
+          setRawState(() => hydrateState(fallback));
           toast.error("Couldn't load your cloud data — showing local data. Reload to retry.");
           setRemoteLoaded(true);
         }

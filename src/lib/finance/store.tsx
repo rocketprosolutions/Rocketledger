@@ -1,5 +1,13 @@
-import { createContext, useContext, useEffect, useState, useCallback, type ReactNode } from "react";
-import { useCloudSync } from "./cloud-sync";
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+  useCallback,
+  type ReactNode,
+} from "react";
+import { useCloudSync, writeDirty } from "./cloud-sync";
 import { useMembership } from "./membership";
 import { usePushNotifications } from "./use-push-notifications";
 import type {
@@ -280,10 +288,14 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
   const [state, setRawState] = useState<FinanceState>(() => load());
 
   const setState = useCallback((updater: (prev: FinanceState) => FinanceState) => {
-    setRawState((prev) => updater(prev));
+    setRawState((prev) => {
+      const next = updater(prev);
+      persistSync(next);
+      return next;
+    });
   }, []);
 
-  const sync = useCloudSync(state, setState);
+  const sync = useCloudSync(state, setRawState);
   void sync;
 
   useEffect(() => {
@@ -346,13 +358,13 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
     deleteGreenlightLoad: (id) => setState((s) => deleteGreenlightLoadOp(s, id)),
     updatePreferences: (patch) =>
       setState((s) => ({ ...s, preferences: { ...s.preferences, ...patch } })),
-    loadDemo: () => setRawState(demoState()),
-    clearAll: () => setRawState(emptyState()),
+    loadDemo: () => setState(() => demoState()),
+    clearAll: () => setState(() => emptyState()),
     exportData: () => JSON.stringify(state, null, 2),
     importData: (json) => {
       try {
         const parsed = JSON.parse(json) as FinanceState;
-        setRawState({ ...emptyState(), ...parsed });
+        setState(() => ({ ...emptyState(), ...parsed }));
         return true;
       } catch {
         return false;
@@ -383,4 +395,21 @@ export function useFinance(): FinanceContextValue {
 export function usePrefs() {
   const { state } = useFinance();
   return state.preferences;
+}
+
+// Persist the newest state to localStorage and mark it "dirty" (ahead of the
+// cloud) SYNCHRONOUSLY — inside the setState call itself, before React renders
+// and before the browser can paint or unload. This is what stops a refresh
+// from reverting a change made inside the 600ms debounced-cloud-save window:
+// the local cache and the dirty flag are already on disk by the time the
+// reload reads them, so the load effect keeps local and re-pushes it instead
+// of clobbering it with the stale remote (the "balance changing back" bug).
+function persistSync(s: FinanceState) {
+  if (typeof window === "undefined") return;
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(s));
+    writeDirty(true);
+  } catch {
+    // quota — the post-paint cloud-sync effect retries.
+  }
 }
