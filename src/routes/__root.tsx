@@ -198,13 +198,25 @@ function RootComponent() {
   const router = useRouter();
 
   // Register the service worker so the PWA meets `beforeinstallprompt`
-  // installability criteria (needs a registered SW + valid manifest).
+  // installability criteria (needs a registered SW + valid manifest). When
+  // the browser detects a new SW version, force it to activate immediately
+  // (SKIP_WAITING) and reload so a stale installed app can never keep
+  // serving the previous version's cached shell (e.g. the old "Create
+  // account" sign-in page).
   useEffect(() => {
     if (typeof navigator === "undefined" || !("serviceWorker" in navigator)) return;
     const reg = navigator.serviceWorker.register("/sw.js", { scope: "/" }).catch(() => {
       /* registration failed — non-fatal, app still works */
     });
+    let reloaded = false;
+    const onControllerChange = () => {
+      if (reloaded) return;
+      reloaded = true;
+      window.location.reload();
+    };
+    navigator.serviceWorker.addEventListener("controllerchange", onControllerChange);
     return () => {
+      navigator.serviceWorker.removeEventListener("controllerchange", onControllerChange);
       void reg;
     };
   }, []);
