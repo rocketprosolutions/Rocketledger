@@ -197,6 +197,14 @@ export function useCloudSync(
                 const remote = (payload.new as any)?.data as Partial<FinanceState> | undefined;
                 if (remote) {
                   const hydrated = hydrateState(remote);
+                  // Never lose a ledger confirmation to a remote adoption.
+                  // Merge local + remote confirmed ids (union) so a stale or
+                  // racing remote payload can never un-confirm a row the user
+                  // just confirmed on this device.
+                  const localIds = new Set(state.confirmedLedgerIds ?? []);
+                  const remoteIds = hydrated.confirmedLedgerIds ?? [];
+                  const merged = new Set([...localIds, ...remoteIds]);
+                  hydrated.confirmedLedgerIds = [...merged];
                   // Skip the local-save that adopting remote state would trigger.
                   skipNextSave.current = true;
                   setRawState(() => hydrated);
@@ -295,6 +303,14 @@ export function useCloudSync(
           // Remote has data and local isn't ahead of it — adopt remote as the
           // source of truth for this user.
           const hydrated = hydrateState(remote);
+          // Never lose a ledger confirmation on load. Merge local + remote
+          // confirmed ids (union) so a confirmation made on this device just
+          // before the reload is preserved even if the remote row was written
+          // by another device (or an earlier save) that didn't have it yet.
+          const localIds = new Set(state.confirmedLedgerIds ?? []);
+          const remoteIds = hydrated.confirmedLedgerIds ?? [];
+          const merged = new Set([...localIds, ...remoteIds]);
+          hydrated.confirmedLedgerIds = [...merged];
           setRawState(() => hydrated);
           if (typeof window !== "undefined") {
             try {

@@ -192,6 +192,51 @@ export function hydrateState(persisted: Partial<FinanceState> | null | undefined
       );
     }
   }
+  // Reconcile confirmations with their source records. A confirmation in
+  // confirmedLedgerIds means the user confirmed that ledger row — which also
+  // marks the underlying bill as paid / income as received. If a remote
+  // payload (realtime broadcast, cloud load) arrives where the source record
+  // was reset to its unpaid/expected state but the confirmation id survived
+  // (e.g. after a merge), the ledger would show the row as confirmed but
+  // unsettled (delta 0) and the balance wouldn't move — the "I confirmed it
+  // then refreshed and it reset" bug. Re-apply the confirm side effects here so
+  // the source records always match the confirmation set, no matter where the
+  // state came from.
+  const confirmedIds = merged.confirmedLedgerIds ?? [];
+  if (confirmedIds.length) {
+    let incomeChanged = false;
+    merged.income = merged.income.map((i) => {
+      if (
+        confirmedIds.includes(`income-${i.id}`) &&
+        i.status !== "received" &&
+        i.status !== "canceled"
+      ) {
+        incomeChanged = true;
+        return {
+          ...i,
+          status: "received" as const,
+          actualDate: i.actualDate ?? i.expectedDate,
+          updatedAt: new Date().toISOString(),
+        };
+      }
+      return i;
+    });
+    let billReconfirmed = false;
+    merged.bills = merged.bills.map((b) => {
+      if (confirmedIds.includes(`bill-${b.id}`) && !(b.status === "paid" && b.paidDate)) {
+        billReconfirmed = true;
+        return {
+          ...b,
+          status: "paid" as const,
+          paidDate: b.paidDate ?? b.dueDate,
+          updatedAt: new Date().toISOString(),
+        };
+      }
+      return b;
+    });
+    void incomeChanged;
+    void billReconfirmed;
+  }
   return merged;
 }
 
