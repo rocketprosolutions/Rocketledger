@@ -16,7 +16,7 @@
 //   - Confirm all / Unconfirm all / Confirm up to a date / Reset to actual
 //   - Per-row confirm toggle (click the row's simulate checkbox)
 //   - Per-row date edit (click the date cell — opening/adjustment rows excluded)
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   FlaskConical,
   RotateCcw,
@@ -226,6 +226,36 @@ export function LedgerSimulationView({
   const [simConfirmed, setSimConfirmed] = useState<Set<string>>(initialConfirmed);
   const [simDates, setSimDates] = useState<Map<string, string>>(new Map());
   const [upToDate, setUpToDate] = useState<string>(todayISO());
+
+  // Persist the SIMULATION-only state to localStorage so the user's sim
+  // checks/unchecks survive a page refresh WITHOUT touching the real
+  // ledger. Only "Apply to ledger" writes to the real FinanceState.
+  const SIM_KEY = "rocketledger-sim-ledger";
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem(SIM_KEY);
+      if (!raw) return;
+      const saved = JSON.parse(raw) as { ids: string[]; dates: Record<string, string> };
+      if (saved.ids?.length) setSimConfirmed(new Set(saved.ids));
+      if (saved.dates && Object.keys(saved.dates).length)
+        setSimDates(new Map(Object.entries(saved.dates)));
+    } catch {
+      // ignore malformed storage
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
+    try {
+      const payload = JSON.stringify({
+        ids: [...simConfirmed],
+        dates: Object.fromEntries(simDates),
+      });
+      localStorage.setItem(SIM_KEY, payload);
+    } catch {
+      // ignore quota errors
+    }
+  }, [simConfirmed, simDates]);
 
   const simEntries = useMemo(
     () => buildSimEntries(state, simConfirmed, simDates),
