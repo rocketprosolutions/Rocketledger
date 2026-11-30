@@ -4,7 +4,12 @@
 import { Check } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { money } from "@/lib/finance/money";
-import { ledgerTypeLabel, type LedgerType, type LedgerEntry } from "@/lib/finance/ledger";
+import {
+  ledgerTypeLabel,
+  ledgerTypeSign,
+  type LedgerType,
+  type LedgerEntry,
+} from "@/lib/finance/ledger";
 
 export type ViewMode = "detail" | "compact" | "grouped";
 export type SortField =
@@ -136,8 +141,16 @@ export function AmountCell({ e }: { e: LedgerEntry }) {
   if (e.delta > 0) return <div className="text-sm font-medium text-success">{money(e.delta)}</div>;
   if (e.delta < 0)
     return <div className="text-sm font-medium text-destructive">{money(-e.delta)}</div>;
-  if (e.settled === false)
-    return <div className="text-sm font-medium text-muted-foreground">{money(e.amount)}</div>;
+  if (e.settled === false) {
+    // Scheduled (unsettled) entries carry delta 0; route by the type's
+    // intended sign so expected income shows in the In column (green) and
+    // unpaid bills/expenses show in the Out column (red), not the reverse.
+    const sign = ledgerTypeSign(e.type);
+    if (sign === "in")
+      return <div className="text-sm font-medium text-success/80">{money(e.amount)}</div>;
+    if (sign === "out")
+      return <div className="text-sm font-medium text-destructive/80">{money(e.amount)}</div>;
+  }
   return null;
 }
 

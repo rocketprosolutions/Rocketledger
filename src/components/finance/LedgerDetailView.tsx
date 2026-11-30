@@ -5,7 +5,12 @@ import { Pencil, StickyNote, ChevronUp, ChevronDown } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { money, shortDate } from "@/lib/finance/money";
-import { ledgerTypeLabel, type LedgerType, type LedgerEntry } from "@/lib/finance/ledger";
+import {
+  ledgerTypeLabel,
+  ledgerTypeSign,
+  type LedgerType,
+  type LedgerEntry,
+} from "@/lib/finance/ledger";
 import { LedgerTags } from "@/components/finance/LedgerNoteTagDialog";
 import { InlineCell } from "@/components/finance/LedgerInlineCell";
 import type { InlineField } from "@/components/finance/LedgerInlineTypes";
@@ -274,6 +279,8 @@ export function DetailView({
                       >
                         {money(e.delta)}
                       </InlineCell>
+                    ) : scheduled && ledgerTypeSign(e.type) === "in" ? (
+                      money(e.amount)
                     ) : (
                       ""
                     )}
@@ -290,7 +297,7 @@ export function DetailView({
                       >
                         {money(-e.delta)}
                       </InlineCell>
-                    ) : scheduled ? (
+                    ) : scheduled && ledgerTypeSign(e.type) === "out" ? (
                       money(e.amount)
                     ) : (
                       ""
