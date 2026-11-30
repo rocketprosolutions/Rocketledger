@@ -184,8 +184,7 @@ export function hydrateState(persisted: Partial<FinanceState> | null | undefined
   );
   // Reconcile confirmations with their source records so the source records
   // always match the confirmation set, no matter where the state came from.
-  merged = reconcileConfirmations(merged);
-  return merged;
+  return reconcileConfirmations(merged);
 }
 
 // Re-apply the side effects of every ledger confirmation to the underlying
