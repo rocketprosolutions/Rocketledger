@@ -140,6 +140,12 @@ export function useCloudSync(
     });
     const { data } = supabase.auth.onAuthStateChange((event, session) => {
       if (event !== "SIGNED_IN" && event !== "SIGNED_OUT" && event !== "USER_UPDATED") return;
+      // Genuine sign-out: clear local data so a later signup starts clean
+      // and this device doesn't leak the previous user's finances.
+      if (event === "SIGNED_OUT") {
+        clearLocal();
+        setState(() => emptyState());
+      }
       setUserId(session?.user?.id ?? null);
     });
     return () => {
@@ -220,14 +226,13 @@ export function useCloudSync(
 
   // Load remote state whenever the signed-in user changes.
   useEffect(() => {
+    // userId === null before auth resolves (initial mount) OR after a
+    // genuine sign-out (handled above). Don't wipe local data on initial
+    // mount — auth hasn't resolved yet and wiping here destroys unsaved
+    // changes the user made before refreshing. Only act once we have a user.
     if (!userId) {
-      // Not signed in: stop syncing, clear any cached identity so a later
-      // signup starts from a clean slate instead of inheriting local data.
       setRemoteLoaded(false);
-      skipNextSave.current = true;
       setLoading(false);
-      clearLocal();
-      setState(() => emptyState());
       return;
     }
     let active = true;
