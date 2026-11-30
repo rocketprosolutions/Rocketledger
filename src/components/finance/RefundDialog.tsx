@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useFinance } from "@/lib/finance/store";
 import { todayISO } from "@/lib/finance/money";
 import { Button } from "@/components/ui/button";
@@ -59,6 +59,23 @@ export function RefundDialog({
   const [kind, setKind] = useState<RefundKind>(presetKind ?? "refund");
   const [billType, setBillType] = useState("");
   const [notes, setNotes] = useState("");
+
+  // Reset the form whenever the dialog is (re)opened so stale values from a
+  // previous "Add Refund" open don't bleed into an "Add Credit" open (and
+  // vice-versa). `useState` initializers only run once on mount, so without
+  // this the Kind/type and title would be frozen at whatever the dialog was
+  // first opened with.
+  useEffect(() => {
+    if (!open) return;
+    setDescription(linked ? `Refund — ${linked.name}` : "");
+    setAmount(linked ? linked.amount / 100 : 0);
+    setDate(todayISO());
+    setAccountId(presetAccountId ?? linked?.accountId ?? null);
+    setCategoryId(linked?.categoryId ?? null);
+    setKind(presetKind ?? "refund");
+    setBillType("");
+    setNotes("");
+  }, [open, linked, presetAccountId, presetKind]);
 
   const actionLabel = kind === "credit" ? "Credit" : kind === "reversal" ? "Reversal" : "Refund";
 
