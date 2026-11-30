@@ -93,29 +93,30 @@ export function InstallAppButton({
       return;
     }
     // Prompt not ready yet: queue the intent so it auto-fires the moment it
-    // arrives, and show a waiting state. The service worker needs to
-    // register first before Chrome will fire beforeinstallprompt.
+    // arrives, and show a waiting state. In a top-level tab Chrome fires
+    // `beforeinstallprompt` once the service worker registers (a few seconds).
+    // Inside a sandboxed preview iframe it never fires — so we keep the wait
+    // short and then give the real, always-works manual path.
     if (platform === "android" || platform === "desktop") {
       pendingInstall.current = true;
       setInstalling(true);
       toast.info("Preparing install…");
-      // Give the SW time to register and Chrome to evaluate installability.
       const timer = setTimeout(() => {
-        if (pendingInstall.current) {
-          pendingInstall.current = false;
-          setInstalling(false);
-          if (platform === "desktop") {
-            toast.info(
-              "Install prompt not available yet. Use your browser menu → 'Install RocketLedger' or 'Add to Home Screen'.",
-            );
-          } else {
-            toast.info(
-              "Install prompt not available yet. Tap your browser menu → 'Install app' or 'Add to Home Screen'.",
-            );
-          }
+        if (!pendingInstall.current) return;
+        pendingInstall.current = false;
+        setInstalling(false);
+        if (platform === "desktop") {
+          toast.info(
+            "Install didn't auto-start (preview frames block it). Open RocketLedger directly in a new tab, or use your browser menu → 'Install RocketLedger'.",
+            { duration: 8000 },
+          );
+        } else {
+          toast.info(
+            "Install didn't auto-start. Open RocketLedger directly in your browser, or use the browser menu → 'Install app' / 'Add to Home Screen'.",
+            { duration: 8000 },
+          );
         }
-      }, 15000);
-      // If the prompt DOES arrive, clear the timeout.
+      }, 6000);
       pendingInstallTimer.current = timer;
       return;
     }
