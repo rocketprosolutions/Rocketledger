@@ -3,6 +3,7 @@
 
 import type { FinanceState, ExpenseCategory, UserPreferences } from "./types";
 import { billToExpense } from "./bill-expense";
+import { todayISO } from "./money";
 
 const DEFAULT_CATEGORIES: ExpenseCategory[] = [
   { id: "cat-housing", name: "Rent/Mortgage", group: "Housing", color: "#5b8def", essential: true },
@@ -153,7 +154,7 @@ export function emptyState(): FinanceState {
 export function hydrateState(persisted: Partial<FinanceState> | null | undefined): FinanceState {
   const base = emptyState();
   if (!persisted) return base;
-  const merged: FinanceState = {
+  let merged: FinanceState = {
     ...base,
     ...persisted,
     preferences: { ...DEFAULT_PREFS, ...(persisted.preferences ?? {}) },
@@ -171,74 +172,66 @@ export function hydrateState(persisted: Partial<FinanceState> | null | undefined
     merged.expenses = [...merged.expenses, ...newExpenses];
   }
   // Normalize stale "paid" bills: a bill marked paid with NO paidDate was set
-  // by old logic before paidDate existed. Reset it to a live status derived
-  // from its due date so it no longer shows as paid anywhere (bills page,
-  // ledger, dashboard, reports) until it is genuinely confirmed/paid.
-  let billsChanged = false;
-  merged.bills = merged.bills.map((b) => {
-    if (b.status === "paid" && !b.paidDate) {
-      billsChanged = true;
-      return { ...b, status: "upcoming" as const };
-    }
-    return b;
-  });
-  if (billsChanged) {
-    // Drop any ledger confirmations for bills that are no longer paid, so the
-    // ledger running balance doesn't count them as confirmed either.
-    const liveBillIds = new Set(merged.bills.filter((b) => b.paidDate).map((b) => `bill-${b.id}`));
-    if (merged.confirmedLedgerIds?.length) {
-      merged.confirmedLedgerIds = merged.confirmedLedgerIds.filter(
-        (id) => !id.startsWith("bill-") || liveBillIds.has(id),
-      );
-    }
-  }
-  // Reconcile confirmations with their source records. A confirmation in
-  // confirmedLedgerIds means the user confirmed that ledger row — which also
-  // marks the underlying bill as paid / income as received. If a remote
-  // payload (realtime broadcast, cloud load) arrives where the source record
-  // was reset to its unpaid/expected state but the confirmation id survived
-  // (e.g. after a merge), the ledger would show the row as confirmed but
-  // unsettled (delta 0) and the balance wouldn't move — the "I confirmed it
-  // then refreshed and it reset" bug. Re-apply the confirm side effects here so
-  // the source records always match the confirmation set, no matter where the
-  // state came from.
-  const confirmedIds = merged.confirmedLedgerIds ?? [];
-  if (confirmedIds.length) {
-    let incomeChanged = false;
-    merged.income = merged.income.map((i) => {
-      if (
-        confirmedIds.includes(`income-${i.id}`) &&
-        i.status !== "received" &&
-        i.status !== "canceled"
-      ) {
-        incomeChanged = true;
-        return {
-          ...i,
-          status: "received" as const,
-          actualDate: i.actualDate ?? i.expectedDate,
-          updatedAt: new Date().toISOString(),
-        };
-      }
-      return i;
-    });
-    let billReconfirmed = false;
-    merged.bills = merged.bills.map((b) => {
-      if (confirmedIds.includes(`bill-${b.id}`) && !(b.status === "paid" && b.paidDate)) {
-        billReconfirmed = true;
-        return {
-          ...b,
-          status: "paid" as const,
-          paidDate: b.paidDate ?? b.dueDate,
-          updatedAt: new Date().toISOString(),
-        };
-      }
-      return b;
-    });
-    void incomeChanged;
-    void billReconfirmed;
-  }
+  // by old logic before paidDate existed. Reset it to upcoming so it no longer
+  // shows as paid anywhere until it is genuinely confirmed. We deliberately do
+  // NOT drop the ledger confirmation here — reconcileConfirmations (below) is
+  // the single source of truth and re-applies paid status for any confirmed
+  // bill, so a confirmation is never lost even if the bill's paidDate was
+  // missing (empty due date, stale remote merge, or a confirm with no date
+  // keyed in). This is what stops "I confirmed it then refreshed and it reset."
+  merged.bills = merged.bills.map((b) =>
+    b.status === "paid" && !b.paidDate ? { ...b, status: "upcoming" as const } : b,
+  );
+  // Reconcile confirmations with their source records so the source records
+  // always match the confirmation set, no matter where the state came from.
+  merged = reconcileConfirmations(merged);
   return merged;
 }
 
-export { DEFAULT_CATEGORIES, DEFAULT_PREFS, LOCAL_KEY_FALLBACK as LOCAL_KEY };
+// Re-apply the side effects of every ledger confirmation to the underlying
+// records: a confirmed income row is marked "received", a confirmed bill row
+// is marked "paid" with a valid paidDate. This is the single source of truth
+// that keeps confirmations sticky across reloads, realtime adoptions, and
+// cloud loads — a confirmed row STAYS confirmed regardless of whether a
+// date-paid was explicitly entered (it falls back to the due/expected date,
+// then today). Exported so cloud-sync can re-run it after merging confirmed
+// ids from local + remote, so a confirm made on this device is never lost to
+// a stale remote payload.
+export function reconcileConfirmations(state: FinanceState): FinanceState {
+  const confirmedIds = state.confirmedLedgerIds ?? [];
+  if (!confirmedIds.length) return state;
+  let changed = false;
+  const income = state.income.map((i) => {
+    if (
+      confirmedIds.includes(`income-${i.id}`) &&
+      i.status !== "received" &&
+      i.status !== "canceled"
+    ) {
+      changed = true;
+      return {
+        ...i,
+        status: "received" as const,
+        actualDate: i.actualDate ?? i.expectedDate ?? todayISO(),
+        updatedAt: new Date().toISOString(),
+      };
+    }
+    return i;
+  });
+  const bills = state.bills.map((b) => {
+    if (confirmedIds.includes(`bill-${b.id}`) && !(b.status === "paid" && b.paidDate)) {
+      changed = true;
+      return {
+        ...b,
+        status: "paid" as const,
+        paidDate: b.paidDate ?? b.dueDate ?? todayISO(),
+        updatedAt: new Date().toISOString(),
+      };
+    }
+    return b;
+  });
+  if (!changed) return state;
+  return { ...state, income, bills };
+}
+
 const LOCAL_KEY_FALLBACK = "myfinance-pro-state-v1";
+export { DEFAULT_CATEGORIES, DEFAULT_PREFS, LOCAL_KEY_FALLBACK as LOCAL_KEY };

@@ -18,7 +18,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { supabase } from "@/integrations/supabase/client";
 import { getFinanceState, setFinanceState } from "./finance.functions";
 import type { FinanceState } from "./types";
-import { hydrateState, emptyState } from "./hydrate";
+import { hydrateState, emptyState, reconcileConfirmations } from "./hydrate";
 import { toast } from "sonner";
 
 const LOCAL_KEY = "myfinance-pro-state-v1";
@@ -216,12 +216,17 @@ export function useCloudSync(
                   const remoteIds = hydrated.confirmedLedgerIds ?? [];
                   const merged = new Set([...localIds, ...remoteIds]);
                   hydrated.confirmedLedgerIds = [...merged];
+                  // Re-apply confirm side effects for any newly-merged
+                  // confirmation id whose source record isn't paid/received in
+                  // the remote payload, so a confirm made on this device is
+                  // never lost to a stale remote.
+                  const reconciled = reconcileConfirmations(hydrated);
                   // Skip the local-save that adopting remote state would trigger.
                   skipNextSave.current = true;
-                  setRawState(() => hydrated);
+                  setRawState(() => reconciled);
                   if (typeof window !== "undefined") {
                     try {
-                      localStorage.setItem(LOCAL_KEY, JSON.stringify(hydrated));
+                      localStorage.setItem(LOCAL_KEY, JSON.stringify(reconciled));
                     } catch {
                       // quota
                     }
@@ -329,10 +334,14 @@ export function useCloudSync(
           const remoteIds = hydrated.confirmedLedgerIds ?? [];
           const merged = new Set([...localIds, ...remoteIds]);
           hydrated.confirmedLedgerIds = [...merged];
-          setRawState(() => hydrated);
+          // Re-apply confirm side effects for any merged confirmation id whose
+          // source record isn't paid/received in the remote payload, so a
+          // confirm made on this device just before the reload survives.
+          const reconciled = reconcileConfirmations(hydrated);
+          setRawState(() => reconciled);
           if (typeof window !== "undefined") {
             try {
-              localStorage.setItem(LOCAL_KEY, JSON.stringify(hydrated));
+              localStorage.setItem(LOCAL_KEY, JSON.stringify(reconciled));
             } catch {
               // quota
             }
