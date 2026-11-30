@@ -17,7 +17,15 @@
 //   - Per-row confirm toggle (click the row's simulate checkbox)
 //   - Per-row date edit (click the date cell — opening/adjustment rows excluded)
 import { useMemo, useState } from "react";
-import { FlaskConical, RotateCcw, CheckCheck, X, CalendarDays, CalendarClock } from "lucide-react";
+import {
+  FlaskConical,
+  RotateCcw,
+  CheckCheck,
+  X,
+  CalendarDays,
+  CalendarClock,
+  Check,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
@@ -185,10 +193,12 @@ export function LedgerSimulationView({
   state,
   actualConfirmedBalance,
   actualProjectedBalance,
+  onApply,
 }: {
   state: FinanceState;
   actualConfirmedBalance: number;
   actualProjectedBalance: number;
+  onApply?: (confirmedIds: string[]) => void;
 }) {
   // The real entries (with running balances) — used to seed the simulated
   // confirmed set and to know the full id list.
@@ -358,6 +368,16 @@ export function LedgerSimulationView({
           />
         </div>
         <div className="flex-1" />
+        {onApply && (
+          <Button
+            size="sm"
+            onClick={() => onApply([...simConfirmed])}
+            disabled={simConfirmed.size === initialConfirmed.size && simDates.size === 0}
+            title="Commit the simulated confirmations to your real ledger"
+          >
+            <Check className="h-4 w-4" /> Apply to ledger
+          </Button>
+        )}
         <Button size="sm" variant="ghost" onClick={reset}>
           <RotateCcw className="h-4 w-4" /> Reset to actual
         </Button>

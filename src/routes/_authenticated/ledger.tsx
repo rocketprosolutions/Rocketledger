@@ -43,6 +43,8 @@ import {
   unconfirmEntry,
   confirmAll,
   clearConfirmed,
+  applyConfirm,
+  applyUnconfirm,
 } from "@/lib/finance/ledger-confirm";
 import { AppLayout } from "@/components/finance/AppLayout";
 import { LedgerEditDialog } from "@/components/finance/LedgerEditDialog";
@@ -627,6 +629,23 @@ function LedgerPage() {
                 state={state}
                 actualConfirmedBalance={runningBalance}
                 actualProjectedBalance={projectedBalance}
+                onApply={(ids) => {
+                  const simSet = new Set(ids);
+                  setState((s) => {
+                    const realSet = new Set(s.confirmedLedgerIds ?? []);
+                    let next: typeof s = { ...s, confirmedLedgerIds: [...simSet] };
+                    for (const id of simSet) {
+                      if (!realSet.has(id)) next = applyConfirm(next, id);
+                    }
+                    for (const id of realSet) {
+                      if (!simSet.has(id)) next = applyUnconfirm(next, id);
+                    }
+                    return next;
+                  });
+                  toast.success(
+                    `Applied ${ids.length} confirmation${ids.length === 1 ? "" : "s"} to the ledger.`,
+                  );
+                }}
               />
             ) : (
               <EmptyState
