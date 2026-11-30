@@ -39,6 +39,25 @@ function NotFoundComponent() {
   );
 }
 
+function isStaleChunkError(err: unknown): boolean {
+  // A stale service worker served a cached HTML shell that references JS
+  // chunks that no longer exist on the server. The browser throws a chunk-
+  // load error: "Failed to load module script", "error loading dynamically
+  // imported module", or a 404 on a .js asset. Those are safe to self-heal
+  // (clear caches + reload). Everything else (a transient 401 during the
+  // sign-in race, a server fn timeout, a membership resolution blip) must
+  // NOT auto-reload — that creates a visible "glitch" / reload loop.
+  const msg = err instanceof Error ? `${err.name} ${err.message}` : String(err);
+  return (
+    /Failed to load module script/i.test(msg) ||
+    /error loading dynamically imported module/i.test(msg) ||
+    /Importing a module script failed/i.test(msg) ||
+    /Failed to fetch dynamically imported module/i.test(msg) ||
+    /ChunkLoadError/i.test(msg) ||
+    /\.js(?:\?|$)/i.test(msg)
+  );
+}
+
 function ErrorComponent({ error, reset }: { error: Error; reset: () => void }) {
   console.error(error);
   const router = useRouter();
@@ -46,20 +65,14 @@ function ErrorComponent({ error, reset }: { error: Error; reset: () => void }) {
     reportVibeError(error, { boundary: "tanstack_root_error_component" });
   }, [error]);
 
-  // A common PWA failure: a stale service worker served a cached HTML shell
-  // that references JS chunks that no longer exist on the server. The
-  // browser throws a chunk-load error ("Failed to load module script",
-  // "error loading dynamically imported module", or a 404 on a .js asset).
-  // Detect that, unregister/clear the stale SW cache, and reload once so the
-  // latest shell + chunks load cleanly instead of leaving the user stuck.
+  // Only self-heal for the real stale-SWA chunk-load symptom. For all other
+  // errors (including the transient 401/timeout race right after sign-in) we
+  // show the manual retry UI so the user isn't caught in a reload loop.
+  const staleChunk = isStaleChunkError(error);
   const [reloading, setReloading] = useState(false);
 
-  // Always self-heal: clear stale caches + unregister the old service worker,
-  // then hard-reload so the latest shell + chunk hashes load cleanly. This
-  // handles the common PWA failure where a stale SW served a cached HTML
-  // shell referencing JS chunks that no longer exist on the server.
   useEffect(() => {
-    if (reloading) return;
+    if (!staleChunk || reloading) return;
     setReloading(true);
     (async () => {
       try {
@@ -76,44 +89,58 @@ function ErrorComponent({ error, reset }: { error: Error; reset: () => void }) {
       }
       window.location.reload();
     })();
-  }, [reloading]);
+  }, [staleChunk, reloading]);
 
   const manualReload = () => {
     setReloading(true);
-    (async () => {
-      try {
-        if ("caches" in window) {
-          const keys = await caches.keys();
-          await Promise.all(keys.map((k) => caches.delete(k)));
-        }
-        if ("serviceWorker" in navigator) {
-          const regs = await navigator.serviceWorker.getRegistrations();
-          await Promise.all(regs.map((r) => r.unregister()));
-        }
-      } catch {
-        /* ignore */
-      }
-      window.location.reload();
-    })();
+    window.location.reload();
   };
+
+  if (staleChunk) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-background px-4">
+        <div className="max-w-md text-center">
+          <h1 className="text-xl font-semibold tracking-tight text-foreground">
+            This page didn't load
+          </h1>
+          <p className="mt-2 text-sm text-muted-foreground">
+            {reloading
+              ? "Refreshing the app to load the latest version…"
+              : "A cached version is out of date. Reloading the latest version…"}
+          </p>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-background px-4">
       <div className="max-w-md text-center">
         <h1 className="text-xl font-semibold tracking-tight text-foreground">
-          This page didn't load
+          Something went wrong
         </h1>
         <p className="mt-2 text-sm text-muted-foreground">
-          {reloading
-            ? "Refreshing the app to load the latest version…"
-            : "Something went wrong on our end. You can try refreshing or head back home."}
+          A temporary error occurred while loading your data. Try again — if it keeps happening,
+          sign out and back in.
         </p>
         <div className="mt-6 flex flex-wrap justify-center gap-2">
           <button
-            onClick={manualReload}
+            onClick={() => {
+              reset();
+              manualReload();
+            }}
             className="inline-flex items-center justify-center rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
           >
-            Reload app
+            Try again
+          </button>
+          <button
+            onClick={async () => {
+              await supabase.auth.signOut();
+              router.invalidate();
+            }}
+            className="inline-flex items-center justify-center rounded-md border border-input bg-background px-4 py-2 text-sm font-medium text-foreground transition-colors hover:bg-accent"
+          >
+            Sign out
           </button>
           <a
             href="/"
