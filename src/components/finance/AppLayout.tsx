@@ -21,7 +21,6 @@ import {
   Moon,
   Sun,
   Sparkles,
-  Eye,
   Baby,
   Command as CommandIcon,
   LogOut,
@@ -39,7 +38,6 @@ import { ManualButton } from "@/components/finance/ManualDialog";
 import { WhatsNewBanner } from "@/components/finance/WhatsNewBanner";
 import { MobileTestBanner } from "@/components/finance/MobileTestBanner";
 import { InstallAppButton } from "@/components/finance/InstallAppButton";
-import { useMembership } from "@/lib/finance/membership";
 
 const NAV = [
   { to: "/", label: "Dashboard", icon: LayoutDashboard, tour: "nav-dashboard" },
@@ -75,7 +73,6 @@ export function AppLayout({
   const [mobileOpen, setMobileOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const { state, updatePreferences } = useFinance();
-  const { membership } = useMembership();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const router = useRouter();
 
@@ -216,18 +213,6 @@ export function AppLayout({
           </Button>
           {actions}
         </header>
-        {membership?.role === "member" && (
-          <div className="flex items-center gap-2 border-b border-warning/30 bg-warning/10 px-3 py-2 text-xs text-warning-foreground sm:px-4 lg:px-8">
-            <Eye className="h-3.5 w-3.5 shrink-0" />
-            <span className="truncate">
-              You're viewing this shared account as a family member
-              {membership.access === "viewer"
-                ? " — read-only mode (add, edit, and delete are disabled)"
-                : " with full edit access"}
-              .
-            </span>
-          </div>
-        )}
         <main className="px-3 py-4 pb-24 sm:px-4 sm:py-6 sm:pb-8 lg:px-8 lg:pb-8 lg:py-8">
           <WhatsNewBanner />
           <MobileTestBanner />
