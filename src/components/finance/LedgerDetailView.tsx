@@ -13,6 +13,7 @@ import {
 } from "@/lib/finance/ledger";
 import { LedgerTags } from "@/components/finance/LedgerNoteTagDialog";
 import { InlineCell } from "@/components/finance/LedgerInlineCell";
+import { ConfirmButton } from "@/components/finance/LedgerConfirmButton";
 import type { InlineField } from "@/components/finance/LedgerInlineTypes";
 import * as LedgerShared from "@/components/finance/LedgerShared";
 import type {
@@ -227,9 +228,10 @@ export function DetailView({
                   />
                 </td>
                 <td className="px-2 py-2">
-                  <LedgerShared.ConfirmButton
+                  <ConfirmButton
                     confirmed={!!e.confirmed}
-                    onConfirm={() => onConfirm(e.id)}
+                    defaultDate={e.date}
+                    onConfirm={(datePaid) => onConfirm(e.id, datePaid)}
                     onUnconfirm={() => onUnconfirm(e.id)}
                   />
                 </td>

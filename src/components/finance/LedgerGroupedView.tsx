@@ -6,6 +6,7 @@ import { Badge } from "@/components/ui/badge";
 import { money, shortDate } from "@/lib/finance/money";
 import { ledgerTypeLabel } from "@/lib/finance/ledger";
 import { LedgerTags } from "@/components/finance/LedgerNoteTagDialog";
+import { ConfirmButton } from "@/components/finance/LedgerConfirmButton";
 import * as LedgerShared from "@/components/finance/LedgerShared";
 import type { RowHandlers } from "@/components/finance/LedgerShared";
 import type { LedgerEntry } from "@/lib/finance/ledger";
@@ -82,9 +83,10 @@ export function GroupedView({
                       onChange={() => onToggleSelect(e.id)}
                       aria-label={`Select ${e.description}`}
                     />
-                    <LedgerShared.ConfirmButton
+                    <ConfirmButton
                       confirmed={!!e.confirmed}
-                      onConfirm={() => onConfirm(e.id)}
+                      defaultDate={e.date}
+                      onConfirm={(datePaid) => onConfirm(e.id, datePaid)}
                       onUnconfirm={() => onUnconfirm(e.id)}
                     />
                     <div className="min-w-0 flex-1">

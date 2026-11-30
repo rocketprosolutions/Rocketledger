@@ -43,7 +43,7 @@ export const DEFAULT_COLUMNS: ColumnToggles = {
 };
 
 export interface RowHandlers {
-  onConfirm: (id: string) => void;
+  onConfirm: (id: string, datePaid?: string) => void;
   onUnconfirm: (id: string) => void;
   onEdit: (e: LedgerEntry) => void;
   onNote: (e: LedgerEntry) => void;
