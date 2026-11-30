@@ -114,7 +114,7 @@ export function AppLayout({
             </div>
           </div>
         </div>
-        <nav className="flex h-[calc(100vh-4rem)] flex-col gap-0.5 overflow-y-auto scrollbar-thin px-3 py-4">
+        <nav className="flex flex-1 flex-col gap-0.5 overflow-y-auto scrollbar-thin px-3 py-4">
           {NAV.map((item) => {
             const active = item.to === "/" ? pathname === "/" : pathname.startsWith(item.to);
             const Icon = item.icon;
@@ -137,6 +137,9 @@ export function AppLayout({
             );
           })}
         </nav>
+        <div className="border-t border-sidebar-border p-3 lg:hidden">
+          <InstallAppButton variant="outline" size="default" showLabel />
+        </div>
       </aside>
 
       {/* Mobile overlay */}
