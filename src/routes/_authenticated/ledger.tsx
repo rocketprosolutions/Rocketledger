@@ -29,6 +29,7 @@ import { money, todayISO } from "@/lib/finance/money";
 import {
   buildLedger,
   withRunningBalances,
+  withDisplayBalance,
   filterLedger,
   ledgerSummary,
   ledgerTypeLabel,
@@ -202,7 +203,7 @@ function LedgerPage() {
     return filterLedger(quickFiltered, filters);
   }, [quickFiltered, account, types, confirmFilter, search, from, to]);
   const sorted = useMemo(
-    () => sortEntries(filtered, sortField, sortDir),
+    () => withDisplayBalance(sortEntries(filtered, sortField, sortDir)),
     [filtered, sortField, sortDir],
   );
   const summary = useMemo(() => ledgerSummary(filtered), [filtered]);

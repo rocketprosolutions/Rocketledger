@@ -187,9 +187,7 @@ export function DetailView({
             const selected = selectedIds.has(e.id);
             const focused = focusedId === e.id;
             const balNeg =
-              e.netRunningBalance !== null &&
-              e.netRunningBalance !== undefined &&
-              e.netRunningBalance < 0;
+              e.displayBalance !== null && e.displayBalance !== undefined && e.displayBalance < 0;
             return (
               <tr
                 key={e.id}
@@ -305,8 +303,8 @@ export function DetailView({
                       balNeg ? "text-destructive" : "text-foreground"
                     }`}
                   >
-                    {e.netRunningBalance !== null && e.netRunningBalance !== undefined
-                      ? money(e.netRunningBalance)
+                    {e.displayBalance !== null && e.displayBalance !== undefined
+                      ? money(e.displayBalance)
                       : "—"}
                   </td>
                 )}

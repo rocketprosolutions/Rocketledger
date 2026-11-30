@@ -42,6 +42,7 @@ export interface LedgerEntry {
   actualBalance?: number | null; // the real account currentBalance (for reconciliation diff)
   settled?: boolean; // false for scheduled (unpaid) bills / expected income — shown but not counted in balances/totals
   confirmed?: boolean; // true when the user has confirmed this row (only confirmed rows move the running balance)
+  displayBalance?: number | null; // running balance accumulated in DISPLAY order (top-to-bottom of the sorted table)
 }
 
 const TYPE_META: Record<LedgerType, { label: string; sign: "in" | "out" | "neutral" }> = {
@@ -403,6 +404,38 @@ export function lastConfirmedBalance(state: FinanceState): number {
     if (nb !== null && nb !== undefined) return nb;
   }
   return 0;
+}
+
+/**
+ * Compute a running balance in DISPLAY order (the order the sorted table is
+ * rendered in). `netRunningBalance` is accumulated chronologically, but the
+ * table sorts confirmed rows above unconfirmed ones — so a confirmed
+ * transaction dated LATER can appear above an unconfirmed one dated
+ * EARLIER, and the chronological balance would jump backwards down the
+ * column. `displayBalance` re-accumulates in the exact visible order so
+ * the Running Balance column reads top-to-bottom as the user expects.
+ *
+ * Only confirmed + settled entries (and opening balances) move the balance,
+ * matching the logic in `withRunningBalances`. Unconfirmed/scheduled rows
+ * carry the previous balance forward unchanged (displayed as the same value
+ * so the user can see what the balance WILL be once pending rows clear).
+ */
+export function withDisplayBalance(entries: LedgerEntry[]): LedgerEntry[] {
+  let bal = 0;
+  let started = false;
+  return entries.map((e) => {
+    if (!started && e.type === "opening") {
+      bal = e.delta;
+      started = true;
+      return { ...e, displayBalance: bal };
+    }
+    if (e.confirmed && e.type !== "adjustment" && e.settled !== false) {
+      bal += e.delta;
+    }
+    // Unconfirmed rows carry the current balance forward (unchanged) so the
+    // column reads continuously; they do not move it.
+    return { ...e, displayBalance: bal };
+  });
 }
 
 export interface LedgerSummary {

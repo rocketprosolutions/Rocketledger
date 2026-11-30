@@ -108,9 +108,9 @@ export function GroupedView({
                     </div>
                     <div className="shrink-0 text-right tabular-nums">
                       <LedgerShared.AmountCell e={e} />
-                      {e.projectedBalance !== null && e.projectedBalance !== undefined && (
+                      {e.displayBalance !== null && e.displayBalance !== undefined && (
                         <div className="text-[10px] text-muted-foreground">
-                          Proj {money(e.projectedBalance)}
+                          Bal {money(e.displayBalance)}
                         </div>
                       )}
                     </div>
