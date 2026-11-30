@@ -147,6 +147,18 @@ function RootComponent() {
   const { queryClient } = Route.useRouteContext();
   const router = useRouter();
 
+  // Register the service worker so the PWA meets `beforeinstallprompt`
+  // installability criteria (needs a registered SW + valid manifest).
+  useEffect(() => {
+    if (typeof navigator === "undefined" || !("serviceWorker" in navigator)) return;
+    const reg = navigator.serviceWorker.register("/sw.js", { scope: "/" }).catch(() => {
+      /* registration failed — non-fatal, app still works */
+    });
+    return () => {
+      void reg;
+    };
+  }, []);
+
   // React to auth state changes (sign-in / sign-out / session refresh).
   useEffect(() => {
     const { data } = supabase.auth.onAuthStateChange((event) => {

@@ -38,6 +38,7 @@ export function InstallAppButton({
   // If the user clicked before the prompt was ready, we queue it and fire
   // the instant `beforeinstallprompt` arrives.
   const pendingInstall = useRef(false);
+  const pendingInstallTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const deferredRef = useRef<BeforeInstallPromptEvent | null>(null);
 
   useEffect(() => {
@@ -56,11 +57,18 @@ export function InstallAppButton({
       // User already clicked "Install" while we were waiting — fire now.
       if (pendingInstall.current) {
         pendingInstall.current = false;
+        if (pendingInstallTimer.current) {
+          clearTimeout(pendingInstallTimer.current);
+          pendingInstallTimer.current = null;
+        }
         void runInstall(ev);
       }
     };
     window.addEventListener("beforeinstallprompt", onPrompt);
-    return () => window.removeEventListener("beforeinstallprompt", onPrompt);
+    return () => {
+      window.removeEventListener("beforeinstallprompt", onPrompt);
+      if (pendingInstallTimer.current) clearTimeout(pendingInstallTimer.current);
+    };
   }, []);
 
   const runInstall = async (ev: BeforeInstallPromptEvent) => {
@@ -85,22 +93,30 @@ export function InstallAppButton({
       return;
     }
     // Prompt not ready yet: queue the intent so it auto-fires the moment it
-    // arrives, and show a waiting state. On most Android browsers it arrives
-    // within a second of page load.
+    // arrives, and show a waiting state. The service worker needs to
+    // register first before Chrome will fire beforeinstallprompt.
     if (platform === "android" || platform === "desktop") {
       pendingInstall.current = true;
       setInstalling(true);
       toast.info("Preparing install…");
-      // If no prompt shows up within 8s, fall back to instructions.
-      setTimeout(() => {
+      // Give the SW time to register and Chrome to evaluate installability.
+      const timer = setTimeout(() => {
         if (pendingInstall.current) {
           pendingInstall.current = false;
           setInstalling(false);
-          toast.info(
-            "Install couldn't start automatically. Tap your browser menu → 'Install app' or 'Add to Home Screen'.",
-          );
+          if (platform === "desktop") {
+            toast.info(
+              "Install prompt not available yet. Use your browser menu → 'Install RocketLedger' or 'Add to Home Screen'.",
+            );
+          } else {
+            toast.info(
+              "Install prompt not available yet. Tap your browser menu → 'Install app' or 'Add to Home Screen'.",
+            );
+          }
         }
-      }, 8000);
+      }, 15000);
+      // If the prompt DOES arrive, clear the timeout.
+      pendingInstallTimer.current = timer;
       return;
     }
     // iOS Safari has no install API at all — show the Share instructions.
