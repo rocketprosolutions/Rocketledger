@@ -60,13 +60,15 @@ export function RefundDialog({
   const [billType, setBillType] = useState("");
   const [notes, setNotes] = useState("");
 
+  const actionLabel = kind === "credit" ? "Credit" : kind === "reversal" ? "Reversal" : "Refund";
+
   const accounts = state.accounts.filter((a) => a.active);
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[90vh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>{title ?? "Record Refund / Reversal"}</DialogTitle>
+          <DialogTitle>{title ?? `Record ${actionLabel}`}</DialogTitle>
           <DialogDescription>
             {descriptionProp ??
               "Money returned for a prior transaction — a returned purchase, a bill credit, a reversed fee. It is added back to the receiving account and can net against the original expense's category in reports."}
@@ -199,11 +201,11 @@ export function RefundDialog({
                 linkedExpenseId: linkedExpenseId ?? null,
                 notes,
               });
-              toast.success("Refund recorded");
+              toast.success(`${actionLabel} recorded`);
               onOpenChange(false);
             }}
           >
-            Record Refund
+            Record {actionLabel}
           </Button>
         </DialogFooter>
       </DialogContent>
