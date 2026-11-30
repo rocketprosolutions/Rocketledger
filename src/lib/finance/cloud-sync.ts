@@ -394,6 +394,49 @@ export function useCloudSync(
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [userId]);
 
+  // Polling fallback: on mobile the realtime WebSocket can be unreliable
+  // (backgrounded apps, aggressive battery savers, flaky networks). Poll the
+  // remote row every 15s so changes made on another device (or on the web)
+  // still sync to the installed PWA even when the realtime channel drops.
+  useEffect(() => {
+    if (!remoteLoaded || !userId) return;
+    let active = true;
+    const tick = async () => {
+      if (!active) return;
+      // Don't poll-pull if local has unsaved changes — that would clobber them.
+      if (readDirty()) return;
+      try {
+        const remote = (await fetchState()) as Partial<FinanceState> | null;
+        if (!active || !remote) return;
+        const remoteAt = (remote as any)?.updated_at as string | undefined;
+        if (remoteAt && lastWrittenAt.current && remoteAt === lastWrittenAt.current) return;
+        const hydrated = hydrateState(remote);
+        const localIds = new Set(stateRef.current.confirmedLedgerIds ?? []);
+        const remoteIds = hydrated.confirmedLedgerIds ?? [];
+        const mergedIds = new Set([...localIds, ...remoteIds]);
+        hydrated.confirmedLedgerIds = [...mergedIds];
+        const reconciled = reconcileConfirmations(hydrated);
+        skipNextSave.current = true;
+        setRawState(() => reconciled);
+        if (typeof window !== "undefined") {
+          try {
+            localStorage.setItem(LOCAL_KEY, JSON.stringify(reconciled));
+          } catch {
+            // quota
+          }
+        }
+      } catch {
+        // best-effort — a transient failure just skips this tick
+      }
+    };
+    const interval = setInterval(tick, 15000);
+    return () => {
+      active = false;
+      clearInterval(interval);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [remoteLoaded, userId]);
+
   // Persist to Cloud (debounced) + mirror locally. Skip the save triggered by
   // the remote load itself to avoid a redundant write.
   useEffect(() => {
