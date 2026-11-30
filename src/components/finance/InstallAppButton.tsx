@@ -110,6 +110,50 @@ export function InstallAppButton({
       );
       return;
     }
+    // Android: use the correct menu label ("Install and create shortcut").
+    if (platform === "android") {
+      const inIframe = typeof window !== "undefined" && window.top !== window.self;
+      if (inIframe) {
+        const url = typeof window !== "undefined" ? window.location.href : "";
+        let opened = false;
+        try {
+          const win = window.open(url, "_blank");
+          opened = Boolean(win);
+        } catch {
+          opened = false;
+        }
+        if (opened) {
+          toast.info(
+            "Opened RocketLedger in a new tab — tap the browser menu (⋮) → “Install and create shortcut”.",
+            { duration: 10000 },
+          );
+        } else {
+          toast.info(
+            "Open RocketLedger directly in a new tab, then tap the browser menu (⋮) → “Install and create shortcut”.",
+            { duration: 10000 },
+          );
+        }
+        return;
+      }
+      if (deferredRef.current) {
+        await runInstall(deferredRef.current);
+        return;
+      }
+      pendingInstall.current = true;
+      setInstalling(true);
+      toast.info("Preparing install…");
+      const timer = setTimeout(() => {
+        if (!pendingInstall.current) return;
+        pendingInstall.current = false;
+        setInstalling(false);
+        toast.info(
+          "Tap the browser menu (⋮) → “Install and create shortcut” to add RocketLedger.",
+          { duration: 10000 },
+        );
+      }, 6000);
+      pendingInstallTimer.current = timer;
+      return;
+    }
     // Android/Chrome: we have the native prompt — fire it immediately.
     if (deferredRef.current) {
       await runInstall(deferredRef.current);
