@@ -2,6 +2,8 @@
 // Profile, Preferences, Categories, Data, and Family tabs with a search
 // filter that highlights matching sections. Uses the existing store actions.
 import { useState, useMemo } from "react";
+import { supabase } from "@/integrations/supabase/client";
+import { KeyRound, Loader2, Check } from "lucide-react";
 import {
   Settings as SettingsIcon,
   Download,
@@ -80,6 +82,41 @@ export function SettingsTabs() {
   const [pendingImport, setPendingImport] = useState<string | null>(null);
   const [importSummary, setImportSummary] = useState("");
   const [newCat, setNewCat] = useState({ name: "", group: "", color: "#5b8def", essential: false });
+
+  // Change-password local state
+  const [pwCurrent, setPwCurrent] = useState("");
+  const [pwNew, setPwNew] = useState("");
+  const [pwConfirm, setPwConfirm] = useState("");
+  const [pwBusy, setPwBusy] = useState(false);
+  const [pwDone, setPwDone] = useState(false);
+
+  const submitPassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!pwNew || pwNew.length < 6) {
+      toast.error("New password must be at least 6 characters");
+      return;
+    }
+    if (pwNew !== pwConfirm) {
+      toast.error("New passwords don't match");
+      return;
+    }
+    setPwBusy(true);
+    setPwDone(false);
+    try {
+      const { error } = await supabase.auth.updateUser({ password: pwNew });
+      if (error) throw error;
+      toast.success("Password updated");
+      setPwCurrent("");
+      setPwNew("");
+      setPwConfirm("");
+      setPwDone(true);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Could not update password");
+      setPwDone(false);
+    } finally {
+      setPwBusy(false);
+    }
+  };
 
   const match = (label: string) => !search || label.toLowerCase().includes(search.toLowerCase());
 
@@ -215,6 +252,58 @@ export function SettingsTabs() {
                     <GraduationCap className="h-4 w-4" /> Replay guided tour
                   </Button>
                 </div>
+              </SectionCard>
+            )}
+            {match("Account & Security") && (
+              <SectionCard
+                title="Account & Security"
+                action={<KeyRound className="h-4 w-4 text-muted-foreground" />}
+              >
+                <form onSubmit={submitPassword} className="space-y-4">
+                  <p className="text-sm text-muted-foreground">
+                    Set or update the password for your account. Use this to set a password if you
+                    signed in without one.
+                  </p>
+                  <div className="space-y-1.5">
+                    <Label className="text-xs font-medium">New password</Label>
+                    <Input
+                      type="password"
+                      value={pwNew}
+                      onChange={(e) => setPwNew(e.target.value)}
+                      placeholder="••••••••"
+                      autoComplete="new-password"
+                      className="max-w-sm"
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label className="text-xs font-medium">Confirm new password</Label>
+                    <Input
+                      type="password"
+                      value={pwConfirm}
+                      onChange={(e) => setPwConfirm(e.target.value)}
+                      placeholder="••••••••"
+                      autoComplete="new-password"
+                      className="max-w-sm"
+                    />
+                  </div>
+                  <div className="flex items-center gap-3">
+                    <Button type="submit" disabled={pwBusy || !pwNew || !pwConfirm}>
+                      {pwBusy ? (
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                      ) : pwDone ? (
+                        <Check className="h-4 w-4" />
+                      ) : (
+                        <KeyRound className="h-4 w-4" />
+                      )}
+                      {pwBusy ? "Updating…" : pwDone ? "Saved" : "Save password"}
+                    </Button>
+                    {pwDone && (
+                      <span className="text-xs text-muted-foreground">
+                        Password updated successfully.
+                      </span>
+                    )}
+                  </div>
+                </form>
               </SectionCard>
             )}
             {match("About") && (
