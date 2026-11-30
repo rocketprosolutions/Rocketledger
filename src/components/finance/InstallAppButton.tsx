@@ -175,12 +175,12 @@ export function InstallAppButton({
       }
       if (opened) {
         toast.info(
-          "Opened RocketLedger in a new tab — tap the browser menu (⋮ or •••) → “Install app” or “Add to Home Screen”.",
+          "Opened RocketLedger in a new tab — tap the browser menu (⋮ or •••) → “Install and create shortcut”.",
           { duration: 10000 },
         );
       } else {
         toast.info(
-          "Open RocketLedger directly in a new tab, then tap the browser menu (⋮ or •••) → “Install app” / “Add to Home Screen”.",
+          "Open RocketLedger directly in a new tab, then tap the browser menu (⋮ or •••) → “Install and create shortcut”.",
           { duration: 10000 },
         );
       }
@@ -196,7 +196,7 @@ export function InstallAppButton({
       pendingInstall.current = false;
       setInstalling(false);
       toast.info(
-        "Tap the browser menu (⋮ or •••) → “Install RocketLedger” or “Add to Home Screen”.",
+        "Tap the browser menu (⋮ or •••) → “Install and create shortcut” to add RocketLedger.",
         { duration: 10000 },
       );
     }, 6000);
