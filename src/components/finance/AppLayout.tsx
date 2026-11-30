@@ -24,7 +24,9 @@ import {
   Baby,
   Command as CommandIcon,
   LogOut,
+  Calculator,
 } from "lucide-react";
+import { CalculatorDialog } from "@/components/finance/CalculatorDialog";
 import { cn } from "@/lib/utils";
 import { useFinance } from "@/lib/finance/store";
 import { Button } from "@/components/ui/button";
@@ -72,6 +74,7 @@ export function AppLayout({
 }) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
+  const [calcOpen, setCalcOpen] = useState(false);
   const { state, updatePreferences } = useFinance();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const router = useRouter();
@@ -180,6 +183,16 @@ export function AppLayout({
           <Button
             variant="ghost"
             size="icon"
+            onClick={() => setCalcOpen(true)}
+            aria-label="Calculator"
+            title="Calculator"
+            className="shrink-0"
+          >
+            <Calculator className="h-5 w-5" />
+          </Button>
+          <Button
+            variant="ghost"
+            size="icon"
             onClick={() => setPaletteOpen(true)}
             aria-label="Command palette"
             title="Command palette (Ctrl+K)"
@@ -231,6 +244,7 @@ export function AppLayout({
       )}
 
       <CommandPalette open={paletteOpen} setOpen={setPaletteOpen} />
+      <CalculatorDialog open={calcOpen} onOpenChange={setCalcOpen} />
       <MobileBottomNav />
     </div>
   );
