@@ -129,6 +129,15 @@ export function useCloudSync(
   const fetchState = useServerFn(getFinanceState);
   const saveState = useServerFn(setFinanceState);
   const skipNextSave = useRef(true);
+  // Always-current snapshot of state. The load effect and realtime handler
+  // are async / long-lived and capture `state` in a stale closure: if the
+  // user confirms a transaction WHILE the initial cloud load (or a realtime
+  // adoption) is in flight, the captured `state` predates that confirm. Using
+  // it to hydrate or re-push would overwrite the just-confirmed transaction
+  // (the "I confirmed it then refreshed and it reset" bug). stateRef.current
+  // always reflects the latest committed state.
+  const stateRef = useRef(state);
+  stateRef.current = state;
 
   // Track the signed-in user and react to sign-in / sign-out. The sync load
   // below depends on `userId`, so it re-runs when authentication changes —
@@ -200,8 +209,10 @@ export function useCloudSync(
                   // Never lose a ledger confirmation to a remote adoption.
                   // Merge local + remote confirmed ids (union) so a stale or
                   // racing remote payload can never un-confirm a row the user
-                  // just confirmed on this device.
-                  const localIds = new Set(state.confirmedLedgerIds ?? []);
+                  // just confirmed on this device. Use stateRef (not the stale
+                  // captured `state`) so a confirm made while this handler was
+                  // in flight is preserved.
+                  const localIds = new Set(stateRef.current.confirmedLedgerIds ?? []);
                   const remoteIds = hydrated.confirmedLedgerIds ?? [];
                   const merged = new Set([...localIds, ...remoteIds]);
                   hydrated.confirmedLedgerIds = [...merged];
@@ -281,15 +292,20 @@ export function useCloudSync(
       try {
         if (lastErr) throw lastErr;
         const dirty = readDirty();
-        if (remote && localBelongsToUser && dirty && hasLocalData(state)) {
+        // Use the live state, not the stale `state` captured when this effect
+        // started — the user may have confirmed a transaction while the async
+        // fetch (with retries) was in flight. Using the stale copy here would
+        // overwrite that confirm and push the stale version to the cloud.
+        const live = stateRef.current;
+        if (remote && localBelongsToUser && dirty && hasLocalData(live)) {
           // Local has unsaved changes (a refresh before the debounced cloud
           // save completed, or a prior save that failed). The remote is older
           // than local, so keep local as the source of truth and re-push it
           // instead of clobbering it with the stale remote (the cause of
           // "I made a change and refresh reverted it").
-          setRawState(() => hydrateState(state));
+          setRawState(() => hydrateState(live));
           try {
-            await saveState({ data: state });
+            await saveState({ data: live });
             writeDirty(false);
           } catch (err) {
             if (active) {
@@ -307,7 +323,9 @@ export function useCloudSync(
           // confirmed ids (union) so a confirmation made on this device just
           // before the reload is preserved even if the remote row was written
           // by another device (or an earlier save) that didn't have it yet.
-          const localIds = new Set(state.confirmedLedgerIds ?? []);
+          // Use stateRef so a confirm made while this async load was in flight
+          // is preserved.
+          const localIds = new Set(live.confirmedLedgerIds ?? []);
           const remoteIds = hydrated.confirmedLedgerIds ?? [];
           const merged = new Set([...localIds, ...remoteIds]);
           hydrated.confirmedLedgerIds = [...merged];
@@ -321,12 +339,12 @@ export function useCloudSync(
           }
           writeDirty(false);
           writeOwner(userId);
-        } else if (localBelongsToUser && hasLocalData(state)) {
+        } else if (localBelongsToUser && hasLocalData(live)) {
           // No remote row yet, but the local cache genuinely belongs to this
           // user (they entered data on this device before cloud sync ran).
           // Push it up so other devices can load it on next sign-in.
           try {
-            await saveState({ data: state });
+            await saveState({ data: live });
             writeDirty(false);
             writeOwner(userId);
           } catch (err) {
@@ -352,7 +370,7 @@ export function useCloudSync(
         if (active) {
           const msg = err instanceof Error ? err.message : "Load failed";
           setError(msg);
-          const fallback = localBelongsToUser ? state : emptyState();
+          const fallback = localBelongsToUser ? stateRef.current : emptyState();
           setRawState(() => hydrateState(fallback));
           toast.error("Couldn't load your cloud data — showing local data. Reload to retry.");
           setRemoteLoaded(true);
