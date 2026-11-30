@@ -7,7 +7,7 @@ import {
   HeadContent,
   Scripts,
 } from "@tanstack/react-router";
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 
 import appCss from "../styles.css?url";
 import { reportVibeError } from "../lib/vibe-error-reporting";
@@ -46,6 +46,40 @@ function ErrorComponent({ error, reset }: { error: Error; reset: () => void }) {
     reportVibeError(error, { boundary: "tanstack_root_error_component" });
   }, [error]);
 
+  // A common PWA failure: a stale service worker served a cached HTML shell
+  // that references JS chunks that no longer exist on the server. The
+  // browser throws a chunk-load error ("Failed to load module script",
+  // "error loading dynamically imported module", or a 404 on a .js asset).
+  // Detect that, unregister/clear the stale SW cache, and reload once so the
+  // latest shell + chunks load cleanly instead of leaving the user stuck.
+  const [reloading, setReloading] = useState(false);
+  useEffect(() => {
+    if (reloading) return;
+    const msg = String(error?.message ?? error ?? "");
+    const isChunkLoad =
+      /Failed to (fetch|load) dynamically imported module|Importing a module script failed|error loading dynamically imported module|Expected a javascript module|Failed to load module script/i.test(
+        msg,
+      ) || /\.(js|mjs)\b/.test(msg);
+    if (!isChunkLoad) return;
+    setReloading(true);
+    (async () => {
+      try {
+        if ("caches" in window) {
+          const keys = await caches.keys();
+          await Promise.all(keys.map((k) => caches.delete(k)));
+        }
+        if ("serviceWorker" in navigator) {
+          const regs = await navigator.serviceWorker.getRegistrations();
+          await Promise.all(regs.map((r) => r.unregister()));
+        }
+      } catch {
+        /* ignore — reload anyway */
+      }
+      // Hard reload to pull the fresh shell + current chunk hashes.
+      window.location.reload();
+    })();
+  }, [error, reloading]);
+
   return (
     <div className="flex min-h-screen items-center justify-center bg-background px-4">
       <div className="max-w-md text-center">
@@ -53,7 +87,9 @@ function ErrorComponent({ error, reset }: { error: Error; reset: () => void }) {
           This page didn't load
         </h1>
         <p className="mt-2 text-sm text-muted-foreground">
-          Something went wrong on our end. You can try refreshing or head back home.
+          {reloading
+            ? "Refreshing the app to load the latest version…"
+            : "Something went wrong on our end. You can try refreshing or head back home."}
         </p>
         <div className="mt-6 flex flex-wrap justify-center gap-2">
           <button

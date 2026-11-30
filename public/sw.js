@@ -1,10 +1,14 @@
 // RocketLedger service worker — enables PWA installability.
-// Network-first for navigation requests so a deployed update never serves a
-// stale cached shell that references missing JS chunks (which would make the
-// app throw the "This page didn't load" error boundary on mobile). Cache-first
-// for static assets, which have content-hashed URLs and are safe to serve stale.
+//
+// Strategy: network-first for navigations (always fetch latest HTML so a
+// new deploy never serves a stale shell that references missing JS chunks),
+// cache-first for hashed static assets (content-addressed, safe to serve
+// stale). On activate, purge ALL old caches so a new SW never serves
+// chunks from the previous deployment. Listens for a SKIP_WAITING message
+// so the app can force an immediate update without waiting for all tabs
+// to close.
 
-const CACHE = "rocketledger-v2";
+const CACHE = "rocketledger-v3";
 const PRECACHE = ["/manifest.json"];
 
 self.addEventListener("install", (event) => {
@@ -15,12 +19,21 @@ self.addEventListener("install", (event) => {
 });
 
 self.addEventListener("activate", (event) => {
+  // Purge every cache that isn't the current version — this is what
+  // guarantees a freshly-activated SW never serves a JS chunk from the
+  // previous deployment (the cause of "This page didn't load" on mobile).
   event.waitUntil(
     caches.keys().then((keys) =>
       Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k))),
     ),
   );
   self.clients.claim();
+});
+
+// Allow the page to force this SW to activate immediately (no waiting for
+// all tabs to close). Used by the app after detecting a stale install.
+self.addEventListener("message", (event) => {
+  if (event.data === "SKIP_WAITING") self.skipWaiting();
 });
 
 self.addEventListener("fetch", (event) => {
@@ -35,18 +48,19 @@ self.addEventListener("fetch", (event) => {
 
   if (isNavigation) {
     // Network-first: always fetch the latest HTML so a new deployment's
-    // script hashes resolve. Only fall back to the cached shell when offline.
+    // script hashes resolve. Only fall back to the cached response for THIS
+    // exact URL when offline — never fall back to a generic "/" shell,
+    // which can serve the wrong cached document for a deep link.
     event.respondWith(
       fetch(request)
         .then((response) => {
-          // Cache a fresh copy for offline use later.
           if (response.ok) {
             const clone = response.clone();
             caches.open(CACHE).then((cache) => cache.put(request, clone));
           }
           return response;
         })
-        .catch(() => caches.match(request).then((cached) => cached || caches.match("/"))),
+        .catch(() => caches.match(request)),
     );
     return;
   }
