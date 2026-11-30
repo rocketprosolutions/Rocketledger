@@ -15,6 +15,7 @@ import {
   PiggyBank,
   RotateCcw,
   Scale,
+  Coins,
   Check,
   CheckCheck,
   Undo2,
@@ -165,6 +166,7 @@ function LedgerPage() {
   const [addDebt, setAddDebt] = useState(false);
   const [addGoal, setAddGoal] = useState(false);
   const [addRefund, setAddRefund] = useState(false);
+  const [addCredit, setAddCredit] = useState(false);
   const [reconcileOpen, setReconcileOpen] = useState(false);
 
   const [editingEntry, setEditingEntry] = useState<LedgerEntry | null>(null);
@@ -373,6 +375,9 @@ function LedgerPage() {
         <Button size="sm" variant="secondary" onClick={() => setAddRefund(true)}>
           <RotateCcw className="h-4 w-4" /> Add Refund
         </Button>
+        <Button size="sm" variant="secondary" onClick={() => setAddCredit(true)}>
+          <Coins className="h-4 w-4" /> Add Credit
+        </Button>
       </div>
       <QuickAddIncome open={addIncome} onOpenChange={setAddIncome} />
       <QuickAddExpense open={addExpense} onOpenChange={setAddExpense} />
@@ -381,6 +386,13 @@ function LedgerPage() {
       <QuickAddDebt open={addDebt} onOpenChange={setAddDebt} />
       <QuickAddGoal open={addGoal} onOpenChange={setAddGoal} />
       <RefundDialog open={addRefund} onOpenChange={setAddRefund} />
+      <RefundDialog
+        open={addCredit}
+        onOpenChange={setAddCredit}
+        presetKind="credit"
+        title="Record Credit"
+        description="A credit posted to an account — a bill credit, statement credit, reversed fee, or promotional credit. It is added to the receiving account and can net against a spending category in reports."
+      />
 
       <LedgerSummarySection
         allEntries={allEntries}

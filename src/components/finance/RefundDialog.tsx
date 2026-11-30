@@ -34,11 +34,17 @@ export function RefundDialog({
   onOpenChange,
   linkedExpenseId,
   presetAccountId,
+  presetKind,
+  title,
+  description: descriptionProp,
 }: {
   open: boolean;
   onOpenChange: (v: boolean) => void;
   linkedExpenseId?: string | null;
   presetAccountId?: string | null;
+  presetKind?: RefundKind;
+  title?: string;
+  description?: string;
 }) {
   const { state, addRefund } = useFinance();
   const linked = linkedExpenseId ? state.expenses.find((e) => e.id === linkedExpenseId) : null;
@@ -50,7 +56,7 @@ export function RefundDialog({
     presetAccountId ?? linked?.accountId ?? null,
   );
   const [categoryId, setCategoryId] = useState<string | null>(linked?.categoryId ?? null);
-  const [kind, setKind] = useState<RefundKind>("refund");
+  const [kind, setKind] = useState<RefundKind>(presetKind ?? "refund");
   const [notes, setNotes] = useState("");
 
   const accounts = state.accounts.filter((a) => a.active);
@@ -59,11 +65,10 @@ export function RefundDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[90vh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>Record Refund / Reversal</DialogTitle>
+          <DialogTitle>{title ?? "Record Refund / Reversal"}</DialogTitle>
           <DialogDescription>
-            Money returned for a prior transaction — a returned purchase, a bill credit, a reversed
-            fee. It is added back to the receiving account and can net against the original
-            expense's category in reports.
+            {descriptionProp ??
+              "Money returned for a prior transaction — a returned purchase, a bill credit, a reversed fee. It is added back to the receiving account and can net against the original expense's category in reports."}
           </DialogDescription>
         </DialogHeader>
         <div className="grid gap-4">
