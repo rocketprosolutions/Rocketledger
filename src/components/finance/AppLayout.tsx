@@ -139,6 +139,15 @@ export function AppLayout({
           })}
         </nav>
         <div className="space-y-2 border-t border-sidebar-border p-3 lg:hidden">
+          <Button
+            variant="outline"
+            size="default"
+            onClick={() => setCalcOpen(true)}
+            className="w-full"
+          >
+            <Calculator className="h-4 w-4" />
+            Calculator
+          </Button>
           <InstallAppButton variant="outline" size="default" showLabel />
           <Button variant="outline" size="default" onClick={signOut} className="w-full">
             <LogOut className="h-4 w-4" />
