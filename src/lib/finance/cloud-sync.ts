@@ -244,7 +244,18 @@ export function useCloudSync(
         }
         if (active) setRemoteLoaded(true);
       } catch (err) {
-        if (active) setError(err instanceof Error ? err.message : "Load failed");
+        // A transient failure (401/timeout during the sign-in race, a blip
+        // in membership resolution) must NOT crash the app into the error
+        // boundary. Fall back to local/empty state so the UI still renders,
+        // and surface a non-fatal toast so the user can retry by reloading.
+        if (active) {
+          const msg = err instanceof Error ? err.message : "Load failed";
+          setError(msg);
+          const fallback = localBelongsToUser ? state : emptyState();
+          setState(() => hydrateState(fallback));
+          toast.error("Couldn't load your cloud data — showing local data. Reload to retry.");
+          setRemoteLoaded(true);
+        }
       } finally {
         if (active) setLoading(false);
       }
