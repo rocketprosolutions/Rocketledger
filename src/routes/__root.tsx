@@ -123,6 +123,9 @@ function ErrorComponent({ error, reset }: { error: Error; reset: () => void }) {
           A temporary error occurred while loading your data. Try again — if it keeps happening,
           sign out and back in.
         </p>
+        <p className="mt-3 break-words rounded-md bg-muted/50 px-3 py-2 text-left font-mono text-[11px] leading-relaxed text-muted-foreground">
+          {error.name}: {error.message || "unknown error"}
+        </p>
         <div className="mt-6 flex flex-wrap justify-center gap-2">
           <button
             onClick={() => {
@@ -235,9 +238,16 @@ function RootComponent() {
     const reg = navigator.serviceWorker.register("/sw.js", { scope: "/" }).catch(() => {
       /* registration failed — non-fatal, app still works */
     });
+    // Only force a reload on a GENUINE service-worker update: when the page
+    // already had a controlling SW and it swaps to a different one. The very
+    // first activation (controller going from null → SW) must NOT reload —
+    // that reload races with a fresh sign-in session and lands on the error
+    // boundary ("Something went wrong") for family members opening the
+    // installed PWA for the first time.
     let reloaded = false;
+    const hadController = !!navigator.serviceWorker.controller;
     const onControllerChange = () => {
-      if (reloaded) return;
+      if (reloaded || !hadController) return;
       reloaded = true;
       window.location.reload();
     };

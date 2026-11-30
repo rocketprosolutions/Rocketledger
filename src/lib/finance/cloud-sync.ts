@@ -134,46 +134,54 @@ export function useCloudSync(
     let active = true;
     let channel: ReturnType<typeof supabase.channel> | null = null;
     (async () => {
-      const ownerRowId = await resolveOwnerRowId();
-      if (!active || !ownerRowId) return;
-      channel = supabase
-        .channel(`finance_state:${ownerRowId}`)
-        .on(
-          "postgres_changes",
-          {
-            event: "*",
-            schema: "public",
-            table: "finance_state",
-            filter: `user_id=eq.${ownerRowId}`,
-          },
-          (payload) => {
-            if (!active) return;
-            const newAt = (payload.new as any)?.updated_at as string | undefined;
-            // Ignore the echo of our own save — we already have that state.
-            if (newAt && lastWrittenAt.current && newAt === lastWrittenAt.current) {
-              return;
-            }
-            try {
-              const remote = (payload.new as any)?.data as Partial<FinanceState> | undefined;
-              if (remote) {
-                const hydrated = hydrateState(remote);
-                // Skip the local-save that adopting remote state would trigger.
-                skipNextSave.current = true;
-                setState(() => hydrated);
-                if (typeof window !== "undefined") {
-                  try {
-                    localStorage.setItem(LOCAL_KEY, JSON.stringify(hydrated));
-                  } catch {
-                    // quota
+      try {
+        const ownerRowId = await resolveOwnerRowId();
+        if (!active || !ownerRowId) return;
+        channel = supabase
+          .channel(`finance_state:${ownerRowId}`)
+          .on(
+            "postgres_changes",
+            {
+              event: "*",
+              schema: "public",
+              table: "finance_state",
+              filter: `user_id=eq.${ownerRowId}`,
+            },
+            (payload) => {
+              if (!active) return;
+              const newAt = (payload.new as any)?.updated_at as string | undefined;
+              // Ignore the echo of our own save — we already have that state.
+              if (newAt && lastWrittenAt.current && newAt === lastWrittenAt.current) {
+                return;
+              }
+              try {
+                const remote = (payload.new as any)?.data as Partial<FinanceState> | undefined;
+                if (remote) {
+                  const hydrated = hydrateState(remote);
+                  // Skip the local-save that adopting remote state would trigger.
+                  skipNextSave.current = true;
+                  setState(() => hydrated);
+                  if (typeof window !== "undefined") {
+                    try {
+                      localStorage.setItem(LOCAL_KEY, JSON.stringify(hydrated));
+                    } catch {
+                      // quota
+                    }
                   }
                 }
+              } catch {
+                // ignore malformed payload
               }
-            } catch {
-              // ignore malformed payload
-            }
-          },
-        )
-        .subscribe();
+            },
+          )
+          .subscribe();
+      } catch {
+        // Realtime subscription is best-effort. A transient auth error right
+        // after sign-in must NOT throw an unhandled rejection that bubbles to
+        // the root error boundary ("Something went wrong"). The load path
+        // above still hydrates state; realtime just won't live-update until
+        // the next reload.
+      }
     })();
     return () => {
       active = false;
