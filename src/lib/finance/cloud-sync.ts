@@ -85,6 +85,34 @@ function clearLocal() {
   try {
     localStorage.removeItem(LOCAL_KEY);
     localStorage.removeItem(OWNER_KEY);
+    localStorage.removeItem(DIRTY_KEY);
+  } catch {
+    // ignore
+  }
+}
+
+// "Dirty" means the local cache has changes that have NOT yet been confirmed
+// saved to the cloud. Cloud saves are debounced (600ms), so a refresh during
+// that window — or a failed save — leaves local data newer than the remote.
+// On the next load we use this flag to keep the local data and re-push it
+// instead of clobbering it with a stale remote copy (the cause of "I made a
+// change and refresh reverted it").
+const DIRTY_KEY = "myfinance-pro-dirty";
+
+function readDirty(): boolean {
+  if (typeof window === "undefined") return false;
+  try {
+    return localStorage.getItem(DIRTY_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+function writeDirty(v: boolean) {
+  if (typeof window === "undefined") return;
+  try {
+    if (v) localStorage.setItem(DIRTY_KEY, "1");
+    else localStorage.removeItem(DIRTY_KEY);
   } catch {
     // ignore
   }
@@ -234,8 +262,28 @@ export function useCloudSync(
       if (!active) return;
       try {
         if (lastErr) throw lastErr;
-        if (remote) {
-          // Remote has data — adopt it as the source of truth for this user.
+        const dirty = readDirty();
+        if (remote && localBelongsToUser && dirty && hasLocalData(state)) {
+          // Local has unsaved changes (a refresh before the debounced cloud
+          // save completed, or a prior save that failed). The remote is older
+          // than local, so keep local as the source of truth and re-push it
+          // instead of clobbering it with the stale remote (the cause of
+          // "I made a change and refresh reverted it").
+          setState(() => hydrateState(state));
+          try {
+            await saveState({ data: state });
+            writeDirty(false);
+          } catch (err) {
+            if (active) {
+              const msg = err instanceof Error ? err.message : "Save failed";
+              setError(msg);
+              toast.error("Could not re-save your latest changes: " + msg);
+            }
+          }
+          writeOwner(userId);
+        } else if (remote) {
+          // Remote has data and local isn't ahead of it — adopt remote as the
+          // source of truth for this user.
           const hydrated = hydrateState(remote);
           setState(() => hydrated);
           if (typeof window !== "undefined") {
@@ -245,6 +293,7 @@ export function useCloudSync(
               // quota
             }
           }
+          writeDirty(false);
           writeOwner(userId);
         } else if (localBelongsToUser && hasLocalData(state)) {
           // No remote row yet, but the local cache genuinely belongs to this
@@ -252,6 +301,7 @@ export function useCloudSync(
           // Push it up so other devices can load it on next sign-in.
           try {
             await saveState({ data: state });
+            writeDirty(false);
             writeOwner(userId);
           } catch (err) {
             if (active) {
@@ -305,16 +355,25 @@ export function useCloudSync(
     }
     if (skipNextSave.current) {
       skipNextSave.current = false;
+      // Adopting remote state is not a user change — stay clean.
+      writeDirty(false);
       return;
     }
+    // A genuine user edit: mark dirty immediately so a refresh before the
+    // debounced save completes keeps this data instead of reverting it.
+    writeDirty(true);
     const t = setTimeout(async () => {
       try {
         const res = (await saveState({ data: state })) as { updated_at?: string } | null;
         if (res?.updated_at) lastWrittenAt.current = res.updated_at;
+        // Save confirmed in the cloud — local is no longer ahead of remote.
+        writeDirty(false);
       } catch (err) {
         const msg = err instanceof Error ? err.message : "Save failed";
         setError(msg);
         toast.error("Cloud save failed: " + msg);
+        // Stay dirty so the next load re-pushes this data instead of
+        // reverting to the stale remote.
       }
     }, 600);
     return () => clearTimeout(t);
