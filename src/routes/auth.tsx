@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
 import { InstallAppButton } from "@/components/finance/InstallAppButton";
+import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/auth")({
   ssr: false,
@@ -23,8 +24,10 @@ export const Route = createFileRoute("/auth")({
 });
 
 function AuthPage() {
+  const [mode, setMode] = useState<"signin" | "signup">("signin");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [confirm, setConfirm] = useState("");
   const [loading, setLoading] = useState(false);
   const navigate = useNavigate();
 
@@ -34,10 +37,28 @@ function AuthPage() {
       toast.error("Enter email and password");
       return;
     }
+    if (mode === "signup") {
+      if (password.length < 6) {
+        toast.error("Password must be at least 6 characters");
+        return;
+      }
+      if (password !== confirm) {
+        toast.error("Passwords don't match");
+        return;
+      }
+    }
     setLoading(true);
     try {
-      const { error } = await supabase.auth.signInWithPassword({ email, password });
-      if (error) throw error;
+      if (mode === "signup") {
+        const { error } = await supabase.auth.signUp({ email, password });
+        if (error) throw error;
+        toast.success("Account created — signing you in…");
+        const { error: signInError } = await supabase.auth.signInWithPassword({ email, password });
+        if (signInError) throw signInError;
+      } else {
+        const { error } = await supabase.auth.signInWithPassword({ email, password });
+        if (error) throw error;
+      }
       toast.success("Signed in");
       await navigate({ to: "/" });
     } catch (err) {
@@ -106,6 +127,33 @@ function AuthPage() {
         </div>
 
         <div className="rounded-2xl border border-border bg-card p-6 shadow-xl">
+          <div className="mb-5 grid grid-cols-2 gap-1 rounded-lg bg-muted/40 p-1">
+            <button
+              type="button"
+              onClick={() => setMode("signin")}
+              className={cn(
+                "rounded-md py-2 text-sm font-medium transition-colors",
+                mode === "signin"
+                  ? "bg-background text-foreground shadow-sm"
+                  : "text-muted-foreground hover:text-foreground",
+              )}
+            >
+              Sign in
+            </button>
+            <button
+              type="button"
+              onClick={() => setMode("signup")}
+              className={cn(
+                "rounded-md py-2 text-sm font-medium transition-colors",
+                mode === "signup"
+                  ? "bg-background text-foreground shadow-sm"
+                  : "text-muted-foreground hover:text-foreground",
+              )}
+            >
+              Create account
+            </button>
+          </div>
+
           <form onSubmit={submit} className="space-y-4">
             <div className="space-y-1.5">
               <Label className="text-xs font-medium">Email</Label>
@@ -131,16 +179,32 @@ function AuthPage() {
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="••••••••"
                   className="pl-10"
-                  autoComplete="current-password"
+                  autoComplete={mode === "signup" ? "new-password" : "current-password"}
                 />
               </div>
             </div>
+            {mode === "signup" && (
+              <div className="space-y-1.5">
+                <Label className="text-xs font-medium">Confirm password</Label>
+                <div className="relative">
+                  <Lock className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                  <Input
+                    type="password"
+                    value={confirm}
+                    onChange={(e) => setConfirm(e.target.value)}
+                    placeholder="••••••••"
+                    className="pl-10"
+                    autoComplete="new-password"
+                  />
+                </div>
+              </div>
+            )}
             <Button type="submit" disabled={loading} className="w-full">
               {loading ? (
                 <Loader2 className="h-4 w-4 animate-spin" />
               ) : (
                 <>
-                  Sign in
+                  {mode === "signup" ? "Create account" : "Sign in"}
                   <ArrowRight className="ml-2 h-4 w-4" />
                 </>
               )}
