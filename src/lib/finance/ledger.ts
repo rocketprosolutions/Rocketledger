@@ -263,11 +263,18 @@ export function buildLedger(state: FinanceState): LedgerEntry[] {
     const cat = r.categoryId
       ? (state.categories.find((c) => c.id === r.categoryId)?.name ?? "Refund")
       : "Refund";
+    const typeLabel = r.billType?.trim()
+      ? r.billType.trim()
+      : r.kind === "credit"
+        ? "Bill Credit"
+        : r.kind === "reversal"
+          ? "Reversal"
+          : "Refund";
     entries.push({
       id: `refund-${r.id}`,
       type: "refund",
       date: r.date,
-      description: r.description,
+      description: `${typeLabel} — ${r.description}`,
       category: cat,
       accountId: r.accountId,
       accountName: accountName(state, r.accountId),
