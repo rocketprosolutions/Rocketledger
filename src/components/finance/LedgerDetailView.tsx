@@ -31,6 +31,7 @@ function SortHeader({
   dir,
   onSort,
   align = "left",
+  className = "",
 }: {
   field: SortField;
   label: string;
@@ -38,10 +39,11 @@ function SortHeader({
   dir: SortDir;
   onSort: (f: SortField) => void;
   align?: "left" | "right";
+  className?: string;
 }) {
   const active = current === field;
   return (
-    <th className={`px-2 py-2 ${align === "right" ? "text-right" : "text-left"}`}>
+    <th className={`px-2 py-2 ${align === "right" ? "text-right" : "text-left"} ${className}`}>
       <button
         onClick={() => onSort(field)}
         className={`inline-flex items-center gap-0.5 text-xs font-medium uppercase tracking-wide transition-colors hover:text-foreground ${
@@ -89,7 +91,7 @@ export function DetailView({
   const allSelected = entries.length > 0 && entries.every((e) => selectedIds.has(e.id));
   return (
     <div className="-mx-3 overflow-x-auto touch-scroll px-3 pb-2 sm:mx-0 sm:px-0">
-      <table className="w-full min-w-[600px] text-sm">
+      <table className="w-full min-w-[320px] text-sm sm:min-w-[600px]">
         <thead className="ledger-sticky-head">
           <tr className="border-b border-border text-left text-xs uppercase tracking-wide text-muted-foreground">
             <th className="w-8 px-2 py-2">
@@ -113,6 +115,7 @@ export function DetailView({
               current={sortField}
               dir={sortDir}
               onSort={onSort}
+              className="hidden sm:table-cell"
             />
             <SortHeader
               field="description"
@@ -127,6 +130,7 @@ export function DetailView({
               current={sortField}
               dir={sortDir}
               onSort={onSort}
+              className="hidden md:table-cell"
             />
             <SortHeader
               field="account"
@@ -134,6 +138,7 @@ export function DetailView({
               current={sortField}
               dir={sortDir}
               onSort={onSort}
+              className="hidden md:table-cell"
             />
             <SortHeader
               field="amount"
@@ -167,6 +172,7 @@ export function DetailView({
                 dir={sortDir}
                 onSort={onSort}
                 align="right"
+                className="hidden sm:table-cell"
               />
             )}
             {columns.actual && (
@@ -177,9 +183,12 @@ export function DetailView({
                 dir={sortDir}
                 onSort={onSort}
                 align="right"
+                className="hidden lg:table-cell"
               />
             )}
-            {columns.actual && <th className="px-2 py-2 text-right font-medium">Diff</th>}
+            {columns.actual && (
+              <th className="hidden px-2 py-2 text-right font-medium lg:table-cell">Diff</th>
+            )}
             <th className="px-2 py-2 text-right font-medium">Actions</th>
           </tr>
         </thead>
@@ -232,7 +241,7 @@ export function DetailView({
                   </td>
                 )}
                 {columns.type && (
-                  <td className="px-2 py-2">
+                  <td className="hidden px-2 py-2 sm:table-cell">
                     <Badge variant="secondary" className={`text-[10px] ${TYPE_BADGE[e.type]}`}>
                       {ledgerTypeLabel(e.type)}
                     </Badge>
@@ -255,6 +264,15 @@ export function DetailView({
                         />
                       )}
                     </div>
+                    {/* On mobile show category + type inline under description for context */}
+                    <div className="mt-0.5 flex items-center gap-1.5 sm:hidden">
+                      <Badge variant="secondary" className={`text-[9px] ${TYPE_BADGE[e.type]}`}>
+                        {ledgerTypeLabel(e.type)}
+                      </Badge>
+                      <span className="truncate text-[10px] text-muted-foreground">
+                        {e.category}
+                      </span>
+                    </div>
                     {tags.length > 0 && (
                       <div className="mt-1">
                         <LedgerTags tags={tags} />
@@ -263,10 +281,14 @@ export function DetailView({
                   </td>
                 )}
                 {columns.category && (
-                  <td className="px-2 py-2 text-muted-foreground">{e.category}</td>
+                  <td className="hidden px-2 py-2 text-muted-foreground md:table-cell">
+                    {e.category}
+                  </td>
                 )}
                 {columns.account && (
-                  <td className="px-2 py-2 text-muted-foreground">{e.accountName ?? "—"}</td>
+                  <td className="hidden px-2 py-2 text-muted-foreground md:table-cell">
+                    {e.accountName ?? "—"}
+                  </td>
                 )}
                 {columns.in && (
                   <td className="whitespace-nowrap px-2 py-2 text-right tabular-nums text-success">
@@ -317,7 +339,7 @@ export function DetailView({
                 )}
                 {columns.projected && (
                   <td
-                    className={`whitespace-nowrap px-2 py-2 text-right tabular-nums ${
+                    className={`hidden whitespace-nowrap px-2 py-2 text-right tabular-nums sm:table-cell ${
                       (e.displayProjectedBalance ?? 0) < 0
                         ? "text-destructive"
                         : "text-muted-foreground"
@@ -329,14 +351,14 @@ export function DetailView({
                   </td>
                 )}
                 {columns.actual && (
-                  <td className="whitespace-nowrap px-2 py-2 text-right tabular-nums text-muted-foreground">
+                  <td className="hidden whitespace-nowrap px-2 py-2 text-right tabular-nums text-muted-foreground lg:table-cell">
                     {e.actualBalance !== null && e.actualBalance !== undefined
                       ? money(e.actualBalance)
                       : "—"}
                   </td>
                 )}
                 {columns.actual && (
-                  <td className="whitespace-nowrap px-2 py-2 text-right tabular-nums">
+                  <td className="hidden whitespace-nowrap px-2 py-2 text-right tabular-nums lg:table-cell">
                     {e.actualBalance !== null &&
                     e.actualBalance !== undefined &&
                     e.netRunningBalance !== null &&

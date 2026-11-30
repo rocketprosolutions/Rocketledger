@@ -34,24 +34,26 @@ export function StatCard({
     info: "text-info",
   }[tone];
   return (
-    <Card className={cn("p-4 sm:p-5", className)}>
+    <Card className={cn("p-3.5 sm:p-5", className)}>
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
-          <p className="truncate text-[11px] font-medium uppercase tracking-wide text-muted-foreground sm:text-xs">
+          <p className="truncate text-[10px] font-medium uppercase tracking-wide text-muted-foreground sm:text-xs">
             {label}
           </p>
           <AnimatedNumber
             value={parseMoney(value)}
             format={() => value}
             className={cn(
-              "mt-1.5 block font-display text-xl font-bold tabular-nums sm:mt-2 sm:text-2xl",
+              "mt-1 block font-display text-lg font-bold tabular-nums sm:mt-1.5 sm:text-2xl",
               toneClass,
             )}
           />
-          {sub && <div className="mt-1 truncate text-xs text-muted-foreground">{sub}</div>}
+          {sub && (
+            <div className="mt-1 truncate text-[11px] text-muted-foreground sm:text-xs">{sub}</div>
+          )}
         </div>
         {icon && (
-          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground sm:h-10 sm:w-10">
+          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground sm:h-10 sm:w-10">
             {icon}
           </div>
         )}
@@ -104,8 +106,8 @@ export function SectionCard({
   className?: string;
 }) {
   return (
-    <Card className={cn("p-5", className)}>
-      <div className="mb-4 flex items-center justify-between gap-2">
+    <Card className={cn("p-3.5 sm:p-5", className)}>
+      <div className="mb-3 flex items-center justify-between gap-2 sm:mb-4">
         <h3 className="font-display text-sm font-semibold text-foreground">{title}</h3>
         {action}
       </div>

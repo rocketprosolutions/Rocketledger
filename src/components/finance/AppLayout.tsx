@@ -146,17 +146,18 @@ export function AppLayout({
 
       {/* Main */}
       <div className="lg:pl-64">
-        <header className="sticky top-0 z-20 flex h-16 items-center gap-2 border-b border-border bg-background/80 px-3 backdrop-blur-md sm:gap-3 sm:px-4 lg:px-8">
+        <header className="safe-top sticky top-0 z-20 flex h-14 items-center gap-1.5 border-b border-border bg-background/80 px-2 backdrop-blur-md sm:h-16 sm:gap-2 sm:px-4 lg:px-8">
           <Button
             variant="ghost"
             size="icon"
             className="shrink-0 lg:hidden"
             onClick={() => setMobileOpen(true)}
+            aria-label="Open menu"
           >
             <Menu className="h-5 w-5" />
           </Button>
           <div className="min-w-0 flex-1">
-            <h1 className="truncate font-display text-base font-bold leading-tight text-foreground sm:text-lg lg:text-xl">
+            <h1 className="truncate font-display text-sm font-bold leading-tight text-foreground sm:text-lg lg:text-xl">
               {title}
             </h1>
             {description && (

@@ -39,9 +39,15 @@ export function MobileBottomNav() {
             <Link
               key={item.to}
               to={item.to}
+              onPointerDown={() => setPressed(item.to)}
+              onPointerUp={() => setPressed(null)}
               className="relative flex flex-1 items-start justify-center"
             >
-              <span className="-mt-6 flex h-12 w-12 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-lg ring-4 ring-background transition-transform active:scale-90">
+              <span
+                className={`-mt-6 flex h-12 w-12 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-lg ring-4 ring-background transition-transform active:scale-90 ${
+                  pressed === item.to ? "scale-90" : ""
+                }`}
+              >
                 <Icon className="h-5 w-5" />
               </span>
               <span className="sr-only">{item.label}</span>
