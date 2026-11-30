@@ -108,12 +108,12 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { rel: "manifest", href: "/manifest.json" },
       {
         rel: "apple-touch-icon",
-        href: "https://vibe.filesafe.space/1794182658360137575/assets/b9ee0892-68c8-4a52-8524-82747fb403bc.png",
+        href: "https://vibe.filesafe.space/1794182658360137575/attachments/27f8abec-b6e5-46b0-a737-ccaf8237b8fa.webp",
       },
       {
         rel: "icon",
-        type: "image/png",
-        href: "https://vibe.filesafe.space/1794182658360137575/assets/b9ee0892-68c8-4a52-8524-82747fb403bc.png",
+        type: "image/webp",
+        href: "https://vibe.filesafe.space/1794182658360137575/attachments/27f8abec-b6e5-46b0-a737-ccaf8237b8fa.webp",
       },
       { rel: "preconnect", href: "https://fonts.googleapis.com" },
       { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
