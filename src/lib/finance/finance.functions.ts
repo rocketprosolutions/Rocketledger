@@ -49,12 +49,14 @@ export const setFinanceState = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const ctx = context as any as AuthCtx;
     const ownerId = await effectiveOwnerId(ctx);
+    // updated_at is set by a server-side trigger (now()), NOT the client.
+    // Sending a client timestamp here would let a device whose clock drifts
+    // ahead of the server stamp a future updated_at, which the stale-read
+    // guard on other devices would then reject forever ("web not syncing to
+    // mobile"). Omit it so the trigger owns the clock.
     const { data: row, error } = await ctx.supabase
       .from("finance_state")
-      .upsert(
-        { user_id: ownerId, data, updated_at: new Date().toISOString() },
-        { onConflict: "user_id" },
-      )
+      .upsert({ user_id: ownerId, data }, { onConflict: "user_id" })
       .select("updated_at")
       .single();
     if (error) throw error;
