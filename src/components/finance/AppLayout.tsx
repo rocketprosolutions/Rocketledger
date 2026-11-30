@@ -205,12 +205,14 @@ export function AppLayout({
             )}
           </Button>
           <Button
-            variant="outline"
-            size="sm"
+            variant="ghost"
+            size="icon"
             onClick={signOut}
-            className="hidden shrink-0 sm:inline-flex"
+            aria-label="Sign out"
+            title="Sign out"
+            className="shrink-0"
           >
-            Sign out
+            <LogOut className="h-5 w-5" />
           </Button>
           {actions}
         </header>
