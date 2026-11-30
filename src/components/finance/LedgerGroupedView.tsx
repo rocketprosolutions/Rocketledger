@@ -85,7 +85,7 @@ export function GroupedView({
                     />
                     <ConfirmButton
                       confirmed={!!e.confirmed}
-                      defaultDate={e.date}
+
                       onConfirm={(datePaid) => onConfirm(e.id, datePaid)}
                       onUnconfirm={() => onUnconfirm(e.id)}
                     />

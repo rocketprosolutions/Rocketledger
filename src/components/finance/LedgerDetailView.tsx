@@ -230,7 +230,7 @@ export function DetailView({
                 <td className="px-2 py-2">
                   <ConfirmButton
                     confirmed={!!e.confirmed}
-                    defaultDate={e.date}
+
                     onConfirm={(datePaid) => onConfirm(e.id, datePaid)}
                     onUnconfirm={() => onUnconfirm(e.id)}
                   />
