@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Download, Share2, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
@@ -6,6 +6,20 @@ import { toast } from "sonner";
 interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>;
   userChoice: Promise<{ outcome: "accepted" | "dismissed" }>;
+}
+
+function detectPlatform() {
+  if (typeof navigator === "undefined") return "other";
+  const ua = navigator.userAgent;
+  const isIOS =
+    /iPad|iPhone|iPod/.test(ua) ||
+    (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  const isAndroid = /Android/i.test(ua);
+  const isStandaloneIOS = (navigator as unknown as { standalone?: boolean }).standalone === true;
+  if (isStandaloneIOS) return "installed";
+  if (isIOS) return "ios";
+  if (isAndroid) return "android";
+  return "desktop";
 }
 
 export function InstallAppButton({
@@ -20,6 +34,11 @@ export function InstallAppButton({
   const [deferred, setDeferred] = useState<BeforeInstallPromptEvent | null>(null);
   const [installing, setInstalling] = useState(false);
   const [isStandalone, setIsStandalone] = useState(false);
+  const [platform, setPlatform] = useState("other");
+  // If the user clicked before the prompt was ready, we queue it and fire
+  // the instant `beforeinstallprompt` arrives.
+  const pendingInstall = useRef(false);
+  const deferredRef = useRef<BeforeInstallPromptEvent | null>(null);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -27,29 +46,65 @@ export function InstallAppButton({
       window.matchMedia("(display-mode: standalone)").matches ||
       (navigator as unknown as { standalone?: boolean }).standalone === true;
     setIsStandalone(standalone);
+    setPlatform(detectPlatform());
 
     const onPrompt = (e: Event) => {
       e.preventDefault();
-      setDeferred(e as BeforeInstallPromptEvent);
+      const ev = e as BeforeInstallPromptEvent;
+      deferredRef.current = ev;
+      setDeferred(ev);
+      // User already clicked "Install" while we were waiting — fire now.
+      if (pendingInstall.current) {
+        pendingInstall.current = false;
+        void runInstall(ev);
+      }
     };
     window.addEventListener("beforeinstallprompt", onPrompt);
     return () => window.removeEventListener("beforeinstallprompt", onPrompt);
   }, []);
 
-  const onInstall = async () => {
-    if (!deferred) {
-      toast.info("To install: tap the Share button in your browser, then 'Add to Home Screen'.");
-      return;
-    }
+  const runInstall = async (ev: BeforeInstallPromptEvent) => {
     setInstalling(true);
     try {
-      await deferred.prompt();
-      const choice = await deferred.userChoice;
+      await ev.prompt();
+      const choice = await ev.userChoice;
       if (choice.outcome === "accepted") toast.success("RocketLedger installed");
+      deferredRef.current = null;
       setDeferred(null);
+    } catch {
+      toast.error("Install was interrupted");
     } finally {
       setInstalling(false);
     }
+  };
+
+  const onInstall = async () => {
+    // Android/Chrome: we have the native prompt — fire it immediately.
+    if (deferredRef.current) {
+      await runInstall(deferredRef.current);
+      return;
+    }
+    // Prompt not ready yet: queue the intent so it auto-fires the moment it
+    // arrives, and show a waiting state. On most Android browsers it arrives
+    // within a second of page load.
+    if (platform === "android" || platform === "desktop") {
+      pendingInstall.current = true;
+      setInstalling(true);
+      toast.info("Preparing install…");
+      // If no prompt shows up within 8s, fall back to instructions.
+      setTimeout(() => {
+        if (pendingInstall.current) {
+          pendingInstall.current = false;
+          setInstalling(false);
+          toast.info(
+            "Install couldn't start automatically. Tap your browser menu → 'Install app' or 'Add to Home Screen'.",
+          );
+        }
+      }, 8000);
+      return;
+    }
+    // iOS Safari has no install API at all — show the Share instructions.
+    toast.info("Tap the Share button → 'Add to Home Screen' to install RocketLedger.");
   };
 
   const onShare = async () => {
@@ -82,10 +137,10 @@ export function InstallAppButton({
       <Button
         variant={variant}
         size="icon"
-        onClick={deferred ? onInstall : onShare}
+        onClick={deferred ? onInstall : onInstall}
         disabled={installing}
         aria-label="Install app"
-        title={deferred ? "Install RocketLedger app" : "Share install link"}
+        title={deferred ? "Install RocketLedger app" : "Get RocketLedger app"}
       >
         {installing ? (
           <Loader2 className="h-5 w-5 animate-spin" />
@@ -110,7 +165,7 @@ export function InstallAppButton({
         ) : (
           <Download className="h-4 w-4" />
         )}
-        {showLabel ? (deferred ? "Install App" : "Get App") : null}
+        {showLabel ? (installing ? "Installing…" : "Install App") : null}
       </Button>
       {showLabel && (
         <Button
