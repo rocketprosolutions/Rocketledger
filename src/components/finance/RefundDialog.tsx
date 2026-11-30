@@ -57,6 +57,7 @@ export function RefundDialog({
   );
   const [categoryId, setCategoryId] = useState<string | null>(linked?.categoryId ?? null);
   const [kind, setKind] = useState<RefundKind>(presetKind ?? "refund");
+  const [billType, setBillType] = useState("");
   const [notes, setNotes] = useState("");
 
   const accounts = state.accounts.filter((a) => a.active);
@@ -134,6 +135,14 @@ export function RefundDialog({
             </div>
           </div>
           <div className="space-y-1.5">
+            <Label className="text-xs font-medium">Custom Bill Type (optional)</Label>
+            <Input
+              value={billType}
+              onChange={(e) => setBillType(e.target.value)}
+              placeholder="e.g. Statement Credit, Cashback, Promo Credit"
+            />
+          </div>
+          <div className="space-y-1.5">
             <Label className="text-xs font-medium">
               Category (optional — nets against spending)
             </Label>
@@ -186,6 +195,7 @@ export function RefundDialog({
                 accountId,
                 categoryId,
                 kind,
+                billType: billType.trim() || null,
                 linkedExpenseId: linkedExpenseId ?? null,
                 notes,
               });

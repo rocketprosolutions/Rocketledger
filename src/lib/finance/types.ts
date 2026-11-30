@@ -238,6 +238,7 @@ export interface Refund {
   accountId: ID | null; // account receiving the refund
   categoryId: ID | null; // optional category (used to net against spending)
   kind: RefundKind;
+  billType?: string | null; // free-text custom bill/credit type label (e.g. "Statement Credit")
   linkedExpenseId: ID | null; // original expense this reverses, if any
   notes: string;
   createdAt: string;
