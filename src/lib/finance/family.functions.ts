@@ -128,6 +128,33 @@ export const inviteFamilyMember = createServerFn({ method: "POST" })
       }
       throw error;
     }
+
+    // Send the invitee an email invitation to create their RocketLedger
+    // account and set a password. Best-effort: a duplicate (the user already
+    // exists) is fine — the family_members row above still links them on
+    // their next sign-in. Never let an email failure strand the invite.
+    try {
+      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+      let emailRedirectTo: string | undefined;
+      try {
+        const { getRequest } = await import("@tanstack/react-start/server");
+        const req = getRequest();
+        if (req) emailRedirectTo = `${new URL(req.url).origin}/auth`;
+      } catch {
+        // no request context — let Cloud use its default site URL
+      }
+      const { error: inviteError } = await supabaseAdmin.auth.admin.inviteUserByEmail(email, {
+        emailRedirectTo,
+      } as any);
+      if (inviteError) {
+        // "already exists" / "already invited" is fine — the pending row still
+        // links them on sign-up. Log anything else but never throw over the row.
+        console.warn("[inviteFamilyMember] invite email:", inviteError.message);
+      }
+    } catch (e) {
+      console.warn("[inviteFamilyMember] could not send invite email:", e);
+    }
+
     return row as FamilyMemberDTO;
   });
 

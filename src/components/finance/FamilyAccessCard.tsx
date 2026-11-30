@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
+// (no-op import grouping preserved)
 import {
   inviteFamilyMember,
   listFamilyMembers,
@@ -75,7 +76,7 @@ export function FamilyAccessCard() {
       setMembers((prev) => (prev ? [m, ...prev] : [m]));
       setEmail("");
       toast.success(
-        `Invitation sent to ${m.email}. They'll be linked when they sign up with that email.`,
+        `Invitation email sent to ${m.email}. They'll create their own password and be linked to your account when they sign in.`,
       );
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Invite failed");
