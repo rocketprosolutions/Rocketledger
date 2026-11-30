@@ -10,8 +10,14 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 // email matches the signed-in user's email gets its member_id filled in and
 // status set to 'active'.
 //
+// Editor members can invite further members into the SAME shared account
+// (the owner's). They resolve the effective owner_id via their own
+// membership row before any insert/update/delete so the new invitation lands
+// under the real owner, not under the inviting member.
+//
 // RLS:
 //  - owners can manage their own family_members rows
+//  - active editor members can also manage rows scoped to the owner they belong to
 //  - members can SELECT the row that points at them (by member_id)
 //  - members can read/write the owner's finance_state row (inline-subquery policy)
 
@@ -71,13 +77,28 @@ export const resolveMembership = createServerFn({ method: "GET" })
     };
   });
 
+// Resolve the effective owner_id for the signed-in user. Owners are their own
+// owner; members use the owner they belong to. Used by the management fns so
+// editor members invite into the shared account, not their own (empty) one.
+async function effectiveOwnerId(supabase: any, userId: string): Promise<string> {
+  const { data: memberRow } = await supabase
+    .from("family_members")
+    .select("owner_id, status")
+    .eq("member_id", userId)
+    .maybeSingle();
+  if (memberRow && memberRow.status === "active") return memberRow.owner_id as string;
+  return userId;
+}
+
 export const listFamilyMembers = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     const ctx = context as any as AuthCtx;
+    const ownerId = await effectiveOwnerId(ctx.supabase, ctx.userId);
     const { data, error } = await ctx.supabase
       .from("family_members")
       .select("id, email, member_id, role, status, created_at")
+      .eq("owner_id", ownerId)
       .order("created_at", { ascending: false });
     if (error) throw error;
     return (data ?? []) as FamilyMemberDTO[];
@@ -88,11 +109,12 @@ export const inviteFamilyMember = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ data, context }) => {
     const ctx = context as any as AuthCtx;
+    const ownerId = await effectiveOwnerId(ctx.supabase, ctx.userId);
     const email = data.email.toLowerCase().trim();
     const { data: row, error } = await ctx.supabase
       .from("family_members")
       .insert({
-        owner_id: ctx.userId,
+        owner_id: ownerId,
         email,
         role: data.role,
         status: "pending",
@@ -114,13 +136,14 @@ export const updateFamilyMember = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ data, context }) => {
     const ctx = context as any as AuthCtx;
+    const ownerId = await effectiveOwnerId(ctx.supabase, ctx.userId);
     const patch: Record<string, any> = { updated_at: new Date().toISOString() };
     if (data.role) patch["role"] = data.role;
     const { data: row, error } = await ctx.supabase
       .from("family_members")
       .update(patch)
       .eq("id", data.id)
-      .eq("owner_id", ctx.userId)
+      .eq("owner_id", ownerId)
       .select("id, email, member_id, role, status, created_at")
       .single();
     if (error) throw error;
@@ -132,11 +155,12 @@ export const removeFamilyMember = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ data, context }) => {
     const ctx = context as any as AuthCtx;
+    const ownerId = await effectiveOwnerId(ctx.supabase, ctx.userId);
     const { error } = await ctx.supabase
       .from("family_members")
       .delete()
       .eq("id", data.id)
-      .eq("owner_id", ctx.userId);
+      .eq("owner_id", ownerId);
     if (error) throw error;
     return { ok: true };
   });

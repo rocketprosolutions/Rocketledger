@@ -706,7 +706,7 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      is_family_editor: { Args: { _uid: string }; Returns: boolean }
     }
     Enums: {
       [_ in never]: never

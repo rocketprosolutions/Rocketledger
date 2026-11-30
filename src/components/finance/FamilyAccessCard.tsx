@@ -35,21 +35,18 @@ export function FamilyAccessCard() {
   const [role, setRole] = useState<"viewer" | "editor">("viewer");
   const [busy, setBusy] = useState(false);
 
-  // Only owners can manage family access.
-  if (membership?.role !== "owner") {
+  // Viewers are read-only; owners and editor members can invite/manage.
+  const canManage = membership?.role === "owner" || membership?.access === "editor";
+
+  if (!canManage) {
     return (
       <SectionCard
         title="Family Access"
         action={<Users className="h-4 w-4 text-muted-foreground" />}
       >
         <div className="space-y-2 text-sm text-muted-foreground">
-          <p>
-            You are viewing this account as a family member
-            {membership?.access === "viewer" ? " (read-only)" : " (full access)"}.
-          </p>
-          <p className="text-xs">
-            Only the account owner can invite new family members. Ask the owner to add someone.
-          </p>
+          <p>You are viewing this account as a read-only family member.</p>
+          <p className="text-xs">Ask the owner or an editor to invite new family members.</p>
         </div>
       </SectionCard>
     );
