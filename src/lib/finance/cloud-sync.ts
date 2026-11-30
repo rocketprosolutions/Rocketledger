@@ -12,6 +12,16 @@
 // state is loaded from the cloud. Local data is only uploaded to the cloud
 // when it genuinely belongs to the current user — this prevents one user's
 // finances from leaking into a new account.
+//
+// LAST-WRITER-WINS + STALE-READ GUARD: the whole finance_state blob is
+// last-writer-wins keyed by updated_at. To stop a stale DB read (replica
+// lag) or a realtime echo from reverting a just-made confirm/unconfirm, we
+// persist the timestamp of OUR last successful write to localStorage and
+// only adopt a remote blob that is STRICTLY NEWER than it. When the remote
+// is not newer (stale or an echo of our own write) and local has data, we
+// KEEP LOCAL — this is what makes an unconfirm stick. We deliberately do
+// NOT union local + remote confirmed ids: a union can only ever ADD ids, so
+// it would re-add an id the user just unconfirmed and revert it.
 
 import { useEffect, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
@@ -23,6 +33,8 @@ import { toast } from "sonner";
 
 const LOCAL_KEY = "myfinance-pro-state-v1";
 const OWNER_KEY = "myfinance-pro-owner";
+const DIRTY_KEY = "myfinance-pro-dirty";
+const LASTWRITE_KEY = "myfinance-pro-lastwrite";
 
 // Resolve the effective owner id for the signed-in user (the row they can
 // read/write — their own, or the owner's if they're an active family member).
@@ -86,6 +98,7 @@ function clearLocal() {
     localStorage.removeItem(LOCAL_KEY);
     localStorage.removeItem(OWNER_KEY);
     localStorage.removeItem(DIRTY_KEY);
+    localStorage.removeItem(LASTWRITE_KEY);
   } catch {
     // ignore
   }
@@ -97,8 +110,6 @@ function clearLocal() {
 // On the next load we use this flag to keep the local data and re-push it
 // instead of clobbering it with a stale remote copy (the cause of "I made a
 // change and refresh reverted it").
-const DIRTY_KEY = "myfinance-pro-dirty";
-
 function readDirty(): boolean {
   if (typeof window === "undefined") return false;
   try {
@@ -113,6 +124,29 @@ export function writeDirty(v: boolean) {
   try {
     if (v) localStorage.setItem(DIRTY_KEY, "1");
     else localStorage.removeItem(DIRTY_KEY);
+  } catch {
+    // ignore
+  }
+}
+
+// The timestamp of our last successful cloud write, persisted so it survives
+// a page reload. We compare any incoming remote blob against THIS (our own
+// last write), not against the remote's own updated_at — comparing the remote
+// against itself would always be equal and never reject a stale read. This
+// is the stale-read guard that stops an unconfirm from reverting on refresh.
+function readLastWrite(): string | null {
+  if (typeof window === "undefined") return null;
+  try {
+    return localStorage.getItem(LASTWRITE_KEY);
+  } catch {
+    return null;
+  }
+}
+
+function writeLastWrite(ts: string) {
+  if (typeof window === "undefined") return;
+  try {
+    localStorage.setItem(LASTWRITE_KEY, ts);
   } catch {
     // ignore
   }
@@ -198,7 +232,7 @@ export function useCloudSync(
               // the debounced save confirms and clears the dirty flag.
               if (readDirty()) return;
               const newAt = (payload.new as any)?.updated_at as string | undefined;
-              // Ignore any remote that isn't STRICTLY newer than our last
+              // Only adopt a remote that is STRICTLY newer than our last
               // write. A stale DB read can deliver a row older than what we
               // just saved (e.g. an unconfirm) — adopting it would revert our
               // own change. Only adopt when another device genuinely wrote a
@@ -210,25 +244,21 @@ export function useCloudSync(
               try {
                 const remote = (payload.new as any)?.data as Partial<FinanceState> | undefined;
                 if (remote) {
+                  // Last-writer-wins: adopt the genuinely-newer remote blob
+                  // wholesale. We do NOT union confirmed ids — a union can
+                  // only ever ADD ids, so it would re-add an id the user just
+                  // unconfirmed on this device and revert the unconfirm. The
+                  // timestamp guard above is what protects local edits; once
+                  // it passes, the remote is the new source of truth.
                   const hydrated = hydrateState(remote);
-                  // Never lose a ledger confirmation to a remote adoption.
-                  // Merge local + remote confirmed ids (union) so a stale or
-                  // racing remote payload can never un-confirm a row the user
-                  // just confirmed on this device. Use stateRef (not the stale
-                  // captured `state`) so a confirm made while this handler was
-                  // in flight is preserved.
-                  const localIds = new Set(stateRef.current.confirmedLedgerIds ?? []);
-                  const remoteIds = hydrated.confirmedLedgerIds ?? [];
-                  const merged = new Set([...localIds, ...remoteIds]);
-                  hydrated.confirmedLedgerIds = [...merged];
-                  // Re-apply confirm side effects for any newly-merged
-                  // confirmation id whose source record isn't paid/received in
-                  // the remote payload, so a confirm made on this device is
-                  // never lost to a stale remote.
                   const reconciled = reconcileConfirmations(hydrated);
                   // Skip the local-save that adopting remote state would trigger.
                   skipNextSave.current = true;
                   setRawState(() => reconciled);
+                  if (newAt) {
+                    lastWrittenAt.current = newAt;
+                    writeLastWrite(newAt);
+                  }
                   if (typeof window !== "undefined") {
                     try {
                       localStorage.setItem(LOCAL_KEY, JSON.stringify(reconciled));
@@ -310,11 +340,15 @@ export function useCloudSync(
           if (attempt < 2) await delay(800 * (attempt + 1));
         }
       }
-      // Seed lastWrittenAt from the loaded row so the realtime/poll
-      // timestamp guard works from the very first load (not only after the
-      // first debounced save). This is what stops a stale DB read from
-      // reverting a just-made confirm/unconfirm during the save window.
-      if (remoteAt) lastWrittenAt.current = remoteAt;
+      // Seed lastWrittenAt from OUR OWN last write (persisted), NOT from the
+      // remote's updated_at. Comparing the remote against itself would always
+      // be equal and never reject a stale read. Using our persisted last-write
+      // means a stale DB read (older than what we just saved) is rejected and
+      // local is kept — the fix for an unconfirm reverting on refresh. Fall
+      // back to the remote's timestamp only when we have no recorded write
+      // (first-ever load on this device).
+      const persistedWrite = readLastWrite();
+      lastWrittenAt.current = persistedWrite ?? remoteAt ?? null;
       if (!active) return;
       try {
         if (lastErr) throw lastErr;
@@ -332,8 +366,12 @@ export function useCloudSync(
           // "I made a change and refresh reverted it").
           setRawState(() => hydrateState(live));
           try {
-            await saveState({ data: live });
+            const res = (await saveState({ data: live })) as { updated_at?: string } | null;
             writeDirty(false);
+            if (res?.updated_at) {
+              lastWrittenAt.current = res.updated_at;
+              writeLastWrite(res.updated_at);
+            }
           } catch (err) {
             if (active) {
               const msg = err instanceof Error ? err.message : "Save failed";
@@ -343,41 +381,55 @@ export function useCloudSync(
           }
           writeOwner(userId);
         } else if (remote) {
-          // Remote has data and local isn't ahead of it — adopt remote as the
-          // source of truth for this user.
-          const hydrated = hydrateState(remote);
-          // Never lose a ledger confirmation on load. Merge local + remote
-          // confirmed ids (union) so a confirmation made on this device just
-          // before the reload is preserved even if the remote row was written
-          // by another device (or an earlier save) that didn't have it yet.
-          // Use stateRef so a confirm made while this async load was in flight
-          // is preserved.
-          const localIds = new Set(live.confirmedLedgerIds ?? []);
-          const remoteIds = hydrated.confirmedLedgerIds ?? [];
-          const merged = new Set([...localIds, ...remoteIds]);
-          hydrated.confirmedLedgerIds = [...merged];
-          // Re-apply confirm side effects for any merged confirmation id whose
-          // source record isn't paid/received in the remote payload, so a
-          // confirm made on this device just before the reload survives.
-          const reconciled = reconcileConfirmations(hydrated);
-          setRawState(() => reconciled);
-          if (typeof window !== "undefined") {
-            try {
-              localStorage.setItem(LOCAL_KEY, JSON.stringify(reconciled));
-            } catch {
-              // quota
+          // Decide whether the remote is genuinely newer than what this device
+          // last wrote. We compare against the PERSISTED last-write (our own
+          // last save), NOT the remote's own updated_at. A stale DB read
+          // (replica lag) returns an older row; adopting it would revert a
+          // just-made unconfirm. Only adopt when the remote is strictly newer
+          // (another device wrote after our last save) OR when local has no
+          // data to keep.
+          const remoteIsNewer = !persistedWrite || !remoteAt || remoteAt > persistedWrite;
+          if (remoteIsNewer || !hasLocalData(live)) {
+            // Adopt the remote blob wholesale (last-writer-wins). No union
+            // merge — a union would re-add a just-unconfirmed id and revert
+            // it. reconcileConfirmations re-applies paid/received status for
+            // whatever confirmed set the adopted blob carries.
+            const hydrated = hydrateState(remote);
+            const reconciled = reconcileConfirmations(hydrated);
+            setRawState(() => reconciled);
+            if (typeof window !== "undefined") {
+              try {
+                localStorage.setItem(LOCAL_KEY, JSON.stringify(reconciled));
+              } catch {
+                // quota
+              }
             }
+            writeDirty(false);
+            writeOwner(userId);
+            if (remoteAt) {
+              lastWrittenAt.current = remoteAt;
+              writeLastWrite(remoteAt);
+            }
+          } else {
+            // Remote is stale or an echo of our own last write, and local has
+            // data — keep local as the source of truth so a stale remote read
+            // can NEVER revert a just-made confirm/unconfirm. This is the
+            // branch that makes unconfirm stick across a refresh.
+            setRawState(() => hydrateState(live));
+            if (persistedWrite) lastWrittenAt.current = persistedWrite;
           }
-          writeDirty(false);
-          writeOwner(userId);
         } else if (localBelongsToUser && hasLocalData(live)) {
           // No remote row yet, but the local cache genuinely belongs to this
           // user (they entered data on this device before cloud sync ran).
           // Push it up so other devices can load it on next sign-in.
           try {
-            await saveState({ data: live });
+            const res = (await saveState({ data: live })) as { updated_at?: string } | null;
             writeDirty(false);
             writeOwner(userId);
+            if (res?.updated_at) {
+              lastWrittenAt.current = res.updated_at;
+              writeLastWrite(res.updated_at);
+            }
           } catch (err) {
             if (active) {
               const msg = err instanceof Error ? err.message : "Initial upload failed";
@@ -446,14 +498,16 @@ export function useCloudSync(
         // adopting it would revert our own unconfirm/confirm. This is the
         // fix for "I unconfirmed it and it reverted back" on mobile.
         if (remoteAt && lastWrittenAt.current && remoteAt <= lastWrittenAt.current) return;
+        // Last-writer-wins: adopt the genuinely-newer remote wholesale. No
+        // union merge — a union would re-add a just-unconfirmed id.
         const hydrated = hydrateState(remote);
-        const localIds = new Set(stateRef.current.confirmedLedgerIds ?? []);
-        const remoteIds = hydrated.confirmedLedgerIds ?? [];
-        const mergedIds = new Set([...localIds, ...remoteIds]);
-        hydrated.confirmedLedgerIds = [...mergedIds];
         const reconciled = reconcileConfirmations(hydrated);
         skipNextSave.current = true;
         setRawState(() => reconciled);
+        if (remoteAt) {
+          lastWrittenAt.current = remoteAt;
+          writeLastWrite(remoteAt);
+        }
         if (typeof window !== "undefined") {
           try {
             localStorage.setItem(LOCAL_KEY, JSON.stringify(reconciled));
@@ -502,7 +556,10 @@ export function useCloudSync(
     const t = setTimeout(async () => {
       try {
         const res = (await saveState({ data: state })) as { updated_at?: string } | null;
-        if (res?.updated_at) lastWrittenAt.current = res.updated_at;
+        if (res?.updated_at) {
+          lastWrittenAt.current = res.updated_at;
+          writeLastWrite(res.updated_at);
+        }
         // Save confirmed in the cloud — local is no longer ahead of remote.
         writeDirty(false);
       } catch (err) {
