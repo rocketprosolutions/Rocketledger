@@ -148,6 +148,8 @@ export function emptyState(): FinanceState {
     kids: [],
     chores: [],
     allowancePayments: [],
+    householdMembers: [],
+    memberBudgets: [],
   };
 }
 

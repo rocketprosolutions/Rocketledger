@@ -95,6 +95,9 @@ export interface Expense {
   essential: boolean;
   notes: string;
   billId?: string | null; // linked Bill id when this expense was auto-created from a bill
+  // Household budgets: which household member this spending belongs to.
+  // Omitted/null counts as household spending with no member attributed.
+  memberId?: ID | null;
   receiptUrl?: string | null; // Cloud storage URL when a receipt image is attached
   receiptPath?: string | null; // object path in the receipts bucket
   splits?: ExpenseSplit[] | null; // category splits (amounts sum to expense amount)
@@ -116,6 +119,19 @@ export interface Budget {
   method: "zero-based" | "50-30-20" | "custom";
   lines: BudgetLine[];
   rollover: boolean;
+  // Household budgets: the person this budget belongs to. Omitted/null means
+  // the shared household budget (everyone's spending counts toward it).
+  memberId?: ID | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+// A person in the household whose spending can be tracked separately from the
+// shared household budget (e.g. "Austin", "Dakota", "Emma").
+export interface HouseholdMember {
+  id: ID;
+  name: string;
+  color: string; // hex accent color
   createdAt: string;
   updatedAt: string;
 }
@@ -327,6 +343,13 @@ export interface FinanceState {
   // Greenlight sync: records of money loaded to each kid's Greenlight card,
   // for reconciling earned allowance vs. actually loaded funds.
   greenlightLoads?: GreenlightLoad[];
+  // Household budgets: local roster of people whose spending is tracked
+  // separately from the shared household budget. Expenses carry a `memberId`
+  // pointing at one of these, and a budget may be scoped to one member.
+  householdMembers?: HouseholdMember[];
+  // Member-scoped budgets live here (NOT in `budgets`, which holds the single
+  // shared household budget per month) so app-wide reports stay correct.
+  memberBudgets?: Budget[];
 }
 
 export interface GreenlightLoad {

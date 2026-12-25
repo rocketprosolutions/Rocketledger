@@ -8,7 +8,7 @@
 // so the app can force an immediate update without waiting for all tabs
 // to close.
 
-const CACHE = "rocketledger-v24";
+const CACHE = "rocketledger-v25";
 const PRECACHE = ["/manifest.json"];
 
 self.addEventListener("install", (event) => {

@@ -25,6 +25,7 @@ import {
   Command as CommandIcon,
   LogOut,
   Calculator,
+  Bot,
 } from "lucide-react";
 import { CalculatorDialog } from "@/components/finance/CalculatorDialog";
 import { cn } from "@/lib/utils";
@@ -43,6 +44,7 @@ import { InstallAppButton } from "@/components/finance/InstallAppButton";
 
 const NAV = [
   { to: "/", label: "Dashboard", icon: LayoutDashboard, tour: "nav-dashboard" },
+  { to: "/ask", label: "Ask My Money", icon: Bot, tour: "nav-ask" },
   { to: "/accounts", label: "My Accounts", icon: Wallet, tour: "nav-accounts" },
   { to: "/ledger", label: "Transaction Ledger", icon: BookOpen, tour: "nav-ledger" },
   { to: "/income", label: "Income Manager", icon: TrendingUp, tour: "nav-income" },
