@@ -7,6 +7,7 @@ import {
   HeadContent,
   Scripts,
 } from "@tanstack/react-router";
+import type { ErrorComponentProps } from "@tanstack/react-router";
 import { useEffect, useState, type ReactNode } from "react";
 
 import appCss from "../styles.css?url";
@@ -58,17 +59,20 @@ function isStaleChunkError(err: unknown): boolean {
   );
 }
 
-function ErrorComponent({ error, reset }: { error: Error; reset: () => void }) {
-  console.error(error);
+function ErrorComponent({ error, reset }: ErrorComponentProps) {
+  // The router types `error` as `unknown`, so narrow it before reading
+  // `.name` / `.message` or passing it to the error reporter.
+  const normalized = error instanceof Error ? error : new Error(String(error));
+  console.error(normalized);
   const router = useRouter();
   useEffect(() => {
-    reportVibeError(error, { boundary: "tanstack_root_error_component" });
-  }, [error]);
+    reportVibeError(normalized, { boundary: "tanstack_root_error_component" });
+  }, [normalized]);
 
   // Only self-heal for the real stale-SWA chunk-load symptom. For all other
   // errors (including the transient 401/timeout race right after sign-in) we
   // show the manual retry UI so the user isn't caught in a reload loop.
-  const staleChunk = isStaleChunkError(error);
+  const staleChunk = isStaleChunkError(normalized);
   const [reloading, setReloading] = useState(false);
 
   useEffect(() => {
@@ -124,7 +128,7 @@ function ErrorComponent({ error, reset }: { error: Error; reset: () => void }) {
           sign out and back in.
         </p>
         <p className="mt-3 break-words rounded-md bg-muted/50 px-3 py-2 text-left font-mono text-[11px] leading-relaxed text-muted-foreground">
-          {error.name}: {error.message || "unknown error"}
+          {normalized.name}: {normalized.message || "unknown error"}
         </p>
         <div className="mt-6 flex flex-wrap justify-center gap-2">
           <button
