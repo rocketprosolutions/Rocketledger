@@ -139,15 +139,13 @@ function buildSimEntries(
 }
 
 /** Sort exactly like the official ledger table: opening balances first, then
- *  rows whose money has moved (settled), then pending rows — each tier
- *  ordered by date. Mirrors `sortEntries` in LedgerViews so the simulation
- *  displays in the same order the user sees in the real ledger. */
+ *  every other row in date order — settled and pending interleaved, never
+ *  grouped. Mirrors `sortEntries` in LedgerViews so the simulation displays
+ *  in the same order the user sees in the real ledger. */
 function displayOrder(entries: LedgerEntry[]): LedgerEntry[] {
-  const tier = (e: LedgerEntry) => (e.type === "opening" ? 0 : countsTowardBalance(e) ? 1 : 2);
   return [...entries].sort((a, b) => {
-    const ta = tier(a);
-    const tb = tier(b);
-    if (ta !== tb) return ta - tb;
+    if (a.type === "opening" && b.type !== "opening") return -1;
+    if (b.type === "opening" && a.type !== "opening") return 1;
     return a.date.localeCompare(b.date) || a.id.localeCompare(b.id);
   });
 }

@@ -78,17 +78,20 @@ export const TYPE_BADGE: Record<LedgerType, string> = {
 
 /** Sort entries by a field. Running balances were already computed in
  *  chronological order, so they remain correct after reordering. Opening
- *  balances always stay pinned to the very top, and rows whose money has
- *  actually moved group above still-pending ones — each group then ordered by
- *  the active sort. Grouping by "money moved" (not the confirm checkbox) keeps
- *  the display-order running balance monotonic: the settled block advances it,
- *  the pending block carries it forward. */
+ *  balances always stay pinned to the very top.
+ *
+ *  Rows are NOT grouped by settled/pending. A ledger is a chronological
+ *  register: grouping settled rows above pending ones pushed a transaction
+ *  dated today below rows dated months in the future, so a freshly added
+ *  income or bill looked like it had never been recorded. Sorting purely by
+ *  date keeps every row where the user expects to find it, and the
+ *  display-order running balance still reads correctly top-to-bottom because
+ *  pending rows simply carry the previous balance forward. */
 export function sortEntries(entries: LedgerEntry[], field: SortField, dir: SortDir): LedgerEntry[] {
   const sign = dir === "asc" ? 1 : -1;
-  const tier = (e: LedgerEntry) =>
-    e.type === "opening" ? 0 : (e.counts ?? e.settled !== false) ? 1 : 2;
   return [...entries].sort((a, b) => {
-    if (tier(a) !== tier(b)) return tier(a) - tier(b);
+    if (a.type === "opening" && b.type !== "opening") return -1;
+    if (b.type === "opening" && a.type !== "opening") return 1;
     let cmp = 0;
     switch (field) {
       case "date":
