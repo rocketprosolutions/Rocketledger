@@ -297,7 +297,9 @@ export function expensesIn(state: FinanceState, period: Period) {
 }
 
 export function incomeIn(state: FinanceState, period: Period) {
-  return state.income.filter((i) => inRange(i.actualDate || i.expectedDate, period.from, period.to));
+  return state.income.filter((i) =>
+    inRange(i.actualDate || i.expectedDate, period.from, period.to),
+  );
 }
 
 export function sumByCategory(state: FinanceState, period: Period) {

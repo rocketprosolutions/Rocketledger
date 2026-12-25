@@ -122,10 +122,7 @@ export function upsertMemberBudgetOp(
   }
   return {
     ...s,
-    memberBudgets: [
-      ...memberBudgets(s),
-      { ...b, id: uid(), createdAt: stamp, updatedAt: stamp },
-    ],
+    memberBudgets: [...memberBudgets(s), { ...b, id: uid(), createdAt: stamp, updatedAt: stamp }],
   };
 }
 
@@ -139,7 +136,12 @@ export function budgetTotalFor(budget: Budget | undefined): number {
 }
 
 /** Total this member spent in a month (all categories). */
-export function memberSpent(state: FinanceState, memberId: ID, year: number, month: number): number {
+export function memberSpent(
+  state: FinanceState,
+  memberId: ID,
+  year: number,
+  month: number,
+): number {
   return state.expenses
     .filter((e) => e.memberId === memberId && isSameMonth(e.date, year, month))
     .reduce((s, e) => s + e.amount, 0);
@@ -215,11 +217,7 @@ export function memberBudgetRows(
 }
 
 /** Budget/spend rollup for every member plus the unattributed bucket. */
-export function memberSummaries(
-  state: FinanceState,
-  year: number,
-  month: number,
-): MemberSummary[] {
+export function memberSummaries(state: FinanceState, year: number, month: number): MemberSummary[] {
   const rows: MemberSummary[] = householdMembers(state).map((m) => {
     const budget = getMemberBudget(state, year, month, m.id);
     const budgeted = budgetTotalFor(budget);
@@ -263,7 +261,6 @@ export function membersNeedingBudget(
   month: number,
 ): HouseholdMember[] {
   return householdMembers(state).filter(
-    (m) =>
-      !getMemberBudget(state, year, month, m.id) && memberSpent(state, m.id, year, month) > 0,
+    (m) => !getMemberBudget(state, year, month, m.id) && memberSpent(state, m.id, year, month) > 0,
   );
 }

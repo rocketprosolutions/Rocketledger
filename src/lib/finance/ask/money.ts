@@ -127,7 +127,11 @@ export function answerNetWorth(state: FinanceState): AskAnswer {
       "Aim to grow net worth every quarter; small consistent contributions compound.",
       "Only include assets you update regularly (house, retirement, brokerage).",
     ],
-    followUps: ["How much do I owe on debts?", "How much cash do I have?", "What's my savings rate?"],
+    followUps: [
+      "How much do I owe on debts?",
+      "How much cash do I have?",
+      "What's my savings rate?",
+    ],
   };
 }
 
@@ -175,7 +179,9 @@ export function answerBills(state: FinanceState): AskAnswer {
         value: String(overdue.length),
         tone: overdue.length ? "negative" : "positive",
       },
-      ...overdue.slice(0, 3).map((b) => ({ label: `Overdue: ${b.name}`, value: money(b.amountDue) })),
+      ...overdue
+        .slice(0, 3)
+        .map((b) => ({ label: `Overdue: ${b.name}`, value: money(b.amountDue) })),
       ...upcoming
         .slice(0, 5)
         .map((b) => ({ label: `${b.name} · ${b.dueDate}`, value: money(b.amountDue) })),
@@ -189,7 +195,11 @@ export function answerBills(state: FinanceState): AskAnswer {
         : "Upcoming bills fit comfortably inside your current cash.",
       "Autopay bills still need confirming in the ledger so your running balance stays right.",
     ],
-    followUps: ["How much cash do I have?", "What's left in my budget?", "How much do I owe on debts?"],
+    followUps: [
+      "How much cash do I have?",
+      "What's left in my budget?",
+      "How much do I owe on debts?",
+    ],
   };
 }
 
@@ -255,7 +265,11 @@ export function answerBudget(state: FinanceState): AskAnswer {
       `With ${daysLeft} day${daysLeft === 1 ? "" : "s"} left, ${money(perDay)}/day keeps you on plan.`,
       "Envelope rollover carries unspent money into next month instead of losing it.",
     ],
-    followUps: ["Where did my money go this month?", "What bills are due?", "What's my savings rate?"],
+    followUps: [
+      "Where did my money go this month?",
+      "What bills are due?",
+      "What's my savings rate?",
+    ],
   };
 }
 
@@ -314,12 +328,10 @@ export function answerIncome(state: FinanceState, period: Period): AskAnswer {
       { label: "Gross", value: money(gross) },
       { label: "Taxes & deductions", value: money(tax), tone: "warning" },
       { label: "Take-home rate", value: pct(received, gross) },
-      ...rows
-        .slice(0, 4)
-        .map((i) => ({
-          label: i.source,
-          value: money(net(i.grossAmount, i.taxesWithheld, i.otherDeductions)),
-        })),
+      ...rows.slice(0, 4).map((i) => ({
+        label: i.source,
+        value: money(net(i.grossAmount, i.taxesWithheld, i.otherDeductions)),
+      })),
     ],
     points: [
       `Keeping ${pct(received, gross)} of gross is normal; raising pre-tax contributions lowers the tax share.`,

@@ -262,9 +262,7 @@ function BudgetPage() {
 
           <TabsContent value="categories">
             <SectionCard
-              title={
-                scopedMember ? `Budget Lines — ${scopedMember.name}` : "Budget Lines"
-              }
+              title={scopedMember ? `Budget Lines — ${scopedMember.name}` : "Budget Lines"}
             >
               {lineRows.length ? (
                 <div className="space-y-3">

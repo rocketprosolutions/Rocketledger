@@ -68,8 +68,8 @@ export function HouseholdBudgetTab({
           <p className="mt-2 text-sm font-medium text-foreground">No household members yet</p>
           <p className="mt-1 text-xs text-muted-foreground">
             Add each person who spends from this account. Give them their own envelope on this page,
-            and tag expenses with “Paid by” so their spending is measured separately — all inside the
-            same shared RocketLedger account.
+            and tag expenses with “Paid by” so their spending is measured separately — all inside
+            the same shared RocketLedger account.
           </p>
         </div>
       ) : (
@@ -123,9 +123,7 @@ export function HouseholdBudgetTab({
               </div>
 
               <div className="mt-2 flex items-baseline justify-between text-sm">
-                <span className="tabular-nums font-semibold text-foreground">
-                  {money(m.spent)}
-                </span>
+                <span className="tabular-nums font-semibold text-foreground">{money(m.spent)}</span>
                 <span className="tabular-nums text-xs text-muted-foreground">
                   {m.hasBudget ? `of ${money(m.budgeted)}` : "no envelope set"}
                 </span>
@@ -161,8 +159,8 @@ export function HouseholdBudgetTab({
           <Info className="mt-0.5 h-4 w-4 shrink-0 text-warning" />
           <span>
             {needing.map((m) => m.name).join(", ")} {needing.length === 1 ? "has" : "have"} spending
-            this month but no envelope yet. Open their budget and set limits so overspending shows up
-            early.
+            this month but no envelope yet. Open their budget and set limits so overspending shows
+            up early.
           </span>
         </div>
       )}

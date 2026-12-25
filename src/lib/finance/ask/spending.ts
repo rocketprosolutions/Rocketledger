@@ -137,18 +137,16 @@ export function answerTopSpending(state: FinanceState, period: Period): AskAnswe
   };
 }
 
-export function answerCategorySpend(
-  state: FinanceState,
-  period: Period,
-  name: string,
-): AskAnswer {
+export function answerCategorySpend(state: FinanceState, period: Period, name: string): AskAnswer {
   const cat = state.categories.find((c) => c.name === name);
   const rows = expensesIn(state, period).filter((e) => e.categoryId === cat?.id);
   const total = rows.reduce((s, e) => s + e.amount, 0);
   const avg = Math.round(total / Math.max(1, period.months));
-  const budgetLine = state.budgets.find(
-    (b) => b.year === period.year && b.month === period.month && (b.memberId ?? null) === null,
-  )?.lines.find((l) => l.categoryId === cat?.id);
+  const budgetLine = state.budgets
+    .find(
+      (b) => b.year === period.year && b.month === period.month && (b.memberId ?? null) === null,
+    )
+    ?.lines.find((l) => l.categoryId === cat?.id);
   const over = budgetLine ? total > budgetLine.amount : false;
   return {
     title: `${name}: ${money(total)} in ${period.label}`,

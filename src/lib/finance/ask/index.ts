@@ -38,12 +38,12 @@ export function askMoney(question: string, state: FinanceState): AskAnswer {
   if (/\b(household|family|per ?member|by member|who spent)\b/.test(q))
     return answerHousehold(state);
 
-  if (/\b(kid|kids|child|children|chore|chores|allowance)\b/.test(q))
-    return answerAllowance(state);
+  if (/\b(kid|kids|child|children|chore|chores|allowance)\b/.test(q)) return answerAllowance(state);
 
   if (/\b(compare|vs last month|versus last month)\b/.test(q)) return answerComparison(state);
 
-  if (/\b(budget|over budget|envelope|left to spend|remaining)\b/.test(q)) return answerBudget(state);
+  if (/\b(budget|over budget|envelope|left to spend|remaining)\b/.test(q))
+    return answerBudget(state);
 
   if (/\b(bill|bills|due|overdue)\b/.test(q)) return answerBills(state);
 
@@ -64,8 +64,7 @@ export function askMoney(question: string, state: FinanceState): AskAnswer {
   if (category && /\b(spend|spent|spending|expenses?|cost|paid|charge)\b/.test(q))
     return answerCategorySpend(state, period, category.name);
 
-  if (/\b(spend|spent|spending|expenses?|cost)\b/.test(q))
-    return answerTotalSpend(state, period);
+  if (/\b(spend|spent|spending|expenses?|cost)\b/.test(q)) return answerTotalSpend(state, period);
 
   if (category) return answerCategorySpend(state, period, category.name);
 

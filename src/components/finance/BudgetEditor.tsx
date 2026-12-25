@@ -38,7 +38,7 @@ export function BudgetEditor({
   method: BudgetMethod;
   setMethod: (m: BudgetMethod) => void;
   memberId: ID | null;
-  memberName?: string;
+  memberName?: string | undefined;
   onClose: () => void;
 }) {
   const { state, upsertBudget, setState } = useFinance();
