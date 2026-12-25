@@ -4,14 +4,14 @@ import { lastConfirmedBalance } from "./ledger";
 
 /**
  * The single "cash on hand" figure the dashboard, forecast, and cash-runway
- * cards all share. It prefers the official ledger's confirmed running balance
- * (the "true" cash position that only moves as the user confirms each
- * transaction) and falls back to the raw sum of liquid account balances when
- * the ledger has no confirmed entries yet. Sourcing every cash-based figure
- * from here keeps the dashboard numbers consistent and linked.
+ * cards all share. It prefers the official ledger's running balance (the "true"
+ * cash position, which moves as money actually moves — paid bills, received
+ * income, recorded expenses) and falls back to the raw sum of liquid account
+ * balances when the ledger has nothing settled yet. Sourcing every cash-based
+ * figure from here keeps the dashboard numbers consistent and linked.
  */
 export function dashboardCash(state: FinanceState): number {
   const ledgerBalance = lastConfirmedBalance(state);
-  const hasConfirmed = (state.confirmedLedgerIds ?? []).length > 0 || state.accounts.length > 0;
-  return hasConfirmed && ledgerBalance !== 0 ? ledgerBalance : availableCash(state);
+  const hasLedger = state.accounts.length > 0;
+  return hasLedger && ledgerBalance !== 0 ? ledgerBalance : availableCash(state);
 }

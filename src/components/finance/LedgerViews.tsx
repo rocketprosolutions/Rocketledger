@@ -78,11 +78,15 @@ export const TYPE_BADGE: Record<LedgerType, string> = {
 
 /** Sort entries by a field. Running balances were already computed in
  *  chronological order, so they remain correct after reordering. Opening
- *  balances always stay pinned to the very top, and confirmed transactions
- *  group above unconfirmed ones — each group then ordered by the active sort. */
+ *  balances always stay pinned to the very top, and rows whose money has
+ *  actually moved group above still-pending ones — each group then ordered by
+ *  the active sort. Grouping by "money moved" (not the confirm checkbox) keeps
+ *  the display-order running balance monotonic: the settled block advances it,
+ *  the pending block carries it forward. */
 export function sortEntries(entries: LedgerEntry[], field: SortField, dir: SortDir): LedgerEntry[] {
   const sign = dir === "asc" ? 1 : -1;
-  const tier = (e: LedgerEntry) => (e.type === "opening" ? 0 : e.confirmed ? 1 : 2);
+  const tier = (e: LedgerEntry) =>
+    e.type === "opening" ? 0 : (e.counts ?? e.settled !== false) ? 1 : 2;
   return [...entries].sort((a, b) => {
     if (tier(a) !== tier(b)) return tier(a) - tier(b);
     let cmp = 0;

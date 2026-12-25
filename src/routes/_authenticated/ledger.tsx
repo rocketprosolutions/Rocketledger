@@ -34,6 +34,7 @@ import {
   filterLedger,
   ledgerSummary,
   ledgerTypeLabel,
+  projectedDelta,
   type LedgerType,
   type LedgerEntry,
 } from "@/lib/finance/ledger";
@@ -206,10 +207,22 @@ function LedgerPage() {
     if (to) filters.to = to;
     return filterLedger(quickFiltered, filters);
   }, [quickFiltered, account, types, confirmFilter, search, from, to]);
-  const sorted = useMemo(
-    () => withDisplayBalance(sortEntries(filtered, sortField, sortDir)),
-    [filtered, sortField, sortDir],
-  );
+  // Seed the display-order running balance with the totals of every row the
+  // filters hide, so a filtered view still starts from the real balance instead
+  // of restarting at $0 (which is what made the column look broken whenever a
+  // date range, type, or account filter was applied).
+  const sorted = useMemo(() => {
+    const visible = sortEntries(filtered, sortField, sortDir);
+    const visibleIds = new Set(visible.map((e) => e.id));
+    let settled = 0;
+    let projected = 0;
+    for (const e of allEntries) {
+      if (visibleIds.has(e.id)) continue;
+      if (e.counts ?? e.settled !== false) settled += e.delta;
+      projected += projectedDelta(e);
+    }
+    return withDisplayBalance(visible, { settled, projected });
+  }, [filtered, allEntries, sortField, sortDir]);
   const summary = useMemo(() => ledgerSummary(filtered), [filtered]);
   const { runningBalance, projectedBalance } = useLedgerBalances(allEntries);
 

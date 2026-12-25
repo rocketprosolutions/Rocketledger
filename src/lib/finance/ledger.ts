@@ -37,11 +37,12 @@ export interface LedgerEntry {
   amount: number; // absolute magnitude (always >= 0)
   refId: string; // id of the source record
   runningBalance: number | null; // per-account running balance (filled when replayed)
-  netRunningBalance?: number | null; // cumulative net balance across all confirmed entries
-  projectedBalance?: number | null; // cumulative balance including ALL entries (confirmed + unconfirmed) — forward-looking
+  netRunningBalance?: number | null; // cumulative net balance across every row whose money has actually moved
+  projectedBalance?: number | null; // cumulative balance including ALL entries (settled + pending) — forward-looking
   actualBalance?: number | null; // the real account currentBalance (for reconciliation diff)
   settled?: boolean; // false for scheduled (unpaid) bills / expected income — shown but not counted in balances/totals
-  confirmed?: boolean; // true when the user has confirmed this row (only confirmed rows move the running balance)
+  confirmed?: boolean; // true when the user ticked this row's confirm checkbox (a bookkeeping marker)
+  counts?: boolean; // true when this row moves the running balance (opening, adjustment, or settled money)
   displayBalance?: number | null; // running balance accumulated in DISPLAY order (top-to-bottom of the sorted table)
   displayProjectedBalance?: number | null; // projected balance accumulated in DISPLAY order (includes all entries as if settled)
 }
@@ -318,11 +319,11 @@ export function buildLedger(state: FinanceState): LedgerEntry[] {
   return entries;
 }
 
-/** Intended delta for an entry as if it were confirmed and settled — used for
- *  the forward-looking projected balance. Scheduled entries (expected income,
+/** Intended delta for an entry as if it were settled — used for the
+ *  forward-looking projected balance. Scheduled entries (expected income,
  *  unpaid bills) carry `delta: 0` in the ledger; their intended effect is
  *  ±amount based on type. */
-function projectedDelta(e: LedgerEntry): number {
+export function projectedDelta(e: LedgerEntry): number {
   if (e.delta !== 0) return e.delta;
   if (e.type === "income") return e.amount;
   if (e.type === "bill") return -e.amount;
@@ -330,21 +331,45 @@ function projectedDelta(e: LedgerEntry): number {
 }
 
 /**
+ * Does this row move the running balance?
+ *
+ * A row counts when the money has actually moved: opening balances and balance
+ * adjustments always count (they seed/correct a real balance), and every other
+ * row counts unless it is still scheduled (an unpaid bill or expected income,
+ * `settled === false`).
+ *
+ * This deliberately does NOT depend on the `confirmedLedgerIds` list. That list
+ * holds derived ledger ids, so it silently loses entries whenever a source
+ * record is recreated with a new id (a regenerated recurring bill, a re-imported
+ * income). Keying the balance off the record's own paid/received state instead
+ * means the running balance can never freeze at the opening balance — which is
+ * exactly what happened when every stored confirmation id went stale.
+ *
+ * The confirm checkbox still works: confirming a bill/income marks it paid or
+ * received (so it settles and moves the balance), and unconfirming reverses
+ * that (so the balance reverts).
+ */
+export function countsTowardBalance(e: LedgerEntry): boolean {
+  if (e.type === "opening" || e.type === "adjustment") return true;
+  return e.settled !== false;
+}
+
+/**
  * Replay the ledger to compute running balances.
  *
  * Per-account balance: seeded by each account's opening balance, then adjusted
- * by confirmed entries on that account.
+ * by every settled entry on that account.
  *
- * Net running balance: starts at 0 and only grows as the user CONFIRMS each
- * row. Unconfirmed rows are visible but do not move the balance, so the user
- * must mark each transaction as entered/confirmed before it adjusts the
- * running balance. Opening-balance rows are auto-confirmed (they seed a real
- * balance). Scheduled (unsettled) rows are excluded from the balance entirely.
+ * Net running balance: starts at 0 and grows as money actually moves — opening
+ * balances, balance adjustments, and every settled transaction (paid bills,
+ * received income, recorded expenses, transfers, debt/savings/tax payments,
+ * refunds). Pending rows (unpaid bills, expected income) are visible but do not
+ * move it.
  *
  * Projected balance: a forward-looking total that includes EVERY entry
- * (confirmed + unconfirmed) as if all were settled — so the user can preview
- * what their balance WILL be once pending transactions clear. Expected income
- * adds its net; unpaid bills subtract their amount.
+ * (settled + pending) as if all were settled — so the user can preview what
+ * their balance WILL be once pending transactions clear. Expected income adds
+ * its net; unpaid bills subtract their amount.
  *
  * Entries with no accountId (debt/tax payments debiting the default checking
  * account) are attributed to the first active checking account if one exists.
@@ -363,25 +388,19 @@ export function withRunningBalances(state: FinanceState, entries: LedgerEntry[])
       accId = defaultChecking?.id ?? null;
     }
     const confirmed = isConfirmed(e.id);
+    const counts = countsTowardBalance(e);
     // Per-account running balance
     let perAcct: number | null = null;
     if (accId) {
       const prev = balances.get(accId) ?? 0;
-      const next =
-        e.type === "opening" ? e.delta : !confirmed || e.settled === false ? prev : prev + e.delta;
+      const next = counts ? prev + e.delta : prev;
       balances.set(accId, next);
       perAcct = next;
     }
-    // Net running balance: only confirmed + settled entries move it.
-    if (confirmed && e.type !== "adjustment" && e.type !== "opening" && e.settled !== false) {
-      net += e.delta;
-    } else if (confirmed && e.type === "opening") {
-      net += e.delta;
-    }
-    // Projected balance: ALL entries as if confirmed (forward-looking).
-    if (e.type !== "adjustment") {
-      projected += projectedDelta(e);
-    }
+    // Net running balance: every row whose money has moved moves it.
+    if (counts) net += e.delta;
+    // Projected balance: ALL entries as if settled (forward-looking).
+    projected += projectedDelta(e);
     // Actual balance: the real currentBalance of the linked account, for
     // reconciliation comparison against the computed running balance.
     const actual = accId
@@ -390,6 +409,7 @@ export function withRunningBalances(state: FinanceState, entries: LedgerEntry[])
     return {
       ...e,
       confirmed,
+      counts,
       runningBalance: perAcct,
       netRunningBalance: net,
       projectedBalance: projected,
@@ -401,9 +421,10 @@ export function withRunningBalances(state: FinanceState, entries: LedgerEntry[])
 }
 
 /**
- * The last confirmed net running balance across the full ledger (not filtered).
- * This is the "true" available cash according to the ledger — the figure the
- * dashboard's Available Cash card should show.
+ * The last net running balance across the full ledger (not filtered) — the
+ * balance after every row whose money has actually moved. This is the "true"
+ * available cash according to the ledger — the figure the dashboard's
+ * Available Cash card should show.
  */
 export function lastConfirmedBalance(state: FinanceState): number {
   const entries = withRunningBalances(state, buildLedger(state));
@@ -414,47 +435,41 @@ export function lastConfirmedBalance(state: FinanceState): number {
   return 0;
 }
 
+/** Opening balance carried into a filtered view. When the ledger is filtered
+ *  (by date range, type, account, or confirmation) the rows that seeded the
+ *  balance may not be visible, so the column would otherwise restart at $0.
+ *  These baselines are the totals of every row NOT in the visible set, so the
+ *  visible column still starts from the real balance and ends on the true
+ *  total. */
+export interface DisplayBalanceBaseline {
+  settled: number;
+  projected: number;
+}
+
+export const ZERO_BASELINE: DisplayBalanceBaseline = { settled: 0, projected: 0 };
+
 /**
  * Compute a running balance in DISPLAY order (the order the sorted table is
  * rendered in). `netRunningBalance` is accumulated chronologically, but the
- * table sorts confirmed rows above unconfirmed ones — so a confirmed
- * transaction dated LATER can appear above an unconfirmed one dated
- * EARLIER, and the chronological balance would jump backwards down the
- * column. `displayBalance` re-accumulates in the exact visible order so
- * the Running Balance column reads top-to-bottom as the user expects.
+ * table groups settled rows above pending ones — so a settled transaction
+ * dated LATER can appear above a pending one dated EARLIER, and the
+ * chronological balance would jump backwards down the column. `displayBalance`
+ * re-accumulates in the exact visible order so the Running Balance column reads
+ * top-to-bottom as the user expects.
  *
- * Only confirmed + settled entries (and opening balances) move the balance,
- * matching the logic in `withRunningBalances`. Unconfirmed/scheduled rows
- * carry the previous balance forward unchanged (displayed as the same value
- * so the user can see what the balance WILL be once pending rows clear).
+ * Rows whose money has moved (`counts`) advance the balance; pending rows carry
+ * the previous balance forward unchanged, so the user can see what the balance
+ * WILL be once they clear.
  */
-export function withDisplayBalance(entries: LedgerEntry[]): LedgerEntry[] {
-  let bal = 0;
-  let proj = 0;
-  let started = false;
+export function withDisplayBalance(
+  entries: LedgerEntry[],
+  baseline: DisplayBalanceBaseline = ZERO_BASELINE,
+): LedgerEntry[] {
+  let bal = baseline.settled;
+  let proj = baseline.projected;
   return entries.map((e) => {
-    if (!started && e.type === "opening") {
-      bal = e.delta;
-      proj = e.delta;
-      started = true;
-      return { ...e, displayBalance: bal, displayProjectedBalance: proj };
-    }
-    // Running balance: only confirmed + settled entries (and openings) move it.
-    if (e.confirmed && e.type !== "adjustment" && e.settled !== false) {
-      bal += e.delta;
-    }
-    // Projected balance: ALL entries as if confirmed (forward-looking), so
-    // expected income adds +amount, unpaid bills subtract -amount, etc.
-    // Match the logic in `projectedDelta` but in display order.
-    if (e.type !== "adjustment") {
-      if (e.delta !== 0) {
-        proj += e.delta;
-      } else if (e.type === "income") {
-        proj += e.amount;
-      } else if (e.type === "bill") {
-        proj -= e.amount;
-      }
-    }
+    if (e.counts ?? e.settled !== false) bal += e.delta;
+    proj += projectedDelta(e);
     return { ...e, displayBalance: bal, displayProjectedBalance: proj };
   });
 }
@@ -478,11 +493,10 @@ export function ledgerSummary(entries: LedgerEntry[]): LedgerSummary {
     // both legs would inflate inflow AND outflow without changing net worth.
     if (e.type === "transfer-in" || e.type === "transfer-out") continue;
     // Scheduled (unsettled) bills / expected income are not yet real cashflow.
+    // Every settled row counts, matching the running balance — otherwise Net
+    // Movement would disagree with the balance card whenever a row is settled
+    // but its confirm checkbox was never ticked.
     if (e.settled === false) continue;
-    // Only confirmed rows move the running balance, so the flow totals must
-    // match that same set — otherwise Net Movement disagrees with the
-    // Confirmed Balance card whenever unconfirmed rows exist.
-    if (e.confirmed === false) continue;
     if (e.delta > 0) totalIn += e.delta;
     else if (e.delta < 0) totalOut += -e.delta;
     counted++;

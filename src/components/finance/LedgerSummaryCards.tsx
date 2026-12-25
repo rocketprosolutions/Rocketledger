@@ -38,26 +38,30 @@ export function LedgerSummarySection({
   total: number;
 }) {
   const { runningBalance, projectedBalance } = useLedgerBalances(allEntries);
+  // Rows whose money has actually moved — the set that drives the running
+  // balance. Counted from the entries themselves (not the confirm checkbox),
+  // so the figure stays honest even if a confirmation id went stale.
+  const settledCount = useMemo(() => allEntries.filter((e) => e.counts).length, [allEntries]);
   return (
     <>
       <div className="mb-4 rounded-lg border border-info/20 bg-info/5 px-3 py-2.5 sm:px-4 sm:py-3">
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-muted-foreground sm:gap-x-6 sm:text-xs">
           <span className="font-medium text-foreground">Ledger balances:</span>
           <span>
-            <span className="font-medium text-foreground">Running</span> — confirmed only
+            <span className="font-medium text-foreground">Running</span> — money that has moved
           </span>
           <span>
-            <span className="font-medium text-foreground">Projected</span> — all pending
+            <span className="font-medium text-foreground">Projected</span> — includes pending
           </span>
         </div>
       </div>
       <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-3 lg:grid-cols-5">
         <StatCard
-          label="Confirmed Balance"
+          label="Running Balance"
           value={money(runningBalance)}
           tone={runningBalance >= 0 ? "positive" : "negative"}
           icon={<BookOpen className="h-5 w-5" />}
-          sub={`${confirmedCount} of ${total} confirmed`}
+          sub={`${settledCount} of ${total} settled · ${confirmedCount} confirmed`}
         />
         <StatCard
           label="Projected Balance"

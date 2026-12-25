@@ -75,7 +75,9 @@ export function GroupedView({
                           ? "bg-primary/5 ring-1 ring-inset ring-primary/30"
                           : e.confirmed
                             ? "bg-primary/15 shadow-[0_0_0_2px_var(--color-success),0_0_12px_-1px_var(--color-success)]"
-                            : "bg-muted/40"
+                            : e.settled === false
+                              ? "bg-muted/40"
+                              : ""
                     }`}
                   >
                     <LedgerShared.SelectCheckbox

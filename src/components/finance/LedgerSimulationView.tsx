@@ -34,6 +34,9 @@ import { money, shortDate, todayISO } from "@/lib/finance/money";
 import {
   buildLedger,
   withRunningBalances,
+  withDisplayBalance,
+  countsTowardBalance,
+  projectedDelta,
   ledgerTypeLabel,
   type LedgerEntry,
 } from "@/lib/finance/ledger";
@@ -109,61 +112,61 @@ function applySimDates(state: FinanceState, simDates: Map<string, string>): Fina
  *  effects the official ledger uses, then rebuild the ledger from that
  *  state so the simulation stays perfectly in sync with the real ledger.
  *  Date overrides are applied first so the rebuild reflects the user's
- *  edits. */
+ *  edits.
+ *
+ *  A row's SETTLEMENT — not the stored confirmation id list — is what moves
+ *  the running balance (see `countsTowardBalance`), so each row's real
+ *  settled state is compared against the checkbox: ticked-but-unsettled rows
+ *  get confirmed (bill paid / income received) and unticked-but-settled rows
+ *  get unconfirmed, which reverts them. */
 function buildSimEntries(
   state: FinanceState,
   simConfirmed: Set<string>,
   simDates: Map<string, string>,
+  realEntries: LedgerEntry[],
 ): LedgerEntry[] {
   let simState: FinanceState = { ...state, confirmedLedgerIds: [...simConfirmed] };
   simState = applySimDates(simState, simDates);
 
-  const realConfirmed = new Set(state.confirmedLedgerIds ?? []);
-  for (const id of simConfirmed) {
-    if (!realConfirmed.has(id)) simState = applyConfirm(simState, id);
-  }
-  for (const id of realConfirmed) {
-    if (!simConfirmed.has(id)) simState = applyUnconfirm(simState, id);
+  for (const e of realEntries) {
+    const want = e.id.startsWith("opening-") || simConfirmed.has(e.id);
+    const settled = e.settled !== false;
+    if (want && !settled) simState = applyConfirm(simState, e.id);
+    else if (!want && settled) simState = applyUnconfirm(simState, e.id);
   }
 
   return withRunningBalances(simState, buildLedger(simState));
 }
 
-/** Sort exactly like the official ledger: opening balances first, then
- *  confirmed transactions, then unconfirmed — each tier ordered by date.
- *  This mirrors `sortEntries` in LedgerViews so the simulation displays in
- *  the same order the user sees in the real ledger. */
-function chronological(entries: LedgerEntry[], simConfirmed: Set<string>): LedgerEntry[] {
-  const rank = (e: LedgerEntry) => {
-    if (e.type === "opening") return 0;
-    if (e.id.startsWith("opening-") || simConfirmed.has(e.id)) return 1;
-    return 2;
-  };
+/** Sort exactly like the official ledger table: opening balances first, then
+ *  rows whose money has moved (settled), then pending rows — each tier
+ *  ordered by date. Mirrors `sortEntries` in LedgerViews so the simulation
+ *  displays in the same order the user sees in the real ledger. */
+function displayOrder(entries: LedgerEntry[]): LedgerEntry[] {
+  const tier = (e: LedgerEntry) => (e.type === "opening" ? 0 : countsTowardBalance(e) ? 1 : 2);
   return [...entries].sort((a, b) => {
-    const ra = rank(a);
-    const rb = rank(b);
-    if (ra !== rb) return ra - rb;
+    const ta = tier(a);
+    const tb = tier(b);
+    if (ta !== tb) return ta - tb;
     return a.date.localeCompare(b.date) || a.id.localeCompare(b.id);
   });
 }
 
-/** Recompute the simulated rows with per-row running + projected balances.
- *  The entries already carry correct deltas (from the real buildLedger +
- *  withRunningBalances pipeline), so we just replay chronologically. */
+/** Recompute the simulated rows with per-row running + projected balances,
+ *  accumulated in the exact order the table renders (top-to-bottom).
+ *
+ *  The running balance advances for every row whose money has actually moved
+ *  — the same rule the real ledger uses (`countsTowardBalance`). Ticking a row
+ *  in the sim marks the bill paid / income received, which is what settles it,
+ *  so the column still responds to the checkboxes. */
 function computeSimRows(entries: LedgerEntry[], simConfirmed: Set<string>): SimRow[] {
   const rows: SimRow[] = [];
   let net = 0;
   let projected = 0;
-  for (const e of chronological(entries, simConfirmed)) {
+  for (const e of displayOrder(entries)) {
     const confirmed = e.id.startsWith("opening-") || simConfirmed.has(e.id);
-    if (confirmed && e.type === "opening") {
-      net += e.delta;
-    } else if (confirmed && e.type !== "adjustment" && e.settled !== false) {
-      net += e.delta;
-    }
-    if (e.type !== "adjustment") {
-      projected += e.projectedBalance !== null && e.projectedBalance !== undefined ? 0 : 0;
-    }
+    if (countsTowardBalance(e)) net += e.delta;
+    projected += projectedDelta(e);
     rows.push({
       entry: e,
       simConfirmed: confirmed,
@@ -181,7 +184,8 @@ function flowTotals(rows: SimRow[]) {
     const e = r.entry;
     if (e.type === "opening" || e.type === "adjustment") continue;
     if (e.type === "transfer-in" || e.type === "transfer-out") continue;
-    if (!r.simConfirmed) continue;
+    // Every settled row counts, matching the running balance — otherwise the
+    // simulated net movement would read $0 whenever nothing was ticked.
     if (e.settled === false) continue;
     if (e.delta > 0) totalIn += e.delta;
     else if (e.delta < 0) totalOut += -e.delta;
@@ -212,15 +216,35 @@ export function LedgerSimulationView({
     return m;
   }, [realEntries]);
 
-  // Seed the simulated confirmed set from the real confirmed state.
+  // Which rows have actually settled in the REAL ledger — the baseline the
+  // simulation's checkboxes are compared against.
+  const realConfirmed = useMemo(
+    () => new Set(realEntries.filter((e) => e.settled !== false).map((e) => e.id)),
+    [realEntries],
+  );
+
+  // The real ledger's running balance per entry, replayed in the same display
+  // order the simulation table uses, so the "Actual" column is a true
+  // side-by-side comparison.
+  const realDisplayById = useMemo(() => {
+    const m = new Map<string, number>();
+    for (const e of withDisplayBalance(displayOrder(realEntries))) {
+      if (e.displayBalance !== null && e.displayBalance !== undefined) {
+        m.set(e.id, e.displayBalance);
+      }
+    }
+    return m;
+  }, [realEntries]);
+
+  // Seed the simulated confirmed set from the REAL ledger's settled rows, so
+  // the simulation opens as an exact mirror of the live ledger.
   const initialConfirmed = useMemo(
     () =>
       new Set(
-        (state.confirmedLedgerIds ?? []).filter(
-          (id) => id.startsWith("opening-") || realEntries.some((e) => e.id === id),
-        ),
+        realEntries
+          .filter((e) => e.id.startsWith("opening-") || e.settled !== false)
+          .map((e) => e.id),
       ),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
     [realEntries],
   );
   const [simConfirmed, setSimConfirmed] = useState<Set<string>>(initialConfirmed);
@@ -258,28 +282,16 @@ export function LedgerSimulationView({
   }, [simConfirmed, simDates]);
 
   const simEntries = useMemo(
-    () => buildSimEntries(state, simConfirmed, simDates),
-    [state, simConfirmed, simDates],
+    () => buildSimEntries(state, simConfirmed, simDates, realEntries),
+    [state, simConfirmed, simDates, realEntries],
   );
   const rows = useMemo(() => computeSimRows(simEntries, simConfirmed), [simEntries, simConfirmed]);
   const flows = useMemo(() => flowTotals(rows), [rows]);
 
-  // The simulated running balance is the last row's running balance (already
-  // computed by withRunningBalances on the simulated state).
-  const simBalance = useMemo(() => {
-    for (let i = simEntries.length - 1; i >= 0; i--) {
-      const nb = simEntries[i]?.netRunningBalance;
-      if (nb !== null && nb !== undefined) return nb;
-    }
-    return 0;
-  }, [simEntries]);
-  const simProjected = useMemo(() => {
-    for (let i = simEntries.length - 1; i >= 0; i--) {
-      const pb = simEntries[i]?.projectedBalance;
-      if (pb !== null && pb !== undefined) return pb;
-    }
-    return 0;
-  }, [simEntries]);
+  // The simulated running balance is the last row's displayed balance, so the
+  // card and the "Sim. Balance" column can never disagree.
+  const simBalance = rows.length ? (rows[rows.length - 1]?.simRunning ?? 0) : 0;
+  const simProjected = rows.length ? (rows[rows.length - 1]?.simProjected ?? 0) : 0;
   const delta = simBalance - actualConfirmedBalance;
 
   // The simulation is a SANDBOX — toggling rows only mutates the local
@@ -312,15 +324,16 @@ export function LedgerSimulationView({
     );
   const reset = () => {
     // Rebuild the simulated confirmed set directly from the CURRENT live
-    // ledger (not the stale `initialConfirmed` snapshot) and clear all date
+    // ledger's settled rows (not a stale snapshot) and clear all date
     // overrides + the persisted sim state, so the sim mirrors the real
     // ledger exactly.
-    const liveConfirmed = new Set(
-      (state.confirmedLedgerIds ?? []).filter(
-        (id) => id.startsWith("opening-") || realEntries.some((e) => e.id === id),
+    setSimConfirmed(
+      new Set(
+        realEntries
+          .filter((e) => e.id.startsWith("opening-") || e.settled !== false)
+          .map((e) => e.id),
       ),
     );
-    setSimConfirmed(liveConfirmed);
     setSimDates(new Map());
     try {
       localStorage.removeItem(SIM_KEY);
@@ -337,9 +350,7 @@ export function LedgerSimulationView({
     );
   };
 
-  const pendingCount = simEntries.filter(
-    (e) => !e.id.startsWith("opening-") && !e.confirmed,
-  ).length;
+  const pendingCount = simEntries.filter((e) => e.settled === false).length;
   const editedDateCount = simDates.size;
 
   return (
@@ -454,25 +465,35 @@ export function LedgerSimulationView({
           <tbody>
             {rows.map((r) => {
               const e = r.entry;
-              const changed = r.simConfirmed !== !!e.confirmed;
+              // Only bills and income have a settlement the user controls, so
+              // only those rows are toggleable in the sandbox.
+              const canToggle = e.type === "income" || e.type === "bill";
+              const changed =
+                !e.id.startsWith("opening-") && r.simConfirmed !== realConfirmed.has(e.id);
               const isDateEdited = simDates.has(e.id);
               const canEditDate = e.type !== "opening" && e.type !== "adjustment";
+              const actualBal = realDisplayById.get(e.id);
               return (
                 <tr
                   key={e.id}
-                  onClick={() => toggle(e.id)}
-                  className={`cursor-pointer border-b border-border/60 last:border-0 transition-colors ${
-                    r.simConfirmed ? "bg-primary/5" : "bg-muted/40"
-                  } ${changed ? "ring-1 ring-inset ring-warning/40" : ""}`}
+                  onClick={() => canToggle && toggle(e.id)}
+                  className={`border-b border-border/60 last:border-0 transition-colors ${
+                    canToggle ? "cursor-pointer" : ""
+                  } ${r.simConfirmed ? "bg-primary/5" : "bg-muted/40"} ${
+                    changed ? "ring-1 ring-inset ring-warning/40" : ""
+                  }`}
                 >
                   <td className="px-2 py-2">
                     <input
                       type="checkbox"
                       checked={r.simConfirmed}
+                      disabled={!canToggle}
                       onChange={() => toggle(e.id)}
                       onClick={(ev) => ev.stopPropagation()}
                       aria-label={`Simulate confirm ${e.description}`}
-                      className="h-4 w-4 cursor-pointer rounded border-border accent-primary"
+                      className={`h-4 w-4 rounded border-border accent-primary ${
+                        canToggle ? "cursor-pointer" : "cursor-not-allowed opacity-50"
+                      }`}
                     />
                   </td>
                   <td className="whitespace-nowrap px-2 py-2">
@@ -500,12 +521,16 @@ export function LedgerSimulationView({
                   </td>
                   <td className="px-2 py-2 font-medium text-foreground">{e.description}</td>
                   <td className="whitespace-nowrap px-2 py-2 text-right tabular-nums text-success">
-                    {e.delta > 0 ? money(e.delta) : ""}
+                    {e.delta > 0
+                      ? money(e.delta)
+                      : e.settled === false && e.type === "income"
+                        ? money(e.amount)
+                        : ""}
                   </td>
                   <td className="whitespace-nowrap px-2 py-2 text-right tabular-nums text-destructive">
                     {e.delta < 0
                       ? money(-e.delta)
-                      : !r.simConfirmed && e.settled === false
+                      : e.settled === false && e.type !== "income"
                         ? money(e.amount)
                         : ""}
                   </td>
@@ -513,9 +538,7 @@ export function LedgerSimulationView({
                     {money(r.simRunning)}
                   </td>
                   <td className="whitespace-nowrap px-2 py-2 text-right tabular-nums text-muted-foreground">
-                    {e.netRunningBalance !== null && e.netRunningBalance !== undefined
-                      ? money(e.netRunningBalance)
-                      : "—"}
+                    {actualBal !== undefined ? money(actualBal) : "—"}
                   </td>
                 </tr>
               );
