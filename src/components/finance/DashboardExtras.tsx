@@ -35,14 +35,14 @@ export function DashboardExtras() {
         <div className="mt-4 flex flex-wrap items-center gap-2 rounded-xl border border-primary/25 bg-primary/5 px-4 py-3">
           <Sparkles className="h-4 w-4 shrink-0 text-primary" />
           <div className="min-w-0 flex-1">
-            <div className="text-sm font-medium text-foreground">Can I afford it?</div>
+            <div className="text-sm font-medium text-foreground">Can I Afford It?</div>
             <div className="text-xs text-muted-foreground">
               Simulate a purchase against your real bills, income, and reserve — nothing is saved
               unless you choose to.
             </div>
           </div>
           <Button size="sm" onClick={() => setAffordOpen(true)}>
-            Run simulation
+            Can I Afford It?
           </Button>
         </div>
       )}
