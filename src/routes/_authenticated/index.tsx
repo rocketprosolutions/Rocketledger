@@ -13,17 +13,11 @@ import {
   Calendar as CalIcon,
   AlertCircle,
   CheckCircle2,
-  Hourglass,
   SlidersHorizontal,
-  LayoutDashboard,
-  Eye,
-  EyeOff,
-  ChevronUp,
-  ChevronDown,
-  RotateCcw,
 } from "lucide-react";
 import { useFinance } from "@/lib/finance/store";
-import { money, moneyShort, shortDate, daysBetween, todayISO } from "@/lib/finance/money";
+import { money, shortDate, daysBetween, todayISO } from "@/lib/finance/money";
+import { DashboardSpendingCard } from "@/components/finance/DashboardSpendingCard";
 import {
   availableCash,
   monthIncome,
@@ -39,7 +33,6 @@ import {
   emergencyFundCoverage,
   essentialMonthlyExpenses,
   currentYearMonth,
-  expensesByCategory,
   lowestProjectedCash,
   getBudget,
   budgetTotal,
@@ -53,7 +46,6 @@ import {
   setCardVisible,
   moveCard,
   resetDashboardCards,
-  CARD_LABELS,
   type DashboardCardId,
 } from "@/lib/finance/dashboard-config";
 import { AppLayout } from "@/components/finance/AppLayout";
@@ -69,12 +61,7 @@ import {
   DebtToIncomeCard,
   CashRunwayCard,
 } from "@/components/finance/DashboardCards";
-import {
-  IncomeExpenseBar,
-  CategoryDonut,
-  CashFlowArea,
-  useLastNMonths,
-} from "@/components/finance/charts";
+import { IncomeExpenseBar, CashFlowArea, useLastNMonths } from "@/components/finance/charts";
 import {
   QuickAddIncome,
   QuickAddExpense,
@@ -140,15 +127,6 @@ function DashboardPage() {
   const periodIncome = ieData.reduce((s, d) => s + d.income, 0);
   const periodExpenses = ieData.reduce((s, d) => s + d.expenses, 0);
   const periodNet = periodIncome - periodExpenses;
-
-  const catData = useMemo(() => {
-    return expensesByCategory(state, year, month)
-      .slice(0, 6)
-      .map((c) => {
-        const cat = state.categories.find((x) => x.id === c.categoryId);
-        return { name: cat?.name || "Other", value: c.amount, color: cat?.color || "#94a3b8" };
-      });
-  }, [state, year, month]);
 
   const forecastData = useDashboardForecast(state);
 
@@ -431,22 +409,7 @@ function DashboardPage() {
               </div>
             </SectionCard>
           )}
-          {cardVisible("spendingByCategory") && (
-            <SectionCard
-              title={
-                <Link to="/expenses" className="hover:text-primary transition-colors">
-                  Spending by Category
-                </Link>
-              }
-              action={<Badge variant="secondary">This month</Badge>}
-            >
-              {catData.length ? (
-                <CategoryDonut data={catData} />
-              ) : (
-                <EmptyMini text="No spending yet this month" />
-              )}
-            </SectionCard>
-          )}
+          {cardVisible("spendingByCategory") && <DashboardSpendingCard />}
         </div>
 
         {/* Health + budget + upcoming */}
@@ -707,5 +670,3 @@ function EmptyMini({ text }: { text: string }) {
     </div>
   );
 }
-
-void moneyShort;

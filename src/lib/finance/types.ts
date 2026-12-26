@@ -366,6 +366,9 @@ export interface FinanceState {
 
 export interface DashboardPrefs {
   period?: string; // DashboardPeriod value
+  // Custom reporting range (ISO dates) — only used when period === "custom".
+  customFrom?: string;
+  customTo?: string;
   accountId?: string | null; // null / "all" = every account
   forecastDays?: number; // 7 | 14 | 30 | 60 | 90
   // Dashboard-wide minimum cash reserve override (cents). When omitted the

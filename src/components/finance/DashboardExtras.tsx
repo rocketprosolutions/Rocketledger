@@ -14,6 +14,7 @@ import { UpcomingObligationsWidget } from "./UpcomingObligationsWidget";
 import { FavoritesShelf } from "./FavoritesShelf";
 import { SetupWizard } from "./SetupWizard";
 import { DashboardCommandCenter } from "./DashboardCommandCenter";
+import { DashboardPeriodBar } from "./DashboardPeriodBar";
 import { DashboardForecastWidget } from "./DashboardForecastWidget";
 import { DashboardObligationsWidget } from "./DashboardObligationsWidget";
 import { DashboardAlertsWidget } from "./DashboardAlertsWidget";
@@ -30,6 +31,7 @@ export function DashboardExtras() {
     <>
       <SetupWizard />
       <MonthlyRecapBanner />
+      <DashboardPeriodBar className="mt-4" />
 
       {visible("affordability") && (
         <div className="mt-4 flex flex-wrap items-center gap-2 rounded-xl border border-primary/25 bg-primary/5 px-4 py-3">

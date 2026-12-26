@@ -8,7 +8,7 @@
 // Refunds net against spending rather than inflating income.
 
 import type { FinanceState, Bill } from "./types";
-import { addDays, daysBetween, todayISO } from "./money";
+import { addDays, daysBetween, shortDate, todayISO } from "./money";
 import { buildLedger } from "./ledger";
 import { billStatus } from "./bill-status";
 
@@ -57,7 +57,9 @@ function iso(d: Date): string {
 /** Resolve a period option into a concrete date range. */
 export function resolvePeriod(
   period: DashboardPeriod,
-  custom?: { from?: string; to?: string },
+  // `| undefined` is explicit because callers pass values read straight off
+  // optional prefs fields (exactOptionalPropertyTypes is on).
+  custom?: { from?: string | undefined; to?: string | undefined },
 ): PeriodRange {
   const now = new Date();
   const today = todayISO();
@@ -107,7 +109,11 @@ export function resolvePeriod(
     case "custom": {
       const from = custom?.from || today;
       const to = custom?.to || today;
-      return make(from < to ? from : to, from < to ? to : from, "Custom range", to >= today);
+      const lo = from < to ? from : to;
+      const hi = from < to ? to : from;
+      // Label with the actual dates so cards read "Sep 1 – Nov 30" rather than
+      // an opaque "Custom range".
+      return make(lo, hi, `${shortDate(lo)} – ${shortDate(hi)}`, hi >= today);
     }
     case "this-month":
     default: {
@@ -169,6 +175,26 @@ export function flowTotals(state: FinanceState, range: PeriodRange): FlowTotals 
     savingsRate: income > 0 ? (net / income) * 100 : 0,
     count,
   };
+}
+
+/**
+ * Category spending across an arbitrary reporting range (inclusive ISO dates).
+ * Uses the same recorded-expense source as the monthly selector, so the
+ * dashboard's category breakdown follows the selected date range without
+ * disagreeing with the period totals.
+ */
+export function spendingByCategoryRange(
+  state: FinanceState,
+  range: PeriodRange,
+): { categoryId: string; amount: number }[] {
+  const map = new Map<string, number>();
+  for (const e of state.expenses) {
+    if (e.date < range.from || e.date > range.to) continue;
+    map.set(e.categoryId, (map.get(e.categoryId) || 0) + e.amount);
+  }
+  return [...map.entries()]
+    .map(([categoryId, amount]) => ({ categoryId, amount }))
+    .sort((a, b) => b.amount - a.amount);
 }
 
 export interface ObligationsSummary {

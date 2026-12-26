@@ -11,6 +11,7 @@ import {
   ArrowDownRight,
   ArrowUpRight,
   CalendarClock,
+  CalendarRange,
   CreditCard,
   Info,
   PiggyBank,
@@ -114,10 +115,19 @@ export function DashboardCommandCenter() {
   const scopedAccount = accountId === "all" ? null : accountId;
 
   const setPrefs = (
-    patch: Partial<{ period: string; accountId: string | null; forecastDays: number }>,
+    patch: Partial<{
+      period: string;
+      customFrom: string;
+      customTo: string;
+      accountId: string | null;
+      forecastDays: number;
+    }>,
   ) => setState((s) => ({ ...s, dashboardPrefs: { ...(s.dashboardPrefs ?? {}), ...patch } }));
 
-  const range = useMemo(() => resolvePeriod(period), [period]);
+  const range = useMemo(
+    () => resolvePeriod(period, { from: prefs.customFrom, to: prefs.customTo }),
+    [period, prefs.customFrom, prefs.customTo],
+  );
   const prevRange = useMemo(() => previousPeriod(range), [range]);
   const flows = useMemo(() => flowTotals(state, range), [state, range]);
   const prevFlows = useMemo(() => flowTotals(state, prevRange), [state, prevRange]);
@@ -150,7 +160,18 @@ export function DashboardCommandCenter() {
           <Scale className="h-4 w-4 text-primary" /> Financial command center
         </div>
         <div className="flex-1" />
-        <Select value={period} onValueChange={(v) => setPrefs({ period: v })}>
+        <Select
+          value={period}
+          onValueChange={(v) =>
+            v === "custom"
+              ? setPrefs({
+                  period: "custom",
+                  customFrom: prefs.customFrom || range.from,
+                  customTo: prefs.customTo || range.to,
+                })
+              : setPrefs({ period: v })
+          }
+        >
           <SelectTrigger className="h-8 w-[150px] text-xs">
             <SelectValue />
           </SelectTrigger>
@@ -199,6 +220,11 @@ export function DashboardCommandCenter() {
         <span>
           {range.future ? "Forecast" : "Reporting"} period: {range.from} → {range.to}
         </span>
+        {period === "custom" && (
+          <span className="inline-flex items-center gap-1">
+            <CalendarRange className="h-3 w-3" /> Edit the dates in the reporting period bar
+          </span>
+        )}
         <span className="inline-flex items-center gap-1">
           <Info className="h-3 w-3" /> Hover a card for its definition
         </span>
