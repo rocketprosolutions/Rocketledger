@@ -362,6 +362,25 @@ export interface FinanceState {
   dashboardPrefs?: DashboardPrefs;
   // Financial insight alerts the user has dismissed (by stable insight id).
   dismissedInsightIds?: string[];
+  // Monthly close ritual: one record per month the user has worked on, holding
+  // the steps they ticked off, the close timestamp, and the amount swept to
+  // savings. `id` is "YYYY-MM" so the cloud merge can reconcile it per month.
+  monthlyCloses?: MonthlyCloseRecord[];
+}
+
+/**
+ * A month-end close. Only the user's own acknowledgements and the close stamp
+ * are stored — the checklist's other steps are recomputed from live data.
+ */
+export interface MonthlyCloseRecord {
+  id: string; // "YYYY-MM"
+  year: number;
+  month: number; // 0-11
+  acknowledged: string[]; // CloseStepId values the user ticked off
+  closedAt: string | null; // ISO timestamp when the month was closed
+  sweptAmount: number; // cents moved to savings at close
+  note: string;
+  updatedAt: string;
 }
 
 export interface DashboardPrefs {

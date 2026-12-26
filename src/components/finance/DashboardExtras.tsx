@@ -10,6 +10,7 @@ import { Sparkles } from "lucide-react";
 import { useFinance } from "@/lib/finance/store";
 import { getDashboardCards, type DashboardCardId } from "@/lib/finance/dashboard-config";
 import { MonthlyRecapBanner } from "./MonthlyRecapBanner";
+import { MonthlyClosePrompt } from "./MonthlyClosePrompt";
 import { UpcomingObligationsWidget } from "./UpcomingObligationsWidget";
 import { FavoritesShelf } from "./FavoritesShelf";
 import { SetupWizard } from "./SetupWizard";
@@ -31,6 +32,7 @@ export function DashboardExtras() {
     <>
       <SetupWizard />
       <MonthlyRecapBanner />
+      {visible("monthlyClose") && <MonthlyClosePrompt />}
       <DashboardPeriodBar className="mt-4" />
 
       {visible("affordability") && (

@@ -18,6 +18,7 @@ import { Route as AuthenticatedAskRouteImport } from './routes/_authenticated/as
 import { Route as AuthenticatedBillsRouteImport } from './routes/_authenticated/bills'
 import { Route as AuthenticatedBudgetRouteImport } from './routes/_authenticated/budget'
 import { Route as AuthenticatedCalendarRouteImport } from './routes/_authenticated/calendar'
+import { Route as AuthenticatedCloseRouteImport } from './routes/_authenticated/close'
 import { Route as AuthenticatedDebtRouteImport } from './routes/_authenticated/debt'
 import { Route as AuthenticatedExpensesRouteImport } from './routes/_authenticated/expenses'
 import { Route as AuthenticatedForecastRouteImport } from './routes/_authenticated/forecast'
@@ -72,6 +73,11 @@ const AuthenticatedBudgetRoute = AuthenticatedBudgetRouteImport.update({
 const AuthenticatedCalendarRoute = AuthenticatedCalendarRouteImport.update({
   id: '/calendar',
   path: '/calendar',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedCloseRoute = AuthenticatedCloseRouteImport.update({
+  id: '/close',
+  path: '/close',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
 const AuthenticatedDebtRoute = AuthenticatedDebtRouteImport.update({
@@ -139,6 +145,7 @@ export interface FileRoutesByFullPath {
   '/bills': typeof AuthenticatedBillsRoute
   '/budget': typeof AuthenticatedBudgetRoute
   '/calendar': typeof AuthenticatedCalendarRoute
+  '/close': typeof AuthenticatedCloseRoute
   '/debt': typeof AuthenticatedDebtRoute
   '/expenses': typeof AuthenticatedExpensesRoute
   '/forecast': typeof AuthenticatedForecastRoute
@@ -159,6 +166,7 @@ export interface FileRoutesByTo {
   '/bills': typeof AuthenticatedBillsRoute
   '/budget': typeof AuthenticatedBudgetRoute
   '/calendar': typeof AuthenticatedCalendarRoute
+  '/close': typeof AuthenticatedCloseRoute
   '/debt': typeof AuthenticatedDebtRoute
   '/expenses': typeof AuthenticatedExpensesRoute
   '/forecast': typeof AuthenticatedForecastRoute
@@ -182,6 +190,7 @@ export interface FileRoutesById {
   '/_authenticated/bills': typeof AuthenticatedBillsRoute
   '/_authenticated/budget': typeof AuthenticatedBudgetRoute
   '/_authenticated/calendar': typeof AuthenticatedCalendarRoute
+  '/_authenticated/close': typeof AuthenticatedCloseRoute
   '/_authenticated/debt': typeof AuthenticatedDebtRoute
   '/_authenticated/expenses': typeof AuthenticatedExpensesRoute
   '/_authenticated/forecast': typeof AuthenticatedForecastRoute
@@ -206,6 +215,7 @@ export interface FileRouteTypes {
     | '/bills'
     | '/budget'
     | '/calendar'
+    | '/close'
     | '/debt'
     | '/expenses'
     | '/forecast'
@@ -226,6 +236,7 @@ export interface FileRouteTypes {
     | '/bills'
     | '/budget'
     | '/calendar'
+    | '/close'
     | '/debt'
     | '/expenses'
     | '/forecast'
@@ -248,6 +259,7 @@ export interface FileRouteTypes {
     | '/_authenticated/bills'
     | '/_authenticated/budget'
     | '/_authenticated/calendar'
+    | '/_authenticated/close'
     | '/_authenticated/debt'
     | '/_authenticated/expenses'
     | '/_authenticated/forecast'
@@ -330,6 +342,13 @@ declare module '@tanstack/react-router' {
       path: '/calendar'
       fullPath: '/calendar'
       preLoaderRoute: typeof AuthenticatedCalendarRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/close': {
+      id: '/_authenticated/close'
+      path: '/close'
+      fullPath: '/close'
+      preLoaderRoute: typeof AuthenticatedCloseRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/debt': {
@@ -419,6 +438,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedBillsRoute: typeof AuthenticatedBillsRoute
   AuthenticatedBudgetRoute: typeof AuthenticatedBudgetRoute
   AuthenticatedCalendarRoute: typeof AuthenticatedCalendarRoute
+  AuthenticatedCloseRoute: typeof AuthenticatedCloseRoute
   AuthenticatedDebtRoute: typeof AuthenticatedDebtRoute
   AuthenticatedExpensesRoute: typeof AuthenticatedExpensesRoute
   AuthenticatedForecastRoute: typeof AuthenticatedForecastRoute
@@ -440,6 +460,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedBillsRoute: AuthenticatedBillsRoute,
   AuthenticatedBudgetRoute: AuthenticatedBudgetRoute,
   AuthenticatedCalendarRoute: AuthenticatedCalendarRoute,
+  AuthenticatedCloseRoute: AuthenticatedCloseRoute,
   AuthenticatedDebtRoute: AuthenticatedDebtRoute,
   AuthenticatedExpensesRoute: AuthenticatedExpensesRoute,
   AuthenticatedForecastRoute: AuthenticatedForecastRoute,

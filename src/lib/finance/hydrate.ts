@@ -150,6 +150,7 @@ export function emptyState(): FinanceState {
     allowancePayments: [],
     householdMembers: [],
     memberBudgets: [],
+    monthlyCloses: [],
   };
 }
 

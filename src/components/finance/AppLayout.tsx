@@ -26,6 +26,7 @@ import {
   LogOut,
   Calculator,
   Bot,
+  ClipboardCheck,
 } from "lucide-react";
 import { CalculatorDialog } from "@/components/finance/CalculatorDialog";
 import { cn } from "@/lib/utils";
@@ -45,6 +46,7 @@ import { SyncNowButton } from "@/components/finance/SyncNowButton";
 
 const NAV = [
   { to: "/", label: "Dashboard", icon: LayoutDashboard, tour: "nav-dashboard" },
+  { to: "/close", label: "Monthly Close", icon: ClipboardCheck, tour: "nav-close" },
   { to: "/ask", label: "Ask My Money", icon: Bot, tour: "nav-ask" },
   { to: "/accounts", label: "My Accounts", icon: Wallet, tour: "nav-accounts" },
   { to: "/ledger", label: "Transaction Ledger", icon: BookOpen, tour: "nav-ledger" },

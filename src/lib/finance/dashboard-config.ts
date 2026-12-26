@@ -3,6 +3,7 @@
 // cloud with the rest of the data.
 
 export type DashboardCardId =
+  | "monthlyClose"
   | "affordability"
   | "commandCenter"
   | "forecastWidget"
@@ -37,6 +38,7 @@ export interface DashboardCardConfig {
 }
 
 export const DEFAULT_DASHBOARD_CARDS: DashboardCardConfig[] = [
+  { id: "monthlyClose", visible: true },
   { id: "affordability", visible: true },
   { id: "commandCenter", visible: true },
   { id: "forecastWidget", visible: true },
@@ -65,6 +67,7 @@ export const DEFAULT_DASHBOARD_CARDS: DashboardCardConfig[] = [
 ];
 
 export const CARD_LABELS: Record<string, string> = {
+  monthlyClose: "Monthly Close Prompt",
   affordability: "Can I Afford It? Simulator",
   commandCenter: "Financial Command Center",
   forecastWidget: "Cash Flow Forecast Widget",

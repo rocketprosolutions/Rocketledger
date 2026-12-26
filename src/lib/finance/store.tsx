@@ -210,6 +210,7 @@ function emptyState(): FinanceState {
     kids: [],
     chores: [],
     allowancePayments: [],
+    monthlyCloses: [],
   };
 }
 
