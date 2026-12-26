@@ -7,15 +7,7 @@ import {
   FileText,
   ArrowDownToLine,
   ArrowUpFromLine,
-  TrendingUp,
-  TrendingDown,
-  Receipt,
-  ArrowLeftRight,
-  CreditCard,
-  PiggyBank,
-  RotateCcw,
   Scale,
-  Coins,
   Check,
   CheckCheck,
   Undo2,
@@ -48,6 +40,7 @@ import {
   applyUnconfirm,
 } from "@/lib/finance/ledger-confirm";
 import { AppLayout } from "@/components/finance/AppLayout";
+import { LedgerActionBar } from "@/components/finance/LedgerActionBar";
 import { LedgerEditDialog } from "@/components/finance/LedgerEditDialog";
 import { LedgerNoteTagDialog } from "@/components/finance/LedgerNoteTagDialog";
 import { RefundDialog } from "@/components/finance/RefundDialog";
@@ -368,32 +361,16 @@ function LedgerPage() {
 
   return (
     <AppLayout title="Transaction Ledger" description="Unified log of every financial movement">
-      <div className="-mx-3 mb-4 flex gap-2 overflow-x-auto px-3 pb-1 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 touch-scroll">
-        <Button size="sm" onClick={() => setAddIncome(true)}>
-          <TrendingUp className="h-4 w-4" /> Add Income
-        </Button>
-        <Button size="sm" variant="secondary" onClick={() => setAddExpense(true)}>
-          <TrendingDown className="h-4 w-4" /> Add Expense
-        </Button>
-        <Button size="sm" variant="secondary" onClick={() => setAddBill(true)}>
-          <Receipt className="h-4 w-4" /> Add Bill
-        </Button>
-        <Button size="sm" variant="secondary" onClick={() => setAddTransfer(true)}>
-          <ArrowLeftRight className="h-4 w-4" /> Transfer
-        </Button>
-        <Button size="sm" variant="secondary" onClick={() => setAddDebt(true)}>
-          <CreditCard className="h-4 w-4" /> Add Debt
-        </Button>
-        <Button size="sm" variant="secondary" onClick={() => setAddGoal(true)}>
-          <PiggyBank className="h-4 w-4" /> Set Goal
-        </Button>
-        <Button size="sm" variant="secondary" onClick={() => setAddRefund(true)}>
-          <RotateCcw className="h-4 w-4" /> Add Refund
-        </Button>
-        <Button size="sm" variant="secondary" onClick={() => setAddCredit(true)}>
-          <Coins className="h-4 w-4" /> Add Credit
-        </Button>
-      </div>
+      <LedgerActionBar
+        onAddIncome={() => setAddIncome(true)}
+        onAddExpense={() => setAddExpense(true)}
+        onAddBill={() => setAddBill(true)}
+        onAddTransfer={() => setAddTransfer(true)}
+        onAddDebt={() => setAddDebt(true)}
+        onAddGoal={() => setAddGoal(true)}
+        onAddRefund={() => setAddRefund(true)}
+        onAddCredit={() => setAddCredit(true)}
+      />
       <QuickAddIncome open={addIncome} onOpenChange={setAddIncome} />
       <QuickAddExpense open={addExpense} onOpenChange={setAddExpense} />
       <QuickAddBill open={addBill} onOpenChange={setAddBill} />

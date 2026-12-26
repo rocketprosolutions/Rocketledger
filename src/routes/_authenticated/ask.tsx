@@ -4,6 +4,7 @@ import { Bot, Send, Sparkles, Trash2, TrendingUp } from "lucide-react";
 import { useFinance } from "@/lib/finance/store";
 import { askMoney, SUGGESTED_QUESTIONS, type AskAnswer } from "@/lib/finance/ask";
 import { AppLayout } from "@/components/finance/AppLayout";
+import { AffordabilityButton } from "@/components/finance/AffordabilityDialog";
 import { SectionCard } from "@/components/finance/widgets";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -53,7 +54,11 @@ function AskPage() {
   }, [turns.length]);
 
   return (
-    <AppLayout title="Ask My Money" description="Plain-English answers from your own data">
+    <AppLayout
+      title="Ask My Money"
+      description="Plain-English answers from your own data"
+      actions={<AffordabilityButton label="Can I Afford It?" />}
+    >
       <div className="grid gap-4 lg:grid-cols-[1fr_300px]">
         <div className="space-y-4">
           <div className="rounded-2xl border border-border bg-gradient-to-br from-primary/10 via-card to-card p-4 sm:p-6">

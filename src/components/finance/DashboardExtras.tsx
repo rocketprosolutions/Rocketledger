@@ -2,8 +2,13 @@
 // financial command center, cash-flow forecast, obligations, alerts, favorites)
 // into one component that uses useFinance internally, so the dashboard route
 // only needs one import and one render line.
-import { useState } from "react";
+//
+// The new reporting widgets honour the same show/hide + reorder preferences as
+// the original stat cards, so Customize Dashboard controls all of them.
+import { useMemo, useState } from "react";
 import { Sparkles } from "lucide-react";
+import { useFinance } from "@/lib/finance/store";
+import { getDashboardCards, type DashboardCardId } from "@/lib/finance/dashboard-config";
 import { MonthlyRecapBanner } from "./MonthlyRecapBanner";
 import { UpcomingObligationsWidget } from "./UpcomingObligationsWidget";
 import { FavoritesShelf } from "./FavoritesShelf";
@@ -16,37 +21,48 @@ import { AffordabilityDialog } from "./AffordabilityDialog";
 import { Button } from "@/components/ui/button";
 
 export function DashboardExtras() {
+  const { state } = useFinance();
   const [affordOpen, setAffordOpen] = useState(false);
+  const cards = useMemo(() => getDashboardCards(state), [state]);
+  const visible = (id: DashboardCardId) => cards.find((c) => c.id === id)?.visible ?? true;
 
   return (
     <>
       <SetupWizard />
       <MonthlyRecapBanner />
 
-      <div className="mt-4 flex flex-wrap items-center gap-2 rounded-xl border border-primary/25 bg-primary/5 px-4 py-3">
-        <Sparkles className="h-4 w-4 shrink-0 text-primary" />
-        <div className="min-w-0 flex-1">
-          <div className="text-sm font-medium text-foreground">Can I afford it?</div>
-          <div className="text-xs text-muted-foreground">
-            Simulate a purchase against your real bills, income, and reserve — nothing is saved
-            unless you choose to.
+      {visible("affordability") && (
+        <div className="mt-4 flex flex-wrap items-center gap-2 rounded-xl border border-primary/25 bg-primary/5 px-4 py-3">
+          <Sparkles className="h-4 w-4 shrink-0 text-primary" />
+          <div className="min-w-0 flex-1">
+            <div className="text-sm font-medium text-foreground">Can I afford it?</div>
+            <div className="text-xs text-muted-foreground">
+              Simulate a purchase against your real bills, income, and reserve — nothing is saved
+              unless you choose to.
+            </div>
           </div>
+          <Button size="sm" onClick={() => setAffordOpen(true)}>
+            Run simulation
+          </Button>
         </div>
-        <Button size="sm" onClick={() => setAffordOpen(true)}>
-          Run simulation
-        </Button>
-      </div>
+      )}
 
-      <div className="mt-4">
-        <DashboardCommandCenter />
-      </div>
-
-      <div className="mt-4 grid gap-4 lg:grid-cols-3">
-        <div className="lg:col-span-2">
-          <DashboardForecastWidget />
+      {visible("commandCenter") && (
+        <div className="mt-4">
+          <DashboardCommandCenter />
         </div>
-        <DashboardAlertsWidget />
-      </div>
+      )}
+
+      {(visible("forecastWidget") || visible("alertsWidget")) && (
+        <div className="mt-4 grid gap-4 lg:grid-cols-3">
+          {visible("forecastWidget") && (
+            <div className="lg:col-span-2">
+              <DashboardForecastWidget />
+            </div>
+          )}
+          {visible("alertsWidget") && <DashboardAlertsWidget />}
+        </div>
+      )}
 
       <div className="mt-4 grid gap-4 lg:grid-cols-3">
         <div className="lg:col-span-2">
@@ -55,9 +71,11 @@ export function DashboardExtras() {
         <FavoritesShelf />
       </div>
 
-      <div className="mt-4">
-        <DashboardObligationsWidget />
-      </div>
+      {visible("obligationsWidget") && (
+        <div className="mt-4">
+          <DashboardObligationsWidget />
+        </div>
+      )}
 
       <AffordabilityDialog open={affordOpen} onOpenChange={setAffordOpen} />
     </>

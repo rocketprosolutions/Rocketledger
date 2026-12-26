@@ -3,6 +3,11 @@
 // cloud with the rest of the data.
 
 export type DashboardCardId =
+  | "affordability"
+  | "commandCenter"
+  | "forecastWidget"
+  | "alertsWidget"
+  | "obligationsWidget"
   | "cash"
   | "income"
   | "expenses"
@@ -32,6 +37,11 @@ export interface DashboardCardConfig {
 }
 
 export const DEFAULT_DASHBOARD_CARDS: DashboardCardConfig[] = [
+  { id: "affordability", visible: true },
+  { id: "commandCenter", visible: true },
+  { id: "forecastWidget", visible: true },
+  { id: "alertsWidget", visible: true },
+  { id: "obligationsWidget", visible: true },
   { id: "cash", visible: true },
   { id: "income", visible: true },
   { id: "expenses", visible: true },
@@ -55,6 +65,11 @@ export const DEFAULT_DASHBOARD_CARDS: DashboardCardConfig[] = [
 ];
 
 export const CARD_LABELS: Record<string, string> = {
+  affordability: "Can I Afford It? Simulator",
+  commandCenter: "Financial Command Center",
+  forecastWidget: "Cash Flow Forecast Widget",
+  alertsWidget: "Financial Alerts & Insights",
+  obligationsWidget: "Financial Obligations",
   cash: "Available Cash",
   income: "Monthly Income",
   expenses: "Monthly Expenses",

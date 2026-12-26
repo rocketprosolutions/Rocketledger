@@ -187,7 +187,7 @@ export function AffordabilityResults({ result }: { result: AffordabilityResult }
         </div>
       )}
 
-      {result.status !== "affordable" && (
+      {(result.status === "caution" || result.status === "not-recommended") && (
         <div className="rounded-lg border border-border p-3">
           <div className="mb-2 text-xs font-medium text-muted-foreground">Better alternatives</div>
           <ul className="space-y-1.5 text-xs text-muted-foreground">

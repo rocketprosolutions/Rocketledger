@@ -6,6 +6,7 @@ import { money, moneyShort, shortDate, todayISO, daysBetween } from "@/lib/finan
 import { availableCash, cashFlowForecast, lowestProjectedCash } from "@/lib/finance/selectors";
 import { dashboardCash } from "@/lib/finance/dashboard-cash";
 import { AppLayout } from "@/components/finance/AppLayout";
+import { AffordabilityButton } from "@/components/finance/AffordabilityDialog";
 import { StatCard, SectionCard } from "@/components/finance/widgets";
 import { CashFlowArea } from "@/components/finance/charts";
 import { Button } from "@/components/ui/button";
@@ -73,7 +74,7 @@ function ForecastPage() {
 
   return (
     <AppLayout title="Cash Flow Forecast" description="Project your cash position">
-      <div className="mb-4 flex flex-wrap gap-2">
+      <div className="mb-4 flex flex-wrap items-center gap-2">
         {PERIODS.map((p) => (
           <Button
             key={p.days}
@@ -84,6 +85,8 @@ function ForecastPage() {
             {p.label}
           </Button>
         ))}
+        <div className="flex-1" />
+        <AffordabilityButton label="Can I Afford It?" />
       </div>
 
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
