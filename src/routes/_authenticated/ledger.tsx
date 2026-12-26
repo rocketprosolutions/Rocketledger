@@ -47,6 +47,7 @@ import { RefundDialog } from "@/components/finance/RefundDialog";
 import { ReconcileLedgerDialog } from "@/components/finance/ReconcileLedgerDialog";
 import { useLedgerInlineEdit } from "@/components/finance/useLedgerInlineEdit";
 import { LedgerSparkline } from "@/components/finance/LedgerSparkline";
+import { SyncNowButton } from "@/components/finance/SyncNowButton";
 import { LedgerQuickFilters } from "@/components/finance/LedgerQuickFilters";
 import { StatCard, SectionCard, EmptyState } from "@/components/finance/widgets";
 import { LedgerSummarySection, useLedgerBalances } from "@/components/finance/LedgerSummaryCards";
@@ -436,6 +437,7 @@ function LedgerPage() {
           <Button size="sm" variant="outline" onClick={() => setReconcileOpen(true)}>
             <Scale className="h-4 w-4" /> Reconcile
           </Button>
+          <SyncNowButton />
           <Button
             size="sm"
             variant="outline"

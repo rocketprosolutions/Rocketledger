@@ -41,6 +41,7 @@ import { ManualButton } from "@/components/finance/ManualDialog";
 import { WhatsNewBanner } from "@/components/finance/WhatsNewBanner";
 import { MobileTestBanner } from "@/components/finance/MobileTestBanner";
 import { InstallAppButton } from "@/components/finance/InstallAppButton";
+import { SyncNowButton } from "@/components/finance/SyncNowButton";
 
 const NAV = [
   { to: "/", label: "Dashboard", icon: LayoutDashboard, tour: "nav-dashboard" },
@@ -150,6 +151,7 @@ export function AppLayout({
             <Calculator className="h-4 w-4" />
             Calculator
           </Button>
+          <SyncNowButton variant="outline" size="default" className="w-full" />
           <InstallAppButton variant="outline" size="default" showLabel />
           <Button variant="outline" size="default" onClick={signOut} className="w-full">
             <LogOut className="h-4 w-4" />

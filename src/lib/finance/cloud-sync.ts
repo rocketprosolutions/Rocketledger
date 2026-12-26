@@ -23,7 +23,7 @@
 // NOT union local + remote confirmed ids: a union can only ever ADD ids, so
 // it would re-add an id the user just unconfirmed and revert it.
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { supabase } from "@/integrations/supabase/client";
 import { getFinanceState, setFinanceState } from "./finance.functions";
@@ -31,131 +31,31 @@ import type { FinanceState } from "./types";
 import { hydrateState, emptyState, reconcileConfirmations } from "./hydrate";
 import { toast } from "sonner";
 
-const LOCAL_KEY = "myfinance-pro-state-v1";
-const OWNER_KEY = "myfinance-pro-owner";
-const DIRTY_KEY = "myfinance-pro-dirty";
-const LASTWRITE_KEY = "myfinance-pro-lastwrite";
+import {
+  LOCAL_KEY,
+  resolveOwnerRowId,
+  hasLocalData,
+  readOwner,
+  writeOwner,
+  clearLocal,
+  readDirtyRaw,
+  readDirty,
+  writeDirty,
+  readLastWrite,
+  writeLastWrite,
+} from "./sync-storage";
 
-// Resolve the effective owner id for the signed-in user (the row they can
-// read/write — their own, or the owner's if they're an active family member).
-// The finance_state row is keyed by the OWNER's user id, so a family member
-// must subscribe to the owner's row, not their own — otherwise realtime
-// updates never reach them.
-async function resolveOwnerRowId(): Promise<string | null> {
-  const { data: authData } = await supabase.auth.getUser();
-  const myId = authData.user?.id ?? null;
-  if (!myId) return null;
-  // Am I a member of someone else's family? If so, subscribe to the owner.
-  const { data: memberRow } = await supabase
-    .from("family_members")
-    .select("owner_id")
-    .eq("member_id", myId)
-    .eq("status", "active")
-    .maybeSingle();
-  return (memberRow?.owner_id as string | undefined) ?? myId;
-}
-
-// Does the local state hold any real user data worth uploading?
-function hasLocalData(s: FinanceState): boolean {
-  return (
-    s.accounts.length > 0 ||
-    s.income.length > 0 ||
-    s.expenses.length > 0 ||
-    s.bills.length > 0 ||
-    s.debts.length > 0 ||
-    s.goals.length > 0 ||
-    s.budgets.length > 0 ||
-    s.taxPayments.length > 0 ||
-    s.transfers.length > 0 ||
-    s.billPayments.length > 0 ||
-    s.debtPayments.length > 0 ||
-    s.savingsContributions.length > 0 ||
-    s.demoMode === true
-  );
-}
-
-function readOwner(): string | null {
-  if (typeof window === "undefined") return null;
-  try {
-    return localStorage.getItem(OWNER_KEY);
-  } catch {
-    return null;
-  }
-}
-
-function writeOwner(id: string) {
-  if (typeof window === "undefined") return;
-  try {
-    localStorage.setItem(OWNER_KEY, id);
-  } catch {
-    // ignore
-  }
-}
-
-function clearLocal() {
-  if (typeof window === "undefined") return;
-  try {
-    localStorage.removeItem(LOCAL_KEY);
-    localStorage.removeItem(OWNER_KEY);
-    localStorage.removeItem(DIRTY_KEY);
-    localStorage.removeItem(LASTWRITE_KEY);
-  } catch {
-    // ignore
-  }
-}
-
-// "Dirty" means the local cache has changes that have NOT yet been confirmed
-// saved to the cloud. Cloud saves are debounced (600ms), so a refresh during
-// that window — or a failed save — leaves local data newer than the remote.
-// On the next load we use this flag to keep the local data and re-push it
-// instead of clobbering it with a stale remote copy (the cause of "I made a
-// change and refresh reverted it").
-function readDirty(): boolean {
-  if (typeof window === "undefined") return false;
-  try {
-    return localStorage.getItem(DIRTY_KEY) === "1";
-  } catch {
-    return false;
-  }
-}
-
-export function writeDirty(v: boolean) {
-  if (typeof window === "undefined") return;
-  try {
-    if (v) localStorage.setItem(DIRTY_KEY, "1");
-    else localStorage.removeItem(DIRTY_KEY);
-  } catch {
-    // ignore
-  }
-}
-
-// The timestamp of our last successful cloud write, persisted so it survives
-// a page reload. We compare any incoming remote blob against THIS (our own
-// last write), not against the remote's own updated_at — comparing the remote
-// against itself would always be equal and never reject a stale read. This
-// is the stale-read guard that stops an unconfirm from reverting on refresh.
-function readLastWrite(): string | null {
-  if (typeof window === "undefined") return null;
-  try {
-    return localStorage.getItem(LASTWRITE_KEY);
-  } catch {
-    return null;
-  }
-}
-
-function writeLastWrite(ts: string) {
-  if (typeof window === "undefined") return;
-  try {
-    localStorage.setItem(LASTWRITE_KEY, ts);
-  } catch {
-    // ignore
-  }
-}
+export { writeDirty } from "./sync-storage";
 
 export function useCloudSync(
   state: FinanceState,
   setRawState: (updater: (prev: FinanceState) => FinanceState) => void,
-): { loading: boolean; error: string | null; remoteLoaded: boolean } {
+): {
+  loading: boolean;
+  error: string | null;
+  remoteLoaded: boolean;
+  syncNow: () => Promise<boolean>;
+} {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [remoteLoaded, setRemoteLoaded] = useState(false);
@@ -202,6 +102,70 @@ export function useCloudSync(
   // the latest updated_at timestamp we wrote so we can ignore the echo of our
   // own save and avoid clobbering concurrent local edits with a stale remote.
   const lastWrittenAt = useRef<string | null>(null);
+
+  // Immediately push the current local state to the cloud and clear the dirty
+  // marker on success. Used by the mobile flush-on-hide path and by the
+  // polling self-heal, so a dirty marker can never wedge a device out of sync.
+  const savingRef = useRef(false);
+  const flushSave = useCallback(async () => {
+    if (!userId || savingRef.current) return;
+    savingRef.current = true;
+    try {
+      const res = (await saveState({ data: stateRef.current })) as { updated_at?: string } | null;
+      writeDirty(false);
+      if (res?.updated_at) {
+        lastWrittenAt.current = res.updated_at;
+        writeLastWrite(res.updated_at);
+      }
+    } catch {
+      // Stay dirty — the next tick or the next edit retries.
+    } finally {
+      savingRef.current = false;
+    }
+  }, [userId, saveState]);
+
+  // Explicit user-initiated reconcile with the cloud. Pushes any pending local
+  // edits first (so nothing is lost), then adopts the newest cloud copy. This
+  // is the manual recovery path when a device has drifted — e.g. the mobile
+  // ledger showing different rows than the web.
+  const syncNow = useCallback(async (): Promise<boolean> => {
+    if (!userId) return false;
+    await flushSave();
+    writeDirty(false);
+    try {
+      const res = (await fetchState()) as
+        | { data: Partial<FinanceState> | null; updated_at: string | null }
+        | Partial<FinanceState>
+        | null;
+      const remote =
+        res && typeof res === "object" && "data" in res
+          ? ((res as any).data as Partial<FinanceState> | null)
+          : (res as Partial<FinanceState> | null);
+      const remoteAt =
+        res && typeof res === "object" && "updated_at" in res
+          ? ((res as any).updated_at as string | null)
+          : null;
+      if (!remote) return true;
+      const reconciled = reconcileConfirmations(hydrateState(remote));
+      skipNextSave.current = true;
+      setRawState(() => reconciled);
+      if (remoteAt) {
+        lastWrittenAt.current = remoteAt;
+        writeLastWrite(remoteAt);
+      }
+      if (typeof window !== "undefined") {
+        try {
+          localStorage.setItem(LOCAL_KEY, JSON.stringify(reconciled));
+        } catch {
+          // quota
+        }
+      }
+      return true;
+    } catch {
+      // best-effort — the periodic poll retries
+      return false;
+    }
+  }, [userId, flushSave, fetchState]);
 
   useEffect(() => {
     if (!userId) {
@@ -352,13 +316,27 @@ export function useCloudSync(
       if (!active) return;
       try {
         if (lastErr) throw lastErr;
-        const dirty = readDirty();
+        const dirtyRaw = readDirtyRaw();
+        const dirtyFresh = readDirty();
         // Use the live state, not the stale `state` captured when this effect
         // started — the user may have confirmed a transaction while the async
         // fetch (with retries) was in flight. Using the stale copy here would
         // overwrite that confirm and push the stale version to the cloud.
         const live = stateRef.current;
-        if (remote && localBelongsToUser && dirty && hasLocalData(live)) {
+        // A remote strictly newer than our last successful write means another
+        // device changed things after us. If our unsaved edit is STALE (older
+        // than the TTL — the save clearly never landed and was abandoned), the
+        // newer remote wins so this device cannot clobber it. A fresh edit
+        // still wins, so nothing the user just did is lost.
+        const remoteBeatsStaleLocal =
+          !!remoteAt && (!persistedWrite || remoteAt > persistedWrite) && !dirtyFresh;
+        if (
+          remote &&
+          localBelongsToUser &&
+          dirtyRaw &&
+          hasLocalData(live) &&
+          !remoteBeatsStaleLocal
+        ) {
           // Local has unsaved changes (a refresh before the debounced cloud
           // save completed, or a prior save that failed). The remote is older
           // than local, so keep local as the source of truth and re-push it
@@ -477,8 +455,15 @@ export function useCloudSync(
     let active = true;
     const tick = async () => {
       if (!active) return;
-      // Don't poll-pull if local has unsaved changes — that would clobber them.
-      if (readDirty()) return;
+      // Local has unsaved changes: try to flush them first. If the flush
+      // succeeds we are in sync and can compare against the remote; if it
+      // fails we keep local and skip this tick. Without this self-heal a
+      // marker left behind by a failed save would block every future pull,
+      // which is how a phone silently stops receiving ledger changes.
+      if (readDirty()) {
+        await flushSave();
+        if (readDirty()) return;
+      }
       try {
         const res = (await fetchState()) as
           | { data: Partial<FinanceState> | null; updated_at: string | null }
@@ -520,12 +505,41 @@ export function useCloudSync(
       }
     };
     const interval = setInterval(tick, 15000);
+    // Pull immediately when the installed app is brought back to the
+    // foreground — a backgrounded PWA has its timers throttled, so without
+    // this the ledger could sit stale for a while after unlocking the phone.
+    const onVisible = () => {
+      if (document.visibilityState === "visible") void tick();
+    };
+    document.addEventListener("visibilitychange", onVisible);
     return () => {
+      document.removeEventListener("visibilitychange", onVisible);
       active = false;
       clearInterval(interval);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [remoteLoaded, userId]);
+
+  // Mobile flush-on-hide: an installed PWA is routinely backgrounded or killed
+  // before the 600ms debounced save fires. That leaves the unsaved-changes
+  // marker set, which used to block every later remote adoption — the phone
+  // would keep showing old ledger rows while the web moved on. Push the
+  // pending edit the moment the app is hidden.
+  useEffect(() => {
+    if (!remoteLoaded || !userId) return;
+    const flush = () => {
+      if (readDirty()) void flushSave();
+    };
+    const onVisibility = () => {
+      if (document.visibilityState === "hidden") flush();
+    };
+    window.addEventListener("pagehide", flush);
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      window.removeEventListener("pagehide", flush);
+      document.removeEventListener("visibilitychange", onVisibility);
+    };
+  }, [remoteLoaded, userId, flushSave]);
 
   // Persist to Cloud (debounced) + mirror locally. Skip the save triggered by
   // the remote load itself to avoid a redundant write.
@@ -574,5 +588,5 @@ export function useCloudSync(
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state, remoteLoaded, userId]);
 
-  return { loading, error, remoteLoaded };
+  return { loading, error, remoteLoaded, syncNow };
 }

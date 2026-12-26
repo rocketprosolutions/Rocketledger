@@ -280,6 +280,8 @@ interface FinanceContextValue {
   clearAll: () => void;
   exportData: () => string;
   importData: (json: string) => boolean;
+  /** Push pending local edits, then adopt the newest cloud copy. */
+  syncNow: () => Promise<boolean>;
 }
 
 const FinanceContext = createContext<FinanceContextValue | null>(null);
@@ -296,7 +298,6 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const sync = useCloudSync(state, setRawState);
-  void sync;
 
   useEffect(() => {
     if (typeof document === "undefined") return;
@@ -370,6 +371,7 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
         return false;
       }
     },
+    syncNow: sync.syncNow,
   };
 
   return (
