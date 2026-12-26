@@ -2,7 +2,10 @@
 // "Ask My Money" engine.
 
 import type { FinanceState } from "../types";
-import { isSameMonth, money } from "../money";
+import { isSameMonth, money, todayISO } from "../money";
+import { AFFORDABILITY_LABEL, simulatePurchase } from "../affordability";
+import { defaultAccountId, minReserveForAccount } from "../forecast-events";
+import { safeToSpend } from "../forecast-metrics";
 import {
   availableCash,
   budgetTotal,
@@ -28,58 +31,136 @@ import {
   parseAmount,
   pct,
   type AskAnswer,
+  type AskFigure,
   type FigureTone,
   type Period,
 } from "./context";
 
+/**
+ * "Can I afford X?" — answered by the same deterministic engine the simulator
+ * uses, so the assistant can never contradict the simulator or the dashboard.
+ * Every figure below is read straight off the simulation result.
+ */
 export function answerAfford(state: FinanceState, q: string): AskAnswer | null {
   const amount = parseAmount(q);
-  if (!amount) return null;
-  const now = new Date();
-  const horizon = iso(new Date(now.getTime() + 30 * 86_400_000));
-  const billsDue = state.bills
-    .filter((b) => b.status !== "paid" && b.dueDate <= horizon)
-    .reduce((s, b) => s + b.amountDue, 0);
-  const buffer = state.preferences.cashBufferTarget ?? 0;
-  const cash = availableCash(state);
-  const free = cash - billsDue - buffer;
-  const ok = free >= amount;
+  const horizonDays = /\b(90|three months)\b/.test(q)
+    ? 90
+    : /\b(60|two months)\b/.test(q)
+      ? 60
+      : /\b(14|two weeks)\b/.test(q)
+        ? 14
+        : /\b(7|week)\b/.test(q)
+          ? 7
+          : 30;
+
+  if (!amount) {
+    // No amount given — answer "how much can I spend?" instead.
+    const safe = safeToSpend(state, { horizonDays });
+    return {
+      title: `${money(safe.amount)} is safe to spend`,
+      summary: `Over the next ${horizonDays} days your lowest projected balance is ${money(
+        safe.lowest,
+      )}${safe.lowestDate ? ` on ${safe.lowestDate}` : ""}. Keeping your ${money(
+        safe.minReserve,
+      )} reserve intact leaves ${money(safe.amount)} of headroom.`,
+      figures: [
+        { label: "Starting balance", value: money(safe.starting) },
+        { label: "Lowest projected", value: money(safe.lowest), tone: "warning" },
+        { label: "Cash reserve", value: money(safe.minReserve) },
+        { label: "Safe to spend", value: money(safe.amount), tone: "positive" },
+        { label: "Ending projected", value: money(safe.ending) },
+      ],
+      points: [
+        "Safe-to-Spend uses the lowest point in the window, not the ending balance.",
+        "Ask me about a specific amount — “Can I afford $400?” — for a full simulation.",
+        "Expected income is included; ask about a conservative view if a paycheck is uncertain.",
+      ],
+      followUps: [
+        "Can I afford $400?",
+        "What bills are due in the next 30 days?",
+        "What's my projected balance?",
+      ],
+    };
+  }
+
+  const accountId = defaultAccountId(state);
+  const result = simulatePurchase(state, {
+    name: "This purchase",
+    amount,
+    date: todayISO(),
+    accountId,
+    categoryId: null,
+    recurring: false,
+    frequency: "one-time",
+    minReserve: minReserveForAccount(state, accountId),
+    horizonDays,
+    includeExpectedIncome: true,
+  });
+
+  const tone: FigureTone =
+    result.status === "affordable"
+      ? "positive"
+      : result.status === "caution"
+        ? "warning"
+        : result.status === "not-recommended"
+          ? "negative"
+          : "default";
+
+  const figures: AskFigure[] = [
+    { label: "Purchase", value: money(amount) },
+    { label: "Balance before", value: money(result.balanceBeforePurchase) },
+    { label: "Balance after", value: money(result.balanceAfterPurchase), tone },
+    { label: "Lowest projected", value: money(result.lowestAfter), tone: "warning" },
+    { label: "Cash reserve", value: money(result.minReserve) },
+    { label: "Max safe purchase", value: money(result.maxSafeAmount), tone: "positive" },
+  ];
+  if (result.dependsOnExpectedIncome) {
+    figures.push({
+      label: "Without expected income",
+      value: money(result.conservativeLowest),
+      tone: "negative",
+    });
+  }
+
+  const points: string[] = [result.explanation];
+  if (result.affectedObligations.length) {
+    const first = result.affectedObligations[0];
+    if (first) {
+      points.push(
+        `Tightest squeeze: ${first.label} on ${first.date} leaves you ${money(
+          first.shortfall,
+        )} below your reserve.`,
+      );
+    }
+  }
+  if (result.earliestAffordableDate) {
+    points.push(
+      `Waiting until ${result.earliestAffordableDate} would make the full ${money(
+        amount,
+      )} affordable.`,
+    );
+  }
+  if (result.status === "affordable") {
+    points.push("Nothing in the forecast window pushes you under your reserve.");
+  } else {
+    points.push(
+      `A purchase of ${money(result.maxSafeAmount)} or less fits right now${
+        result.additionalFundsNeeded > 0
+          ? ` — you'd need ${money(result.additionalFundsNeeded)} more for the full amount`
+          : ""
+      }.`,
+    );
+  }
+
   return {
-    title: ok ? `Yes — ${money(amount)} fits` : `Careful — ${money(amount)} is tight`,
-    summary: ok
-      ? `After bills due in the next 30 days (${money(billsDue)}) and your ${money(buffer)} cash buffer, about ${money(free)} is free — enough for ${money(amount)}.`
-      : `After bills due in the next 30 days (${money(billsDue)}) and your ${money(buffer)} buffer, only about ${money(Math.max(0, free))} is free — short by ${money(amount - free)}.`,
-    figures: [
-      { label: "Cash available", value: money(cash) },
-      { label: "Bills next 30 days", value: money(billsDue), tone: "warning" },
-      { label: "Cash buffer target", value: money(buffer) },
-      {
-        label: "Free to spend",
-        value: money(free),
-        tone: ok ? "positive" : "negative",
-      },
-      { label: "Purchase", value: money(amount) },
-      {
-        label: ok ? "Left afterwards" : "Shortfall",
-        value: money(Math.abs(free - amount)),
-        tone: ok ? "positive" : "negative",
-      },
-    ],
-    points: ok
-      ? [
-          "Buying this still leaves your cash buffer intact — that's the right way to spend.",
-          "If it's a want rather than a need, check the budget category before buying.",
-          "Anything over ~1% of monthly income is worth sleeping on for a day.",
-        ]
-      : [
-          "Protect essentials and the buffer first — dipping in is how a purchase becomes a credit-card balance.",
-          "Check the Bills page: shifting one due date can free up room quickly.",
-          "If it's essential, split the payment across two paychecks.",
-        ],
+    title: `${AFFORDABILITY_LABEL[result.status]} — ${money(amount)}`,
+    summary: result.explanation,
+    figures,
+    points,
     followUps: [
       "What bills are due in the next 30 days?",
-      "What's left in my budget?",
-      "How much cash do I have?",
+      "What's my projected balance?",
+      "How much is safe to spend?",
     ],
   };
 }

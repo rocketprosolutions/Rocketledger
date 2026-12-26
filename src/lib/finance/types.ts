@@ -34,6 +34,10 @@ export interface Account {
   includeInNetWorth: boolean;
   active: boolean;
   balanceHistory?: BalanceSnapshot[]; // chronological balance snapshots
+  // Per-account minimum cash reserve (cents). When set, the affordability
+  // simulator and the dashboard's Safe-to-Spend figure use this instead of the
+  // global `preferences.cashBufferTarget`.
+  minReserve?: number;
   createdAt: string;
   updatedAt: string;
 }
@@ -350,6 +354,52 @@ export interface FinanceState {
   // Member-scoped budgets live here (NOT in `budgets`, which holds the single
   // shared household budget per month) so app-wide reports stay correct.
   memberBudgets?: Budget[];
+  // "Can I Afford It?" — saved purchase simulations the user kept for later
+  // comparison. Purely a record of the inputs + the verdict at save time.
+  affordabilityScenarios?: AffordabilityScenario[];
+  // Dashboard reporting preferences: the default forecast window, the account
+  // the reporting cards scope to, and the period filter last used.
+  dashboardPrefs?: DashboardPrefs;
+  // Financial insight alerts the user has dismissed (by stable insight id).
+  dismissedInsightIds?: string[];
+}
+
+export interface DashboardPrefs {
+  period?: string; // DashboardPeriod value
+  accountId?: string | null; // null / "all" = every account
+  forecastDays?: number; // 7 | 14 | 30 | 60 | 90
+  // Dashboard-wide minimum cash reserve override (cents). When omitted the
+  // global cashBufferTarget / per-account reserve is used.
+  minReserve?: number | null;
+  // Stable ids of dashboard alerts the user dismissed.
+  dismissedAlerts?: string[];
+  // Widget ids hidden from the dashboard.
+  hidden?: string[];
+  // Widget ids in the user's preferred order.
+  order?: string[];
+  // Alert tuning: multiplier over the 3-month average that counts as "high".
+  highSpendMultiplier?: number;
+}
+
+export type AffordabilityStatus =
+  | "affordable"
+  | "caution"
+  | "not-recommended"
+  | "insufficient-info";
+
+export interface AffordabilityScenario {
+  id: ID;
+  name: string;
+  amount: number; // cents
+  date: string; // ISO planned purchase date
+  accountId: ID | null;
+  categoryId: ID | null;
+  recurring: boolean;
+  frequency: Frequency;
+  minReserve: number; // cents
+  horizonDays: number;
+  status: AffordabilityStatus;
+  createdAt: string;
 }
 
 export interface GreenlightLoad {
