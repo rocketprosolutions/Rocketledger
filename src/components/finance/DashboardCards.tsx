@@ -48,20 +48,21 @@ export function NetWorthCard({ value }: { value: number }) {
   );
 }
 
-export function CashFlowCard({ value }: { value: number }) {
+export function CashFlowCard({ value, sub }: { value: number; sub?: string }) {
   return (
     <DashboardStatLink to="/reports">
       <StatCard
-        label="Monthly Cash Flow"
+        label="Net Cash Flow"
         value={money(value)}
         tone={value >= 0 ? "positive" : "negative"}
         icon={<TrendingUp className="h-5 w-5" />}
+        sub={sub}
       />
     </DashboardStatLink>
   );
 }
 
-export function IncomeAfterExpensesCard({ value }: { value: number }) {
+export function IncomeAfterExpensesCard({ value, sub }: { value: number; sub?: string }) {
   return (
     <DashboardStatLink to="/forecast">
       <StatCard
@@ -69,12 +70,13 @@ export function IncomeAfterExpensesCard({ value }: { value: number }) {
         value={money(value)}
         tone={value >= 0 ? "positive" : "negative"}
         icon={<PiggyBank className="h-5 w-5" />}
+        sub={sub}
       />
     </DashboardStatLink>
   );
 }
 
-export function SavingsRateCard({ value }: { value: number }) {
+export function SavingsRateCard({ value, sub }: { value: number; sub?: string }) {
   return (
     <DashboardStatLink to="/savings">
       <StatCard
@@ -82,6 +84,7 @@ export function SavingsRateCard({ value }: { value: number }) {
         value={`${value.toFixed(0)}%`}
         tone={value >= 10 ? "positive" : "warning"}
         icon={<Target className="h-5 w-5" />}
+        sub={sub}
       />
     </DashboardStatLink>
   );

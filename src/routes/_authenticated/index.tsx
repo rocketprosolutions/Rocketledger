@@ -16,8 +16,10 @@ import {
   SlidersHorizontal,
 } from "lucide-react";
 import { useFinance } from "@/lib/finance/store";
-import { money, shortDate, daysBetween, todayISO } from "@/lib/finance/money";
+import { money, shortDate, daysBetween, todayISO, monthLabel } from "@/lib/finance/money";
 import { DashboardSpendingCard } from "@/components/finance/DashboardSpendingCard";
+import { useDashboardRange } from "@/components/finance/DashboardPeriodBar";
+import { flowTotals } from "@/lib/finance/dashboard-metrics";
 import {
   availableCash,
   monthIncome,
@@ -28,7 +30,6 @@ import {
   upcomingBills,
   overdueBills,
   budgetUtilization,
-  savingsRate,
   debtToIncome,
   emergencyFundCoverage,
   essentialMonthlyExpenses,
@@ -109,7 +110,11 @@ function DashboardPage() {
   const cash = useMemo(() => dashboardCash(state), [state]);
   const cardConfig = useMemo(() => getDashboardCards(state), [state]);
   const cardVisible = (id: DashboardCardId) => cardConfig.find((c) => c.id === id)?.visible ?? true;
-  const inc = monthIncome(state, year, month);
+  // Reporting-range flows. Same engine the command center uses, so the
+  // reporting cards below can never disagree with the selected period.
+  const range = useDashboardRange();
+  const flows = useMemo(() => flowTotals(state, range), [state, range]);
+
   const exp = monthExpenses(state, year, month);
   const nw = netWorth(state);
   const debt = totalDebt(state);
@@ -117,7 +122,6 @@ function DashboardPage() {
   const upcoming = upcomingBills(state, 30);
   const overdue = overdueBills(state);
   const remainingBudget = budgetTotal(getBudget(state, year, month)) - exp;
-  const cashFlow = inc.received - exp;
 
   const ieData = months.map((m) => ({
     label: m.label,
@@ -137,7 +141,6 @@ function DashboardPage() {
       name: state.categories.find((c) => c.id === l.categoryId)?.name || "Other",
     })) || [];
 
-  const sr = savingsRate(state);
   const dti = debtToIncome(state);
   const ef = emergencyFundCoverage(state);
   const essExp = essentialMonthlyExpenses(state);
@@ -266,11 +269,11 @@ function DashboardPage() {
               className="block transition-transform hover:-translate-y-0.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background rounded-xl"
             >
               <StatCard
-                label="Monthly Income"
-                value={money(inc.received)}
+                label="Income"
+                value={money(flows.income)}
                 tone="positive"
                 icon={<TrendingUp className="h-5 w-5" />}
-                sub={`Expected: ${money(inc.expected)}`}
+                sub={range.label}
               />
             </Link>
           )}
@@ -280,11 +283,11 @@ function DashboardPage() {
               className="block transition-transform hover:-translate-y-0.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background rounded-xl"
             >
               <StatCard
-                label="Monthly Expenses"
-                value={money(exp)}
+                label="Expenses"
+                value={money(flows.expenses)}
                 tone="negative"
                 icon={<TrendingDown className="h-5 w-5" />}
-                sub={`Budget: ${money(budgetTotal(budget))}`}
+                sub={range.label}
               />
             </Link>
           )}
@@ -298,7 +301,7 @@ function DashboardPage() {
                 value={money(remainingBudget)}
                 tone={remainingBudget >= 0 ? "positive" : "negative"}
                 icon={<PiggyBank className="h-5 w-5" />}
-                sub={`${budgetUtilization(state).toFixed(0)}% used`}
+                sub={`${monthLabel(year, month)} · ${budgetUtilization(state).toFixed(0)}% used`}
               />
             </Link>
           )}
@@ -339,11 +342,13 @@ function DashboardPage() {
 
         {/* Cash flow row */}
         <div className="mt-4 grid grid-cols-2 gap-4 lg:grid-cols-5">
-          {cardVisible("cashFlow") && <CashFlowCard value={cashFlow} />}
+          {cardVisible("cashFlow") && <CashFlowCard value={flows.net} sub={range.label} />}
           {cardVisible("incomeAfterExpenses") && (
-            <IncomeAfterExpensesCard value={inc.received - exp} />
+            <IncomeAfterExpensesCard value={flows.net} sub={range.label} />
           )}
-          {cardVisible("savingsRate") && <SavingsRateCard value={sr} />}
+          {cardVisible("savingsRate") && (
+            <SavingsRateCard value={flows.savingsRate} sub={range.label} />
+          )}
           {cardVisible("debtToIncome") && <DebtToIncomeCard value={dti} />}
           {cardVisible("cashRunway") && (
             <CashRunwayCard
@@ -379,7 +384,10 @@ function DashboardPage() {
               }
             >
               <IncomeExpenseBar data={ieData} />
-              <div className="mt-3 grid grid-cols-3 gap-2 border-t border-border pt-3 text-center">
+              <div className="mt-3 border-t border-border pt-2 text-center text-[10px] uppercase tracking-wide text-muted-foreground">
+                Last {period} months · recorded
+              </div>
+              <div className="mt-2 grid grid-cols-3 gap-2 text-center">
                 <div>
                   <div className="text-[10px] uppercase tracking-wide text-muted-foreground">
                     Income
@@ -423,7 +431,11 @@ function DashboardPage() {
               }
             >
               <div className="space-y-4">
-                <HealthRow label="Savings rate" value={`${sr.toFixed(0)}%`} good={sr >= 20} />
+                <HealthRow
+                  label="Savings rate"
+                  value={`${flows.savingsRate.toFixed(0)}%`}
+                  good={flows.savingsRate >= 20}
+                />
                 <HealthRow label="Debt-to-income" value={`${dti.toFixed(0)}%`} good={dti <= 36} />
                 <HealthRow label="Emergency fund" value={`${ef.toFixed(1)} mo`} good={ef >= 3} />
                 <HealthRow

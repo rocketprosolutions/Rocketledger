@@ -139,3 +139,27 @@ test("the category breakdown follows the same range", () => {
   );
   expect(march).toEqual([{ categoryId: "cat-groceries", amount: 35000 }]);
 });
+
+test("the period's savings rate follows the range, not the current month", () => {
+  const state = base({
+    accounts: [acct("chk", 0)],
+    income: [income("pay", 100000, "2026-03-10")],
+    expenses: [expense("rent", 25000, "2026-03-12")],
+  });
+
+  const march = flowTotals(
+    state,
+    resolvePeriod("custom", { from: "2026-03-01", to: "2026-03-31" }),
+  );
+  expect(march.savingsRate).toBe(75);
+
+  // The same records fall outside April, so the range reports no activity
+  // rather than borrowing the current month's figures.
+  const april = flowTotals(
+    state,
+    resolvePeriod("custom", { from: "2026-04-01", to: "2026-04-30" }),
+  );
+  expect(april.income).toBe(0);
+  expect(april.expenses).toBe(0);
+  expect(april.savingsRate).toBe(0);
+});
