@@ -39,7 +39,9 @@ function toRows(series: DailyPoint[]): ChartRow[] {
     inflow: p.inflow / 100,
     outflow: p.outflow / 100,
     purchase: p.purchase / 100,
-    notes: p.events.map((e) => `${e.label} ${e.amount < 0 ? "-" : "+"}${money(Math.abs(e.amount))}`),
+    notes: p.events.map(
+      (e) => `${e.label} ${e.amount < 0 ? "-" : "+"}${money(Math.abs(e.amount))}`,
+    ),
   }));
 }
 
@@ -146,7 +148,11 @@ export function AffordabilityChart({
               fill: "var(--color-warning)",
             }}
           />
-          <ReferenceLine x={purchaseDate.slice(5)} stroke="var(--color-primary)" strokeOpacity={0.4} />
+          <ReferenceLine
+            x={purchaseDate.slice(5)}
+            stroke="var(--color-primary)"
+            strokeOpacity={0.4}
+          />
           <Line
             type="monotone"
             dataKey="baseline"

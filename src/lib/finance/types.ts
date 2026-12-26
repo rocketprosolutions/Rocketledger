@@ -382,10 +382,7 @@ export interface DashboardPrefs {
 }
 
 export type AffordabilityStatus =
-  | "affordable"
-  | "caution"
-  | "not-recommended"
-  | "insufficient-info";
+  "affordable" | "caution" | "not-recommended" | "insufficient-info";
 
 export interface AffordabilityScenario {
   id: ID;

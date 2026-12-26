@@ -31,7 +31,14 @@ export function DashboardAlertsWidget() {
         minReserve: prefs.minReserve ?? null,
         highSpendMultiplier: prefs.highSpendMultiplier ?? 1.5,
       }).filter((a) => !dismissed.includes(a.id)),
-    [state, prefs.accountId, prefs.forecastDays, prefs.minReserve, prefs.highSpendMultiplier, dismissed],
+    [
+      state,
+      prefs.accountId,
+      prefs.forecastDays,
+      prefs.minReserve,
+      prefs.highSpendMultiplier,
+      dismissed,
+    ],
   );
 
   const dismiss = (id: string) =>
@@ -81,7 +88,12 @@ export function DashboardAlertsWidget() {
                   <div className="text-[11px] leading-snug text-muted-foreground">{a.detail}</div>
                 </div>
                 {a.to && (
-                  <Button size="sm" variant="ghost" className="h-6 shrink-0 px-2 text-[11px]" asChild>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    className="h-6 shrink-0 px-2 text-[11px]"
+                    asChild
+                  >
                     <Link to={a.to}>View</Link>
                   </Button>
                 )}

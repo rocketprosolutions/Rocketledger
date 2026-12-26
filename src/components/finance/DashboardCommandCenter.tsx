@@ -55,10 +55,7 @@ function Comparison({ current, previous }: { current: number; previous: number }
   const Icon = up ? ArrowUpRight : ArrowDownRight;
   return (
     <span
-      className={cn(
-        "inline-flex items-center gap-0.5",
-        up ? "text-success" : "text-destructive",
-      )}
+      className={cn("inline-flex items-center gap-0.5", up ? "text-success" : "text-destructive")}
     >
       <Icon className="h-3 w-3" />
       {money(Math.abs(diff))} vs prev
@@ -116,8 +113,9 @@ export function DashboardCommandCenter() {
 
   const scopedAccount = accountId === "all" ? null : accountId;
 
-  const setPrefs = (patch: Partial<{ period: string; accountId: string | null; forecastDays: number }>) =>
-    setState((s) => ({ ...s, dashboardPrefs: { ...(s.dashboardPrefs ?? {}), ...patch } }));
+  const setPrefs = (
+    patch: Partial<{ period: string; accountId: string | null; forecastDays: number }>,
+  ) => setState((s) => ({ ...s, dashboardPrefs: { ...(s.dashboardPrefs ?? {}), ...patch } }));
 
   const range = useMemo(() => resolvePeriod(period), [period]);
   const prevRange = useMemo(() => previousPeriod(range), [range]);
@@ -239,7 +237,9 @@ export function DashboardCommandCenter() {
           to="/forecast"
           label="Lowest Projected"
           value={money(safe.lowest)}
-          tone={safe.lowest < 0 ? "negative" : safe.lowest < safe.minReserve ? "warning" : "positive"}
+          tone={
+            safe.lowest < 0 ? "negative" : safe.lowest < safe.minReserve ? "warning" : "positive"
+          }
           icon={<TrendingDown className="h-5 w-5" />}
           tooltip="The lowest balance the forecast reaches, and the date it happens. This is what affordability is judged on — not the ending balance."
           period={safe.lowestDate ?? `Next ${forecastDays} days`}

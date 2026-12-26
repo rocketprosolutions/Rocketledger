@@ -95,9 +95,7 @@ export function generateDashboardAlerts(
   }
 
   // 3. Expected income that hasn't been confirmed received.
-  const uncertain = state.income.filter(
-    (i) => i.status === "expected" || i.status === "overdue",
-  );
+  const uncertain = state.income.filter((i) => i.status === "expected" || i.status === "overdue");
   if (uncertain.length) {
     const total = uncertain.reduce(
       (s, i) => s + (i.grossAmount - i.taxesWithheld - i.otherDeductions),
@@ -232,11 +230,11 @@ export function generateDashboardAlerts(
     (state.preferences.taxReservePercent ?? 0) + (state.preferences.stateTaxReservePercent ?? 0);
   if (reservePct > 0) {
     const receivedYTD = state.income
-      .filter((i) => i.status === "received" && (i.actualDate ?? i.expectedDate).startsWith(String(year)))
+      .filter(
+        (i) => i.status === "received" && (i.actualDate ?? i.expectedDate).startsWith(String(year)),
+      )
       .reduce((s, i) => s + (i.grossAmount - i.taxesWithheld - i.otherDeductions), 0);
-    const paid = state.taxPayments
-      .filter((t) => t.year === year)
-      .reduce((s, t) => s + t.amount, 0);
+    const paid = state.taxPayments.filter((t) => t.year === year).reduce((s, t) => s + t.amount, 0);
     const owed = Math.round((receivedYTD * reservePct) / 100) - paid;
     if (owed > 10000) {
       push({

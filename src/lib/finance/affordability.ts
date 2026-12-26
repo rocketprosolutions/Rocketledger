@@ -141,7 +141,13 @@ export function simulatePurchase(
   if (purchaseDate > windowEnd) windowEnd = purchaseDate;
 
   const starting = startingBalanceFor(state, accountId);
-  const events = collectAccountEvents(state, accountId, today, windowEnd, input.includeExpectedIncome);
+  const events = collectAccountEvents(
+    state,
+    accountId,
+    today,
+    windowEnd,
+    input.includeExpectedIncome,
+  );
   const purchaseMap = purchaseDatesFor(
     input.amount,
     purchaseDate,
@@ -170,7 +176,9 @@ export function simulatePurchase(
   const balanceAfterPurchase = idx >= 0 ? (series[idx]?.withPurchase ?? starting) : starting;
 
   const endingBefore = series.length ? (series[series.length - 1]?.baseline ?? starting) : starting;
-  const endingAfter = series.length ? (series[series.length - 1]?.withPurchase ?? starting) : starting;
+  const endingAfter = series.length
+    ? (series[series.length - 1]?.withPurchase ?? starting)
+    : starting;
 
   // How many times the purchase debits the account inside the window.
   const occurrences = [...purchaseMap.keys()].filter((d) => d >= purchaseDate).length || 1;

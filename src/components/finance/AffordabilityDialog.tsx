@@ -214,7 +214,8 @@ export function AffordabilityDialog({
   };
 
   const ask = () => {
-    const q = amountCents > 0 ? `Can I afford ${money(amountCents)}?` : "How much is safe to spend?";
+    const q =
+      amountCents > 0 ? `Can I afford ${money(amountCents)}?` : "How much is safe to spend?";
     setAskAnswer(askMoney(q, state));
   };
 
@@ -283,7 +284,12 @@ export function AffordabilityDialog({
                     <Badge variant="secondary" className="shrink-0 text-[10px] capitalize">
                       {sc.status.replace("-", " ")}
                     </Badge>
-                    <Button size="sm" variant="ghost" className="h-6 px-2" onClick={() => loadScenario(sc)}>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      className="h-6 px-2"
+                      onClick={() => loadScenario(sc)}
+                    >
                       Load
                     </Button>
                     <Button

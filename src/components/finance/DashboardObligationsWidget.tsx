@@ -6,7 +6,14 @@
 
 import { useMemo } from "react";
 import { Link } from "@tanstack/react-router";
-import { AlertTriangle, ArrowRight, CalendarClock, CreditCard, Receipt, TrendingUp } from "lucide-react";
+import {
+  AlertTriangle,
+  ArrowRight,
+  CalendarClock,
+  CreditCard,
+  Receipt,
+  TrendingUp,
+} from "lucide-react";
 import { money, shortDate, todayISO, daysBetween } from "@/lib/finance/money";
 import { useFinance } from "@/lib/finance/store";
 import { isBillPaid } from "@/lib/finance/bill-status";
@@ -78,14 +85,18 @@ export function DashboardObligationsWidget() {
     >
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
         <div className="rounded-lg border border-border px-3 py-2">
-          <div className="text-[11px] uppercase tracking-wide text-muted-foreground">Due 7 days</div>
+          <div className="text-[11px] uppercase tracking-wide text-muted-foreground">
+            Due 7 days
+          </div>
           <div className="text-sm font-semibold tabular-nums text-foreground">
             {money(sum(data.due7))}
           </div>
           <div className="text-[11px] text-muted-foreground">{data.due7.length} bill(s)</div>
         </div>
         <div className="rounded-lg border border-border px-3 py-2">
-          <div className="text-[11px] uppercase tracking-wide text-muted-foreground">Due 30 days</div>
+          <div className="text-[11px] uppercase tracking-wide text-muted-foreground">
+            Due 30 days
+          </div>
           <div className="text-sm font-semibold tabular-nums text-foreground">
             {money(sum(data.due30))}
           </div>
@@ -140,7 +151,9 @@ export function DashboardObligationsWidget() {
                 <li key={b.id} className="flex items-center gap-2 text-xs">
                   <span className="min-w-0 flex-1 truncate text-foreground">{b.name}</span>
                   <span className="shrink-0 text-muted-foreground">{shortDate(b.dueDate)}</span>
-                  <span className="shrink-0 tabular-nums text-foreground">{money(b.amountDue)}</span>
+                  <span className="shrink-0 tabular-nums text-foreground">
+                    {money(b.amountDue)}
+                  </span>
                 </li>
               ))}
             </ul>
@@ -158,7 +171,9 @@ export function DashboardObligationsWidget() {
               {data.expectedIncome.slice(0, 3).map((i) => (
                 <li key={i.id} className="flex items-center gap-2 text-xs">
                   <span className="min-w-0 flex-1 truncate text-foreground">{i.source}</span>
-                  <span className="shrink-0 text-muted-foreground">{shortDate(i.expectedDate)}</span>
+                  <span className="shrink-0 text-muted-foreground">
+                    {shortDate(i.expectedDate)}
+                  </span>
                   <span className="shrink-0 tabular-nums text-success">
                     {money(i.grossAmount - i.taxesWithheld - i.otherDeductions)}
                   </span>

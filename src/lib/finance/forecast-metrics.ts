@@ -39,7 +39,10 @@ export function safeToSpend(
   opts: {
     accountId?: string | null;
     horizonDays?: number;
-    minReserve?: number;
+    // null / undefined both mean "use the account's own reserve, then the
+    // global cash-buffer target" — callers pass null when the user hasn't
+    // overridden the reserve.
+    minReserve?: number | null;
     includeExpectedIncome?: boolean;
   } = {},
 ): SafeToSpendResult {

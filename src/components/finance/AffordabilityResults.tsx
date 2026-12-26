@@ -111,7 +111,13 @@ export function AffordabilityResults({ result }: { result: AffordabilityResult }
         <Metric
           label="Lowest projected"
           value={money(result.lowestAfter)}
-          tone={result.lowestAfter < 0 ? "negative" : result.lowestAfter < result.minReserve ? "warning" : "positive"}
+          tone={
+            result.lowestAfter < 0
+              ? "negative"
+              : result.lowestAfter < result.minReserve
+                ? "warning"
+                : "positive"
+          }
           sub={result.lowestAfterDate ?? undefined}
         />
         <Metric
@@ -120,11 +126,7 @@ export function AffordabilityResults({ result }: { result: AffordabilityResult }
           tone={result.endingAfter < 0 ? "negative" : "default"}
           sub={`vs ${money(result.endingBefore)} without`}
         />
-        <Metric
-          label="Max safe purchase"
-          value={money(result.maxSafeAmount)}
-          tone="positive"
-        />
+        <Metric label="Max safe purchase" value={money(result.maxSafeAmount)} tone="positive" />
         <Metric
           label="Days below reserve"
           value={String(result.daysBelowReserve)}
@@ -155,7 +157,8 @@ export function AffordabilityResults({ result }: { result: AffordabilityResult }
 
       <div className="rounded-lg border border-border p-3">
         <div className="mb-2 flex items-center gap-2 text-xs font-medium text-muted-foreground">
-          <CalendarClock className="h-3.5 w-3.5" /> Projected cash flow — next {result.horizonDays} days
+          <CalendarClock className="h-3.5 w-3.5" /> Projected cash flow — next {result.horizonDays}{" "}
+          days
         </div>
         <AffordabilityChart
           series={result.series}
@@ -186,14 +189,13 @@ export function AffordabilityResults({ result }: { result: AffordabilityResult }
 
       {result.status !== "affordable" && (
         <div className="rounded-lg border border-border p-3">
-          <div className="mb-2 text-xs font-medium text-muted-foreground">
-            Better alternatives
-          </div>
+          <div className="mb-2 text-xs font-medium text-muted-foreground">Better alternatives</div>
           <ul className="space-y-1.5 text-xs text-muted-foreground">
             <li className="flex items-start gap-2">
               <ArrowUpRight className="mt-0.5 h-3.5 w-3.5 shrink-0 text-success" />
               <span>
-                Spend up to <span className="font-medium text-foreground">{money(result.maxSafeAmount)}</span>{" "}
+                Spend up to{" "}
+                <span className="font-medium text-foreground">{money(result.maxSafeAmount)}</span>{" "}
                 and stay above your reserve.
               </span>
             </li>

@@ -21,13 +21,7 @@ import { generateBillOccurrenceDates, isRecurringBill } from "./bill-recurring";
 import { dashboardCash } from "./dashboard-cash";
 
 export type ForecastEventKind =
-  | "income"
-  | "bill"
-  | "debt"
-  | "savings"
-  | "expense"
-  | "transfer"
-  | "tax";
+  "income" | "bill" | "debt" | "savings" | "expense" | "transfer" | "tax";
 
 export interface ForecastEvent {
   id: string;
