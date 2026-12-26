@@ -96,11 +96,11 @@ export function AppLayout({
       {/* Sidebar */}
       <aside
         className={cn(
-          "fixed inset-y-0 left-0 z-40 w-64 transform border-r border-sidebar-border bg-sidebar transition-transform duration-200 lg:translate-x-0",
+          "fixed inset-y-0 left-0 z-40 flex w-64 transform flex-col border-r border-sidebar-border bg-sidebar transition-transform duration-200 lg:translate-x-0",
           mobileOpen ? "translate-x-0" : "-translate-x-full",
         )}
       >
-        <div className="flex h-16 items-center gap-2.5 border-b border-sidebar-border px-4">
+        <div className="flex h-16 shrink-0 items-center gap-2.5 border-b border-sidebar-border px-4">
           <div className="orbit-pulse relative shrink-0">
             <div className="absolute -inset-1 rounded-lg bg-primary/20 blur-md" />
             <img
@@ -141,7 +141,7 @@ export function AppLayout({
             );
           })}
         </nav>
-        <div className="space-y-2 border-t border-sidebar-border p-3 lg:hidden">
+        <div className="shrink-0 space-y-2 border-t border-sidebar-border p-3 pb-20 lg:hidden">
           <Button
             variant="outline"
             size="default"

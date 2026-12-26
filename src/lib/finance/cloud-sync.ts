@@ -103,6 +103,58 @@ export function useCloudSync(
   // own save and avoid clobbering concurrent local edits with a stale remote.
   const lastWrittenAt = useRef<string | null>(null);
 
+  // Record the outcome of a save: remember the new row version (which is also
+  // the merge base for the next write) and, when the server had to merge
+  // another device's records in, adopt the merged blob right away so this
+  // device doesn't keep showing a copy that is missing them.
+  const applySaveResult = useCallback(
+    (
+      res: {
+        updated_at?: string | null;
+        merged?: boolean;
+        data?: Partial<FinanceState> | null;
+      } | null,
+    ) => {
+      if (!res) return;
+      if (res.updated_at) {
+        lastWrittenAt.current = res.updated_at;
+        writeLastWrite(res.updated_at);
+      }
+      if (res.merged && res.data) {
+        const reconciled = reconcileConfirmations(hydrateState(res.data));
+        skipNextSave.current = true;
+        setRawState(() => reconciled);
+        if (typeof window !== "undefined") {
+          try {
+            localStorage.setItem(LOCAL_KEY, JSON.stringify(reconciled));
+          } catch {
+            // quota
+          }
+        }
+      }
+    },
+    [setRawState],
+  );
+
+  // Push a state blob to the cloud. The row version this device last saw rides
+  // along so the server can merge instead of clobbering records another device
+  // added since — the fix for "I added a transaction on my phone and the web
+  // never got it" (a stale tab used to overwrite the whole blob).
+  const pushState = useCallback(
+    async (s: FinanceState) => {
+      const res = (await saveState({
+        data: { state: s, baseUpdatedAt: lastWrittenAt.current },
+      })) as {
+        updated_at?: string | null;
+        merged?: boolean;
+        data?: Partial<FinanceState> | null;
+      } | null;
+      applySaveResult(res);
+      return res;
+    },
+    [saveState, applySaveResult],
+  );
+
   // Immediately push the current local state to the cloud and clear the dirty
   // marker on success. Used by the mobile flush-on-hide path and by the
   // polling self-heal, so a dirty marker can never wedge a device out of sync.
@@ -111,18 +163,14 @@ export function useCloudSync(
     if (!userId || savingRef.current) return;
     savingRef.current = true;
     try {
-      const res = (await saveState({ data: stateRef.current })) as { updated_at?: string } | null;
+      await pushState(stateRef.current);
       writeDirty(false);
-      if (res?.updated_at) {
-        lastWrittenAt.current = res.updated_at;
-        writeLastWrite(res.updated_at);
-      }
     } catch {
       // Stay dirty — the next tick or the next edit retries.
     } finally {
       savingRef.current = false;
     }
-  }, [userId, saveState]);
+  }, [userId, pushState]);
 
   // Explicit user-initiated reconcile with the cloud. Pushes any pending local
   // edits first (so nothing is lost), then adopts the newest cloud copy. This
@@ -344,12 +392,8 @@ export function useCloudSync(
           // "I made a change and refresh reverted it").
           setRawState(() => hydrateState(live));
           try {
-            const res = (await saveState({ data: live })) as { updated_at?: string } | null;
+            await pushState(live);
             writeDirty(false);
-            if (res?.updated_at) {
-              lastWrittenAt.current = res.updated_at;
-              writeLastWrite(res.updated_at);
-            }
           } catch (err) {
             if (active) {
               const msg = err instanceof Error ? err.message : "Save failed";
@@ -401,13 +445,9 @@ export function useCloudSync(
           // user (they entered data on this device before cloud sync ran).
           // Push it up so other devices can load it on next sign-in.
           try {
-            const res = (await saveState({ data: live })) as { updated_at?: string } | null;
+            await pushState(live);
             writeDirty(false);
             writeOwner(userId);
-            if (res?.updated_at) {
-              lastWrittenAt.current = res.updated_at;
-              writeLastWrite(res.updated_at);
-            }
           } catch (err) {
             if (active) {
               const msg = err instanceof Error ? err.message : "Initial upload failed";
@@ -569,11 +609,7 @@ export function useCloudSync(
     writeDirty(true);
     const t = setTimeout(async () => {
       try {
-        const res = (await saveState({ data: state })) as { updated_at?: string } | null;
-        if (res?.updated_at) {
-          lastWrittenAt.current = res.updated_at;
-          writeLastWrite(res.updated_at);
-        }
+        await pushState(state);
         // Save confirmed in the cloud — local is no longer ahead of remote.
         writeDirty(false);
       } catch (err) {
