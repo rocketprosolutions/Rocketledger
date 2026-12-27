@@ -1,4 +1,5 @@
 // Compact register view for the ledger — a streamlined list of entries.
+import { Fragment } from "react";
 import { Pencil, StickyNote } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -13,6 +14,7 @@ import type { LedgerEntry } from "@/lib/finance/ledger";
 export function CompactView({
   entries,
   today,
+  todayMarkerIndex,
   onConfirm,
   onUnconfirm,
   onEdit,
@@ -23,18 +25,32 @@ export function CompactView({
   onToggleSelect,
   focusedId,
   onRowFocus,
-}: RowHandlers & { entries: LedgerEntry[]; today?: string }) {
+}: RowHandlers & {
+  entries: LedgerEntry[];
+  today?: string;
+  /** Index of the first entry dated today or later — where the "Today" divider goes. */
+  todayMarkerIndex?: number | null;
+}) {
   return (
     <div className="divide-y divide-border/60">
-      {entries.map((e) => {
+      {entries.map((e, i) => {
         const tags = tagsFor(e.id);
         const note = noteFor(e.id);
         const selected = selectedIds.has(e.id);
         const focused = focusedId === e.id;
         return (
-          <div
-            key={e.id}
-            data-ledger-id={e.id}
+          <Fragment key={e.id}>
+            {i === todayMarkerIndex && (
+              <div id="ledger-today-marker" className="flex items-center gap-2 py-1.5">
+                <span className="h-px flex-1 bg-primary/40" />
+                <span className="rounded-full bg-primary px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-primary-foreground">
+                  Today · {today ? shortDate(today) : ""}
+                </span>
+                <span className="h-px flex-1 bg-primary/40" />
+              </div>
+            )}
+            <div
+              data-ledger-id={e.id}
             onClick={() => onRowFocus?.(e.id)}
             className={`flex items-center gap-2 rounded-md py-2 pl-2 -ml-2 transition-all ${
               selected
@@ -124,7 +140,8 @@ export function CompactView({
                 <Pencil className="h-3.5 w-3.5" />
               </Button>
             )}
-          </div>
+            </div>
+          </Fragment>
         );
       })}
     </div>

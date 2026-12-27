@@ -1,22 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
-import {
-  BookOpen,
-  Download,
-  FileText,
-  ArrowDownToLine,
-  ArrowUpFromLine,
-  Scale,
-  Check,
-  CheckCheck,
-  Undo2,
-  Columns3,
-  SlidersHorizontal,
-  CalendarDays,
-  Trash2,
-  X,
-} from "lucide-react";
+import { Scale, CheckCheck, Undo2, CalendarDays, Trash2, X } from "lucide-react";
 import { useFinance } from "@/lib/finance/store";
 import { money, todayISO } from "@/lib/finance/money";
 import {
@@ -49,6 +34,7 @@ import { useLedgerInlineEdit } from "@/components/finance/useLedgerInlineEdit";
 import { LedgerSparkline } from "@/components/finance/LedgerSparkline";
 import { SyncNowButton } from "@/components/finance/SyncNowButton";
 import { LedgerQuickFilters } from "@/components/finance/LedgerQuickFilters";
+import { LedgerTodayPanel } from "@/components/finance/LedgerTodayPanel";
 import { StatCard, SectionCard, EmptyState } from "@/components/finance/widgets";
 import { LedgerSummarySection, useLedgerBalances } from "@/components/finance/LedgerSummaryCards";
 import { getLedgerNote, getLedgerTags } from "@/lib/finance/ledger-notes";
@@ -61,38 +47,23 @@ import {
 } from "@/components/finance/quick-add";
 import { QuickAddBill } from "@/components/finance/QuickAddBillDialog";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
-} from "@/components/ui/dropdown-menu";
-import {
-  ConfirmButton,
   DEFAULT_COLUMNS,
   VIEW_MODES,
-  TYPE_BADGE,
   sortEntries,
   type ViewMode,
   type SortField,
   type SortDir,
   type ColumnToggles,
 } from "@/components/finance/LedgerViews";
+import {
+  LedgerFiltersPanel,
+  type ConfirmFilter,
+} from "@/components/finance/LedgerFiltersPanel";
 import { DetailView } from "@/components/finance/LedgerDetailView";
 import { CompactView } from "@/components/finance/LedgerCompactView";
 import { GroupedView } from "@/components/finance/LedgerGroupedView";
 import { LedgerSimulationView } from "@/components/finance/LedgerSimulationView";
-import type { InlineField } from "@/components/finance/LedgerInlineTypes";
 
 export const Route = createFileRoute("/_authenticated/ledger")({
   head: () => ({
@@ -114,21 +85,6 @@ export const Route = createFileRoute("/_authenticated/ledger")({
   component: LedgerPage,
 });
 
-type ConfirmFilter = "all" | "confirmed" | "unconfirmed";
-
-const TYPE_OPTIONS: LedgerType[] = [
-  "income",
-  "expense",
-  "bill",
-  "transfer-in",
-  "transfer-out",
-  "debt-payment",
-  "savings",
-  "tax",
-  "refund",
-  "adjustment",
-  "opening",
-];
 
 function LedgerPage() {
   const {
@@ -179,7 +135,9 @@ function LedgerPage() {
     const last7 = new Date();
     last7.setDate(last7.getDate() - 7);
     const last7Str = last7.toISOString().slice(0, 10);
-    if (quickFilter === "this-month") {
+    if (quickFilter === "today") {
+      entries = entries.filter((e) => e.date === now);
+    } else if (quickFilter === "this-month") {
       entries = entries.filter((e) => e.date >= monthStart && e.date <= now);
     } else if (quickFilter === "last-7") {
       entries = entries.filter((e) => e.date >= last7Str && e.date <= now);
@@ -219,6 +177,13 @@ function LedgerPage() {
   }, [filtered, allEntries, sortField, sortDir]);
   const summary = useMemo(() => ledgerSummary(filtered), [filtered]);
   const { runningBalance, projectedBalance } = useLedgerBalances(allEntries);
+  // Where the "Today" divider belongs — only meaningful in date order, and only
+  // when something actually sits above today.
+  const todayMarkerIndex = useMemo(() => {
+    if (sortField !== "date" || sortDir !== "asc") return null;
+    const idx = sorted.findIndex((e) => e.date >= today);
+    return idx > 0 ? idx : null;
+  }, [sorted, sortField, sortDir, today]);
 
   const toggleType = (t: LedgerType) =>
     setTypes((prev) => (prev.includes(t) ? prev.filter((x) => x !== t) : [...prev, t]));
@@ -346,6 +311,32 @@ function LedgerPage() {
 
   const onInlineEdit = useLedgerInlineEdit();
 
+  // "Where you are today" actions — scroll to the Today divider, filter to
+  // today's rows, or clear everything already due.
+  const jumpToToday = () => {
+    const el = document.getElementById("ledger-today-marker");
+    if (el) {
+      el.scrollIntoView({ behavior: "smooth", block: "center" });
+      return;
+    }
+    setQuickFilter("");
+    setFrom(today);
+    setTo("");
+    toast("No rows before today — showing today onward.");
+  };
+
+  const showTodayOnly = () => {
+    setQuickFilter("today");
+    setFrom("");
+    setTo("");
+  };
+
+  const confirmDue = (ids: string[]) => {
+    if (!ids.length) return;
+    setState((s) => confirmAll(s, ids));
+    toast.success(`Confirmed ${ids.length} due transaction${ids.length === 1 ? "" : "s"}.`);
+  };
+
   const rowHandlers = {
     onConfirm,
     onUnconfirm,
@@ -371,6 +362,17 @@ function LedgerPage() {
         onAddGoal={() => setAddGoal(true)}
         onAddRefund={() => setAddRefund(true)}
         onAddCredit={() => setAddCredit(true)}
+      />
+      <LedgerTodayPanel
+        onJumpToToday={jumpToToday}
+        onShowTodayOnly={showTodayOnly}
+        onConfirmDue={confirmDue}
+      />
+      <LedgerQuickFilters
+        quickFilter={quickFilter}
+        setQuickFilter={setQuickFilter}
+        allEntries={allEntries}
+        runningBalance={runningBalance}
       />
       <QuickAddIncome open={addIncome} onOpenChange={setAddIncome} />
       <QuickAddExpense open={addExpense} onOpenChange={setAddExpense} />
@@ -449,168 +451,34 @@ function LedgerPage() {
         </div>
       </div>
 
-      <SectionCard
-        title="Filters"
-        action={
-          <div className="flex gap-2">
-            <Button variant="outline" size="sm" onClick={reset}>
-              Reset
-            </Button>
-            <Button variant="outline" size="sm" onClick={exportCsv} disabled={!sorted.length}>
-              <Download className="h-4 w-4" /> CSV
-            </Button>
-            <Button size="sm" onClick={exportPdf} disabled={!sorted.length}>
-              <FileText className="h-4 w-4" /> PDF
-            </Button>
-          </div>
-        }
-      >
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
-          <div className="space-y-1.5">
-            <label className="text-xs font-medium text-muted-foreground">Account</label>
-            <Select value={account} onValueChange={setAccount}>
-              <SelectTrigger className="w-full">
-                <SelectValue placeholder="All accounts" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">All accounts</SelectItem>
-                {state.accounts.map((a) => (
-                  <SelectItem key={a.id} value={a.id}>
-                    {a.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-          <div className="space-y-1.5">
-            <label className="text-xs font-medium text-muted-foreground">Confirmation</label>
-            <Select
-              value={confirmFilter}
-              onValueChange={(v) => setConfirmFilter(v as ConfirmFilter)}
-            >
-              <SelectTrigger className="w-full">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">All entries</SelectItem>
-                <SelectItem value="confirmed">Confirmed only</SelectItem>
-                <SelectItem value="unconfirmed">Unconfirmed only</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
-          <div className="space-y-1.5">
-            <label className="text-xs font-medium text-muted-foreground">Type</label>
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button variant="outline" size="sm" className="w-full justify-start">
-                  <SlidersHorizontal className="mr-2 h-4 w-4" />
-                  {types.length ? `${types.length} selected` : "All types"}
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent className="w-56">
-                <DropdownMenuLabel>Transaction types</DropdownMenuLabel>
-                <DropdownMenuSeparator />
-                {TYPE_OPTIONS.map((t) => (
-                  <DropdownMenuItem
-                    key={t}
-                    className="cursor-pointer gap-2 capitalize"
-                    onClick={(e) => {
-                      e.preventDefault();
-                      toggleType(t);
-                    }}
-                  >
-                    <span
-                      className={`flex h-4 w-4 items-center justify-center rounded border ${
-                        types.includes(t)
-                          ? "border-primary bg-primary text-primary-foreground"
-                          : "border-border"
-                      }`}
-                    >
-                      {types.includes(t) && <Check className="h-3 w-3" />}
-                    </span>
-                    {ledgerTypeLabel(t)}
-                  </DropdownMenuItem>
-                ))}
-              </DropdownMenuContent>
-            </DropdownMenu>
-          </div>
-          <div className="space-y-1.5">
-            <label className="text-xs font-medium text-muted-foreground">Search</label>
-            <Input
-              placeholder="Description, category…"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-            />
-          </div>
-          <div className="grid grid-cols-2 gap-2">
-            <div className="space-y-1.5">
-              <label className="text-xs font-medium text-muted-foreground">From</label>
-              <Input type="date" value={from} onChange={(e) => setFrom(e.target.value)} />
-            </div>
-            <div className="space-y-1.5">
-              <label className="text-xs font-medium text-muted-foreground">To</label>
-              <Input type="date" value={to} onChange={(e) => setTo(e.target.value)} />
-            </div>
-          </div>
-        </div>
-
-        {view === "detail" && (
-          <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-border pt-3">
-            <span className="text-xs font-medium text-muted-foreground">Columns:</span>
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button variant="ghost" size="sm" className="h-7 gap-1">
-                  <Columns3 className="h-3.5 w-3.5" /> Show / hide
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent className="w-48" align="start">
-                <DropdownMenuLabel>Toggle columns</DropdownMenuLabel>
-                <DropdownMenuSeparator />
-                {(Object.keys(DEFAULT_COLUMNS) as (keyof ColumnToggles)[]).map((k) => (
-                  <DropdownMenuItem
-                    key={k}
-                    className="cursor-pointer gap-2 capitalize"
-                    onClick={(e) => {
-                      e.preventDefault();
-                      setColumns((c) => ({ ...c, [k]: !c[k] }));
-                    }}
-                  >
-                    <span
-                      className={`flex h-4 w-4 items-center justify-center rounded border ${
-                        columns[k]
-                          ? "border-primary bg-primary text-primary-foreground"
-                          : "border-border"
-                      }`}
-                    >
-                      {columns[k] && <Check className="h-3 w-3" />}
-                    </span>
-                    {k === "in"
-                      ? "In"
-                      : k === "out"
-                        ? "Out"
-                        : k === "balance"
-                          ? "Running balance"
-                          : k === "projected"
-                            ? "Projected balance"
-                            : k === "actual"
-                              ? "Actual balance + diff"
-                              : k}
-                  </DropdownMenuItem>
-                ))}
-              </DropdownMenuContent>
-            </DropdownMenu>
-            <span className="ml-auto text-xs text-muted-foreground">
-              Click a column header to sort
-            </span>
-          </div>
-        )}
-      </SectionCard>
+      <LedgerFiltersPanel
+        accounts={state.accounts}
+        account={account}
+        setAccount={setAccount}
+        confirmFilter={confirmFilter}
+        setConfirmFilter={setConfirmFilter}
+        types={types}
+        onToggleType={toggleType}
+        search={search}
+        setSearch={setSearch}
+        from={from}
+        setFrom={setFrom}
+        to={to}
+        setTo={setTo}
+        view={view}
+        columns={columns}
+        setColumns={setColumns}
+        onReset={reset}
+        onExportCsv={exportCsv}
+        onExportPdf={exportPdf}
+        canExport={sorted.length > 0}
+      />
 
       <div className="mt-4">
         <SectionCard
           title={`Ledger (${sorted.length})`}
           action={
-            <Button size="sm" variant="ghost" onClick={() => setFrom(today)} title="Jump to today">
+            <Button size="sm" variant="ghost" onClick={jumpToToday} title="Jump to today">
               <CalendarDays className="h-4 w-4" /> Today
             </Button>
           }
@@ -649,12 +517,18 @@ function LedgerPage() {
             view === "grouped" ? (
               <GroupedView entries={sorted} today={today} {...rowHandlers} />
             ) : view === "compact" ? (
-              <CompactView entries={sorted} today={today} {...rowHandlers} />
+              <CompactView
+                entries={sorted}
+                today={today}
+                todayMarkerIndex={todayMarkerIndex}
+                {...rowHandlers}
+              />
             ) : (
               <DetailView
                 entries={sorted}
                 columns={columns}
                 today={today}
+                todayMarkerIndex={todayMarkerIndex}
                 sortField={sortField}
                 sortDir={sortDir}
                 onSort={onSort}

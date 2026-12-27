@@ -1,6 +1,7 @@
 // Detailed table view for the ledger — extracted from LedgerViews.tsx so each
 // view stays in a focused module. Includes sticky header, color-coded running
 // balance, click-to-edit inline cells, and keyboard-focus row highlighting.
+import { Fragment } from "react";
 import { Pencil, StickyNote, ChevronUp, ChevronDown } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -65,6 +66,7 @@ export function DetailView({
   entries,
   columns,
   today,
+  todayMarkerIndex,
   onConfirm,
   onUnconfirm,
   onEdit,
@@ -84,6 +86,8 @@ export function DetailView({
   entries: LedgerEntry[];
   columns: ColumnToggles;
   today?: string;
+  /** Index of the first entry dated today or later — where the "Today" divider goes. */
+  todayMarkerIndex?: number | null;
   sortField: SortField;
   sortDir: SortDir;
   onSort: (f: SortField) => void;
@@ -204,9 +208,22 @@ export function DetailView({
             const balNeg =
               e.displayBalance !== null && e.displayBalance !== undefined && e.displayBalance < 0;
             return (
-              <tr
-                key={e.id}
-                data-ledger-id={e.id}
+              <Fragment key={e.id}>
+                {i === todayMarkerIndex && (
+                  <tr id="ledger-today-marker" className="bg-primary/5">
+                    <td colSpan={20} className="px-2 py-1.5">
+                      <div className="flex items-center gap-2">
+                        <span className="h-px flex-1 bg-primary/40" />
+                        <span className="rounded-full bg-primary px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-primary-foreground">
+                          Today · {today ? shortDate(today) : ""}
+                        </span>
+                        <span className="h-px flex-1 bg-primary/40" />
+                      </div>
+                    </td>
+                  </tr>
+                )}
+                <tr
+                  data-ledger-id={e.id}
                 onClick={() => onRowFocus?.(e.id)}
                 className={`border-b border-border/60 last:border-0 transition-all ${
                   selected
@@ -406,7 +423,8 @@ export function DetailView({
                     )}
                   </div>
                 </td>
-              </tr>
+                </tr>
+              </Fragment>
             );
           })}
         </tbody>

@@ -6,6 +6,7 @@ import type { LedgerEntry } from "@/lib/finance/ledger";
 
 const CHIPS: [string, string][] = [
   ["", "All"],
+  ["today", "Today"],
   ["this-month", "This Month"],
   ["last-7", "Last 7 Days"],
   ["unconfirmed", "Unconfirmed"],
