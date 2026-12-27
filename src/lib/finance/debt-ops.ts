@@ -74,3 +74,17 @@ export function deleteDebtPaymentOp(s: FinanceState, id: string): FinanceState {
   );
   return { ...s, debts, debtPayments: s.debtPayments.filter((x) => x.id !== id), accounts };
 }
+
+/** Patch a recorded payment (the ledger's inline date edit). Amount, principal
+ *  and interest are not patchable here — they are already reflected in the
+ *  debt balance and the debited account, so changing them would desync both. */
+export function updateDebtPaymentOp(
+  s: FinanceState,
+  id: string,
+  patch: Partial<Omit<DebtPayment, "id" | "debtId" | "createdAt">>,
+): FinanceState {
+  return {
+    ...s,
+    debtPayments: s.debtPayments.map((x) => (x.id === id ? { ...x, ...patch } : x)),
+  };
+}

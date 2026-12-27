@@ -2,12 +2,21 @@
 // module stays lean. Routes to the correct underlying record by entry type.
 import { toast } from "sonner";
 import { useFinance } from "@/lib/finance/store";
+import { isBillPaid } from "@/lib/finance/bill-status";
 import type { LedgerEntry } from "@/lib/finance/ledger";
 import type { InlineField } from "@/components/finance/LedgerInlineTypes";
 
 export function useLedgerInlineEdit() {
-  const { state, updateIncome, updateExpense, updateBill, updateTransfer, updateRefund } =
-    useFinance();
+  const {
+    state,
+    updateIncome,
+    updateExpense,
+    updateBill,
+    updateTransfer,
+    updateRefund,
+    updateSavingsContribution,
+    updateDebtPayment,
+  } = useFinance();
 
   return (entry: LedgerEntry, field: InlineField, value: string | number) => {
     const amt = typeof value === "number" ? value : Math.round((parseFloat(value) || 0) * 100);
@@ -42,10 +51,18 @@ export function useLedgerInlineEdit() {
       case "bill": {
         const bill = state.bills.find((b) => b.id === entry.refId);
         if (bill) {
+          // A paid bill's ledger row is dated by paidDate, so editing the date
+          // has to move paidDate — writing dueDate left the row exactly where
+          // it was, which looked like the edit had been ignored.
+          const paid = isBillPaid(bill);
           updateBill(bill.id, {
             amountDue: field === "amount" ? amt : bill.amountDue,
-            dueDate: field === "date" ? String(value) : bill.dueDate,
             name: field === "description" ? String(value) : bill.name,
+            ...(field === "date"
+              ? paid
+                ? { paidDate: String(value) }
+                : { dueDate: String(value) }
+              : {}),
           });
           toast.success("Bill updated");
         }
@@ -73,6 +90,24 @@ export function useLedgerInlineEdit() {
             description: field === "description" ? String(value) : rec.description,
           });
           toast.success("Refund updated");
+        }
+        break;
+      }
+      case "savings": {
+        // Only the date is editable on a contribution (the amount moves the
+        // goal balance), and it used to be a silent no-op.
+        const c = state.savingsContributions.find((x) => x.id === entry.refId);
+        if (c && field === "date") {
+          updateSavingsContribution(c.id, { date: String(value) });
+          toast.success("Savings contribution date updated");
+        }
+        break;
+      }
+      case "debt-payment": {
+        const p = state.debtPayments.find((x) => x.id === entry.refId);
+        if (p && field === "date") {
+          updateDebtPayment(p.id, { date: String(value) });
+          toast.success("Debt payment date updated");
         }
         break;
       }

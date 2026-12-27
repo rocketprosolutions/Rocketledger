@@ -117,11 +117,7 @@ export function todayPosition(
   const upcomingNet = sum(upcoming);
 
   const dayOfMonth = Number(today.slice(8, 10));
-  const daysInMonth = new Date(
-    Number(today.slice(0, 4)),
-    Number(today.slice(5, 7)),
-    0,
-  ).getDate();
+  const daysInMonth = new Date(Number(today.slice(0, 4)), Number(today.slice(5, 7)), 0).getDate();
 
   return {
     today,

@@ -169,7 +169,8 @@ export function LedgerTodayPanel({
             <span className="font-medium text-foreground">
               {pos.overdue.length} item{plural(pos.overdue.length)} slipped past its date
             </span>{" "}
-            — {pos.overdue
+            —{" "}
+            {pos.overdue
               .slice(0, 3)
               .map((e) => `${e.description} (${shortDate(e.date)})`)
               .join(", ")}
@@ -183,8 +184,7 @@ export function LedgerTodayPanel({
         <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-[11px] text-muted-foreground">
           <span>
             Month to date:{" "}
-            <span className="font-medium text-success tabular-nums">{money(pos.monthIn)} in</span>{" "}
-            ·{" "}
+            <span className="font-medium text-success tabular-nums">{money(pos.monthIn)} in</span> ·{" "}
             <span className="font-medium text-destructive tabular-nums">
               {money(pos.monthOut)} out
             </span>{" "}

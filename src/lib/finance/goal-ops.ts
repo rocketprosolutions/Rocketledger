@@ -68,3 +68,17 @@ export function deleteSavingsContributionOp(s: FinanceState, id: string): Financ
   );
   return { ...s, goals, savingsContributions: s.savingsContributions.filter((x) => x.id !== id) };
 }
+
+/** Patch a contribution record (the ledger's inline date edit). The amount is
+ *  deliberately not patchable here — changing it would have to move the goal's
+ *  current/held balances with it, which is what contribute/delete already do. */
+export function updateSavingsContributionOp(
+  s: FinanceState,
+  id: string,
+  patch: Partial<Omit<SavingsContribution, "id" | "goalId" | "createdAt">>,
+): FinanceState {
+  return {
+    ...s,
+    savingsContributions: s.savingsContributions.map((x) => (x.id === id ? { ...x, ...patch } : x)),
+  };
+}

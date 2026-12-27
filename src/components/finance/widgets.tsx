@@ -44,7 +44,9 @@ export function StatCard({
             value={parseMoney(value)}
             format={() => value}
             className={cn(
-              "mt-1 block font-display text-lg font-bold tabular-nums sm:mt-1.5 sm:text-2xl",
+              // `truncate` keeps a long figure from sliding underneath the
+              // icon in a narrow card (it used to be clipped mid-number).
+              "mt-1 block truncate font-display text-lg font-bold tabular-nums sm:mt-1.5 sm:text-2xl",
               toneClass,
             )}
           />

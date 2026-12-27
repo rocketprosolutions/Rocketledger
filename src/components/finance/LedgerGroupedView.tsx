@@ -35,6 +35,15 @@ export function GroupedView({
     return [...m.entries()].sort((a, b) => a[0].localeCompare(b[0]));
   }, [entries]);
 
+  // Anchor for "Jump to today": the first day group dated today or later. The
+  // detail and compact views render a Today divider with this id; without it
+  // here, jumping to today in this view silently applied a date filter instead
+  // of scrolling.
+  const markerDay = useMemo(() => {
+    if (!today) return null;
+    return byDay.find(([day]) => day >= today)?.[0] ?? null;
+  }, [byDay, today]);
+
   return (
     <div className="space-y-4">
       {byDay.map(([day, dayEntries]) => {
@@ -42,6 +51,7 @@ export function GroupedView({
         return (
           <div
             key={day}
+            id={day === markerDay ? "ledger-today-marker" : undefined}
             className={
               isToday ? "rounded-lg bg-primary/5 p-2 -mx-2 ring-1 ring-inset ring-primary/20" : ""
             }
@@ -55,7 +65,9 @@ export function GroupedView({
                   </Badge>
                 )}
               </span>
-              <span className="text-xs text-muted-foreground">{dayEntries.length} entries</span>
+              <span className="text-xs text-muted-foreground">
+                {dayEntries.length} {dayEntries.length === 1 ? "entry" : "entries"}
+              </span>
             </div>
             <div className="divide-y divide-border/60">
               {dayEntries.map((e) => {

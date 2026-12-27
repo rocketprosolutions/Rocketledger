@@ -123,10 +123,7 @@ export function LedgerFiltersPanel({
         </div>
         <div className="space-y-1.5">
           <label className="text-xs font-medium text-muted-foreground">Confirmation</label>
-          <Select
-            value={confirmFilter}
-            onValueChange={(v) => setConfirmFilter(v as ConfirmFilter)}
-          >
+          <Select value={confirmFilter} onValueChange={(v) => setConfirmFilter(v as ConfirmFilter)}>
             <SelectTrigger className="w-full">
               <SelectValue />
             </SelectTrigger>

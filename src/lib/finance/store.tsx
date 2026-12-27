@@ -18,7 +18,9 @@ import type {
   Budget,
   Bill,
   Debt,
+  DebtPayment,
   SavingsGoal,
+  SavingsContribution,
   TaxPayment,
   Transfer,
   Refund,
@@ -40,13 +42,21 @@ import {
 } from "./transfer-ops";
 import { upsertBudgetOp, deleteBudgetOp } from "./budget-ops";
 import { addBillOp, updateBillOp, deleteBillOp, payBillOp } from "./bill-ops";
-import { addDebtOp, updateDebtOp, deleteDebtOp, payDebtOp, deleteDebtPaymentOp } from "./debt-ops";
+import {
+  addDebtOp,
+  updateDebtOp,
+  deleteDebtOp,
+  payDebtOp,
+  deleteDebtPaymentOp,
+  updateDebtPaymentOp,
+} from "./debt-ops";
 import {
   addGoalOp,
   updateGoalOp,
   deleteGoalOp,
   contributeGoalOp,
   deleteSavingsContributionOp,
+  updateSavingsContributionOp,
 } from "./goal-ops";
 import { addTransferOp, updateTransferOp, deleteTransferOp } from "./transfer-ops";
 import { addRefundOp, updateRefundOp, deleteRefundOp } from "./refund-ops";
@@ -263,7 +273,15 @@ interface FinanceContextValue {
   updateRefund: (id: string, patch: Partial<Refund>) => void;
   deleteRefund: (id: string) => void;
   deleteDebtPayment: (id: string) => void;
+  updateDebtPayment: (
+    id: string,
+    patch: Partial<Omit<DebtPayment, "id" | "debtId" | "createdAt">>,
+  ) => void;
   deleteSavingsContribution: (id: string) => void;
+  updateSavingsContribution: (
+    id: string,
+    patch: Partial<Omit<SavingsContribution, "id" | "goalId" | "createdAt">>,
+  ) => void;
   // Kids allowance
   addKid: (k: Omit<Kid, "id" | "createdAt" | "updatedAt">) => void;
   updateKid: (id: string, patch: Partial<Kid>) => void;
@@ -343,7 +361,10 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
     updateRefund: (id, patch) => setState((s) => updateRefundOp(s, id, patch)),
     deleteRefund: (id) => setState((s) => deleteRefundOp(s, id)),
     deleteDebtPayment: (id) => setState((s) => deleteDebtPaymentOp(s, id)),
+    updateDebtPayment: (id, patch) => setState((s) => updateDebtPaymentOp(s, id, patch)),
     deleteSavingsContribution: (id) => setState((s) => deleteSavingsContributionOp(s, id)),
+    updateSavingsContribution: (id, patch) =>
+      setState((s) => updateSavingsContributionOp(s, id, patch)),
     // Kids allowance
     addKid: (k) => setState((s) => addKidOp(s, k)),
     updateKid: (id, patch) => setState((s) => updateKidOp(s, id, patch)),

@@ -1,8 +1,7 @@
-// Shared ledger helpers and constants — extracted from LedgerViews.tsx so
-// each view module (DetailView, CompactView, GroupedView) can import them
-// without creating a cycle or bloating a single file.
-import { Check } from "lucide-react";
-import { Button } from "@/components/ui/button";
+// Shared ledger helpers and constants — the single definition of the ledger's
+// view types, column toggles, row handlers, and the small presentational cells
+// every view reuses. The three view components (DetailView, CompactView,
+// GroupedView) import from here, so there is exactly one copy of each type.
 import { money } from "@/lib/finance/money";
 import {
   ledgerTypeLabel,
@@ -11,7 +10,12 @@ import {
   type LedgerEntry,
 } from "@/lib/finance/ledger";
 
-export type ViewMode = "detail" | "compact" | "grouped";
+/** The one confirm control (with the date-paid popover) — re-exported so every
+ *  view confirms through the same implementation instead of a second, simpler
+ *  copy that silently stamped the due date. */
+export { ConfirmButton } from "@/components/finance/LedgerConfirmButton";
+
+export type ViewMode = "detail" | "compact" | "grouped" | "simulation";
 export type SortField =
   "date" | "type" | "description" | "category" | "account" | "amount" | "balance" | "projected";
 export type SortDir = "asc" | "desc";
@@ -95,37 +99,6 @@ export function SelectCheckbox({
   );
 }
 
-export function ConfirmButton({
-  confirmed,
-  onConfirm,
-  onUnconfirm,
-}: {
-  confirmed: boolean;
-  onConfirm: () => void;
-  onUnconfirm: () => void;
-}) {
-  return (
-    <Button
-      size="icon"
-      variant={confirmed ? "secondary" : "outline"}
-      className={`h-6 w-6 shrink-0 ${
-        confirmed
-          ? "bg-success/20 text-success ring-1 ring-success/40 hover:bg-success/30"
-          : "text-muted-foreground hover:bg-accent"
-      }`}
-      onClick={(e) => {
-        e.stopPropagation();
-        if (confirmed) onUnconfirm();
-        else onConfirm();
-      }}
-      title={confirmed ? "Confirmed — click to unconfirm" : "Mark as confirmed"}
-      aria-pressed={confirmed}
-    >
-      <Check className="h-3 w-3" />
-    </Button>
-  );
-}
-
 export function ReconcileDiff({ actual, computed }: { actual: number; computed: number }) {
   const diff = actual - computed;
   if (Math.abs(diff) < 1) return <span className="text-success">✓</span>;
@@ -153,11 +126,5 @@ export function AmountCell({ e }: { e: LedgerEntry }) {
   }
   return null;
 }
-
-export const VIEW_MODES: { value: ViewMode; label: string; icon: typeof Check }[] = [
-  { value: "detail", label: "Detailed table", icon: Check },
-  { value: "compact", label: "Compact register", icon: Check },
-  { value: "grouped", label: "Grouped by day", icon: Check },
-];
 
 export { ledgerTypeLabel };

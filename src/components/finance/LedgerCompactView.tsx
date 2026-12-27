@@ -51,95 +51,95 @@ export function CompactView({
             )}
             <div
               data-ledger-id={e.id}
-            onClick={() => onRowFocus?.(e.id)}
-            className={`flex items-center gap-2 rounded-md py-2 pl-2 -ml-2 transition-all ${
-              selected
-                ? "bg-primary/10 ring-1 ring-inset ring-primary/30"
-                : !!today && e.date === today
+              onClick={() => onRowFocus?.(e.id)}
+              className={`flex items-center gap-2 rounded-md py-2 pl-2 -ml-2 transition-all ${
+                selected
                   ? "bg-primary/10 ring-1 ring-inset ring-primary/30"
-                  : focused
-                    ? "bg-primary/5 ring-1 ring-inset ring-primary/30"
-                    : e.confirmed
-                      ? "bg-primary/15 shadow-[0_0_0_2px_var(--color-success),0_0_12px_-1px_var(--color-success)]"
-                      : e.settled === false
-                        ? "bg-muted/40"
-                        : ""
-            }`}
-          >
-            <LedgerShared.SelectCheckbox
-              checked={selected}
-              onChange={() => onToggleSelect(e.id)}
-              aria-label={`Select ${e.description}`}
-            />
-            <ConfirmButton
-              confirmed={!!e.confirmed}
+                  : !!today && e.date === today
+                    ? "bg-primary/10 ring-1 ring-inset ring-primary/30"
+                    : focused
+                      ? "bg-primary/5 ring-1 ring-inset ring-primary/30"
+                      : e.confirmed
+                        ? "bg-primary/15 shadow-[0_0_0_2px_var(--color-success),0_0_12px_-1px_var(--color-success)]"
+                        : e.settled === false
+                          ? "bg-muted/40"
+                          : ""
+              }`}
+            >
+              <LedgerShared.SelectCheckbox
+                checked={selected}
+                onChange={() => onToggleSelect(e.id)}
+                aria-label={`Select ${e.description}`}
+              />
+              <ConfirmButton
+                confirmed={!!e.confirmed}
 
-              onConfirm={(datePaid) => onConfirm(e.id, datePaid)}
-              onUnconfirm={() => onUnconfirm(e.id)}
-            />
-            <div className="min-w-0 flex-1">
-              <div className="flex items-center gap-2">
-                <span className="truncate font-medium text-foreground">{e.description}</span>
-                {note && (
-                  <StickyNote className="h-3 w-3 shrink-0 text-warning" aria-label="Has note" />
-                )}
-                <Badge
-                  variant="secondary"
-                  className={`shrink-0 text-[9px] ${LedgerShared.TYPE_BADGE[e.type]}`}
-                >
-                  {ledgerTypeLabel(e.type)}
-                </Badge>
-              </div>
-              <div className="truncate text-xs text-muted-foreground">
-                {shortDate(e.date)} · {e.accountName ?? "—"}
-              </div>
-              {tags.length > 0 && (
-                <div className="mt-1">
-                  <LedgerTags tags={tags} />
+                onConfirm={(datePaid) => onConfirm(e.id, datePaid)}
+                onUnconfirm={() => onUnconfirm(e.id)}
+              />
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center gap-2">
+                  <span className="truncate font-medium text-foreground">{e.description}</span>
+                  {note && (
+                    <StickyNote className="h-3 w-3 shrink-0 text-warning" aria-label="Has note" />
+                  )}
+                  <Badge
+                    variant="secondary"
+                    className={`shrink-0 text-[9px] ${LedgerShared.TYPE_BADGE[e.type]}`}
+                  >
+                    {ledgerTypeLabel(e.type)}
+                  </Badge>
                 </div>
-              )}
-            </div>
-            <div className="shrink-0 text-right tabular-nums">
-              <LedgerShared.AmountCell e={e} />
-              {e.displayBalance !== null && e.displayBalance !== undefined && (
-                <div className="text-[10px] text-muted-foreground">
-                  Bal {money(e.displayBalance)}
+                <div className="truncate text-xs text-muted-foreground">
+                  {shortDate(e.date)} · {e.accountName ?? "—"}
                 </div>
-              )}
-              {e.displayProjectedBalance !== null &&
-                e.displayProjectedBalance !== undefined &&
-                e.displayProjectedBalance !== e.displayBalance && (
-                  <div className="text-[10px] text-muted-foreground/70">
-                    Proj {money(e.displayProjectedBalance)}
+                {tags.length > 0 && (
+                  <div className="mt-1">
+                    <LedgerTags tags={tags} />
                   </div>
                 )}
-            </div>
-            <Button
-              size="icon"
-              variant="ghost"
-              className="h-7 w-7 shrink-0"
-              onClick={(e2) => {
-                e2.stopPropagation();
-                onNote(e);
-              }}
-              title="Note & tags"
-            >
-              <StickyNote className="h-3.5 w-3.5" />
-            </Button>
-            {e.type !== "opening" && e.type !== "adjustment" && (
+              </div>
+              <div className="shrink-0 text-right tabular-nums">
+                <LedgerShared.AmountCell e={e} />
+                {e.displayBalance !== null && e.displayBalance !== undefined && (
+                  <div className="text-[10px] text-muted-foreground">
+                    Bal {money(e.displayBalance)}
+                  </div>
+                )}
+                {e.displayProjectedBalance !== null &&
+                  e.displayProjectedBalance !== undefined &&
+                  e.displayProjectedBalance !== e.displayBalance && (
+                    <div className="text-[10px] text-muted-foreground/70">
+                      Proj {money(e.displayProjectedBalance)}
+                    </div>
+                  )}
+              </div>
               <Button
                 size="icon"
                 variant="ghost"
                 className="h-7 w-7 shrink-0"
                 onClick={(e2) => {
                   e2.stopPropagation();
-                  onEdit(e);
+                  onNote(e);
                 }}
-                title="Edit / Delete"
+                title="Note & tags"
               >
-                <Pencil className="h-3.5 w-3.5" />
+                <StickyNote className="h-3.5 w-3.5" />
               </Button>
-            )}
+              {e.type !== "opening" && e.type !== "adjustment" && (
+                <Button
+                  size="icon"
+                  variant="ghost"
+                  className="h-7 w-7 shrink-0"
+                  onClick={(e2) => {
+                    e2.stopPropagation();
+                    onEdit(e);
+                  }}
+                  title="Edit / Delete"
+                >
+                  <Pencil className="h-3.5 w-3.5" />
+                </Button>
+              )}
             </div>
           </Fragment>
         );

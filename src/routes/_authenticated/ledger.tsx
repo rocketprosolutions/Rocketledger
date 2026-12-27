@@ -56,10 +56,7 @@ import {
   type SortDir,
   type ColumnToggles,
 } from "@/components/finance/LedgerViews";
-import {
-  LedgerFiltersPanel,
-  type ConfirmFilter,
-} from "@/components/finance/LedgerFiltersPanel";
+import { LedgerFiltersPanel, type ConfirmFilter } from "@/components/finance/LedgerFiltersPanel";
 import { DetailView } from "@/components/finance/LedgerDetailView";
 import { CompactView } from "@/components/finance/LedgerCompactView";
 import { GroupedView } from "@/components/finance/LedgerGroupedView";
@@ -84,7 +81,6 @@ export const Route = createFileRoute("/_authenticated/ledger")({
   }),
   component: LedgerPage,
 });
-
 
 function LedgerPage() {
   const {
@@ -241,7 +237,9 @@ function LedgerPage() {
   };
   const onClearConfirmed = () => {
     setState((s) => clearConfirmed(s));
-    toast("Reset all confirmations.");
+    // Clearing the marker list does not un-pay bills or un-receive income, so
+    // the running balance is untouched — say so instead of implying a reset.
+    toast("Confirmation marks cleared — paid/received records and balances are unchanged.");
   };
 
   const bulkConfirm = () => {
@@ -251,16 +249,25 @@ function LedgerPage() {
   };
 
   const bulkDelete = () => {
+    // Opening balances and balance adjustments are derived from account
+    // records, not deletable transactions. They used to be counted as
+    // "deleted" (and nothing happened), so the toast over-reported.
+    const targets = [...selectedIds]
+      .map((id) => allEntries.find((e) => e.id === id))
+      .filter((e): e is LedgerEntry => !!e && e.type !== "opening" && e.type !== "adjustment");
+    if (!targets.length) {
+      toast("Opening balances and adjustments can't be deleted from the ledger.");
+      return;
+    }
     if (
       !confirm(
-        `Delete ${selectedIds.size} selected transaction${selectedIds.size === 1 ? "" : "s"}? This cannot be undone.`,
+        `Delete ${targets.length} selected transaction${targets.length === 1 ? "" : "s"}? This cannot be undone.`,
       )
     )
       return;
     const deleted = new Set<string>();
-    for (const id of selectedIds) {
-      const entry = allEntries.find((e) => e.id === id);
-      if (!entry || deleted.has(entry.refId)) continue;
+    for (const entry of targets) {
+      if (deleted.has(entry.refId)) continue;
       deleted.add(entry.refId);
       switch (entry.type) {
         case "income":
@@ -445,8 +452,9 @@ function LedgerPage() {
             variant="outline"
             onClick={onClearConfirmed}
             disabled={!state.confirmedLedgerIds?.length}
+            title="Clears the confirmation checkmarks. Paid bills and received income stay as they are, so balances do not change."
           >
-            <Undo2 className="h-4 w-4" /> Reset confirmations
+            <Undo2 className="h-4 w-4" /> Clear confirm marks
           </Button>
         </div>
       </div>

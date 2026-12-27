@@ -55,7 +55,9 @@ export function LedgerSummarySection({
           </span>
         </div>
       </div>
-      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-3 lg:grid-cols-5">
+      {/* Five cards only once there is room for them: at lg (1024–1535px) five
+          columns squeezed the labels and clipped the figures. */}
+      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-3 2xl:grid-cols-5">
         <StatCard
           label="Running Balance"
           value={money(runningBalance)}

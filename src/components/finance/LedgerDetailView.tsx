@@ -224,205 +224,209 @@ export function DetailView({
                 )}
                 <tr
                   data-ledger-id={e.id}
-                onClick={() => onRowFocus?.(e.id)}
-                className={`border-b border-border/60 last:border-0 transition-all ${
-                  selected
-                    ? "bg-primary/10 ring-1 ring-inset ring-primary/30"
-                    : isToday
+                  onClick={() => onRowFocus?.(e.id)}
+                  className={`border-b border-border/60 last:border-0 transition-all ${
+                    selected
                       ? "bg-primary/10 ring-1 ring-inset ring-primary/30"
-                      : focused
-                        ? "bg-primary/5 ring-1 ring-inset ring-primary/30"
-                        : e.confirmed
-                          ? "bg-primary/15 shadow-[0_0_0_2px_var(--color-success),0_0_12px_-1px_var(--color-success)]"
-                          : e.settled === false
-                            ? "bg-muted/40"
-                            : ""
-                }`}
-              >
-                <td className="px-2 py-2">
-                  <LedgerShared.SelectCheckbox
-                    checked={selected}
-                    onChange={() => onToggleSelect(e.id)}
-                    aria-label={`Select ${e.description}`}
-                  />
-                </td>
-                <td className="px-2 py-2">
-                  <ConfirmButton
-                    confirmed={!!e.confirmed}
+                      : isToday
+                        ? "bg-primary/10 ring-1 ring-inset ring-primary/30"
+                        : focused
+                          ? "bg-primary/5 ring-1 ring-inset ring-primary/30"
+                          : e.confirmed
+                            ? "bg-primary/15 shadow-[0_0_0_2px_var(--color-success),0_0_12px_-1px_var(--color-success)]"
+                            : e.settled === false
+                              ? "bg-muted/40"
+                              : ""
+                  }`}
+                >
+                  <td className="px-2 py-2">
+                    <LedgerShared.SelectCheckbox
+                      checked={selected}
+                      onChange={() => onToggleSelect(e.id)}
+                      aria-label={`Select ${e.description}`}
+                    />
+                  </td>
+                  <td className="px-2 py-2">
+                    <ConfirmButton
+                      confirmed={!!e.confirmed}
 
-                    onConfirm={(datePaid) => onConfirm(e.id, datePaid)}
-                    onUnconfirm={() => onUnconfirm(e.id)}
-                  />
-                </td>
-                {columns.date && (
-                  <td className="whitespace-nowrap px-2 py-2 text-muted-foreground">
-                    <InlineCell entry={e} field="date" onCommit={(v) => onInlineEdit(e, "date", v)}>
-                      {shortDate(e.date)}
-                    </InlineCell>
+                      onConfirm={(datePaid) => onConfirm(e.id, datePaid)}
+                      onUnconfirm={() => onUnconfirm(e.id)}
+                    />
                   </td>
-                )}
-                {columns.type && (
-                  <td className="hidden px-2 py-2 sm:table-cell">
-                    <Badge variant="secondary" className={`text-[10px] ${TYPE_BADGE[e.type]}`}>
-                      {ledgerTypeLabel(e.type)}
-                    </Badge>
-                  </td>
-                )}
-                {columns.description && (
-                  <td className="px-2 py-2 font-medium text-foreground">
-                    <div className="flex items-center gap-1.5">
+                  {columns.date && (
+                    <td className="whitespace-nowrap px-2 py-2 text-muted-foreground">
                       <InlineCell
                         entry={e}
-                        field="description"
-                        onCommit={(v) => onInlineEdit(e, "description", v)}
+                        field="date"
+                        onCommit={(v) => onInlineEdit(e, "date", v)}
                       >
-                        {e.description}
+                        {shortDate(e.date)}
                       </InlineCell>
-                      {note && (
-                        <StickyNote
-                          className="h-3 w-3 shrink-0 text-warning"
-                          aria-label="Has note"
-                        />
-                      )}
-                    </div>
-                    {/* On mobile show category + type inline under description for context */}
-                    <div className="mt-0.5 flex items-center gap-1.5 sm:hidden">
-                      <Badge variant="secondary" className={`text-[9px] ${TYPE_BADGE[e.type]}`}>
+                    </td>
+                  )}
+                  {columns.type && (
+                    <td className="hidden px-2 py-2 sm:table-cell">
+                      <Badge variant="secondary" className={`text-[10px] ${TYPE_BADGE[e.type]}`}>
                         {ledgerTypeLabel(e.type)}
                       </Badge>
-                      <span className="truncate text-[10px] text-muted-foreground">
-                        {e.category}
-                      </span>
-                    </div>
-                    {tags.length > 0 && (
-                      <div className="mt-1">
-                        <LedgerTags tags={tags} />
+                    </td>
+                  )}
+                  {columns.description && (
+                    <td className="px-2 py-2 font-medium text-foreground">
+                      <div className="flex items-center gap-1.5">
+                        <InlineCell
+                          entry={e}
+                          field="description"
+                          onCommit={(v) => onInlineEdit(e, "description", v)}
+                        >
+                          {e.description}
+                        </InlineCell>
+                        {note && (
+                          <StickyNote
+                            className="h-3 w-3 shrink-0 text-warning"
+                            aria-label="Has note"
+                          />
+                        )}
                       </div>
-                    )}
-                  </td>
-                )}
-                {columns.category && (
-                  <td className="hidden px-2 py-2 text-muted-foreground md:table-cell">
-                    {e.category}
-                  </td>
-                )}
-                {columns.account && (
-                  <td className="hidden px-2 py-2 text-muted-foreground md:table-cell">
-                    {e.accountName ?? "—"}
-                  </td>
-                )}
-                {columns.in && (
-                  <td className="whitespace-nowrap px-2 py-2 text-right tabular-nums text-success">
-                    {e.delta > 0 ? (
-                      <InlineCell
-                        entry={e}
-                        field="amount"
-                        align="right"
-                        onCommit={(v) => onInlineEdit(e, "amount", v)}
-                      >
-                        {money(e.delta)}
-                      </InlineCell>
-                    ) : scheduled && ledgerTypeSign(e.type) === "in" ? (
-                      money(e.amount)
-                    ) : (
-                      ""
-                    )}
-                  </td>
-                )}
-                {columns.out && (
-                  <td className="whitespace-nowrap px-2 py-2 text-right tabular-nums text-destructive">
-                    {e.delta < 0 ? (
-                      <InlineCell
-                        entry={e}
-                        field="amount"
-                        align="right"
-                        onCommit={(v) => onInlineEdit(e, "amount", v)}
-                      >
-                        {money(-e.delta)}
-                      </InlineCell>
-                    ) : scheduled && ledgerTypeSign(e.type) === "out" ? (
-                      money(e.amount)
-                    ) : (
-                      ""
-                    )}
-                  </td>
-                )}
-                {columns.balance && (
-                  <td
-                    className={`whitespace-nowrap px-2 py-2 text-right font-medium tabular-nums ${
-                      balNeg ? "text-destructive" : "text-foreground"
-                    }`}
-                  >
-                    {e.displayBalance !== null && e.displayBalance !== undefined
-                      ? money(e.displayBalance)
-                      : "—"}
-                  </td>
-                )}
-                {columns.projected && (
-                  <td
-                    className={`hidden whitespace-nowrap px-2 py-2 text-right tabular-nums sm:table-cell ${
-                      (e.displayProjectedBalance ?? 0) < 0
-                        ? "text-destructive"
-                        : "text-muted-foreground"
-                    }`}
-                  >
-                    {e.displayProjectedBalance !== null && e.displayProjectedBalance !== undefined
-                      ? money(e.displayProjectedBalance)
-                      : "—"}
-                  </td>
-                )}
-                {columns.actual && (
-                  <td className="hidden whitespace-nowrap px-2 py-2 text-right tabular-nums text-muted-foreground lg:table-cell">
-                    {e.actualBalance !== null && e.actualBalance !== undefined
-                      ? money(e.actualBalance)
-                      : "—"}
-                  </td>
-                )}
-                {columns.actual && (
-                  <td className="hidden whitespace-nowrap px-2 py-2 text-right tabular-nums lg:table-cell">
-                    {e.actualBalance !== null &&
-                    e.actualBalance !== undefined &&
-                    e.netRunningBalance !== null &&
-                    e.netRunningBalance !== undefined ? (
-                      <LedgerShared.ReconcileDiff
-                        actual={e.actualBalance}
-                        computed={e.netRunningBalance}
-                      />
-                    ) : (
-                      "—"
-                    )}
-                  </td>
-                )}
-                <td className="whitespace-nowrap px-2 py-2 text-right">
-                  <div className="flex items-center justify-end gap-0.5">
-                    <Button
-                      size="icon"
-                      variant="ghost"
-                      className="h-7 w-7"
-                      onClick={(e2) => {
-                        e2.stopPropagation();
-                        onNote(e);
-                      }}
-                      title="Note & tags"
+                      {/* On mobile show category + type inline under description for context */}
+                      <div className="mt-0.5 flex items-center gap-1.5 sm:hidden">
+                        <Badge variant="secondary" className={`text-[9px] ${TYPE_BADGE[e.type]}`}>
+                          {ledgerTypeLabel(e.type)}
+                        </Badge>
+                        <span className="truncate text-[10px] text-muted-foreground">
+                          {e.category}
+                        </span>
+                      </div>
+                      {tags.length > 0 && (
+                        <div className="mt-1">
+                          <LedgerTags tags={tags} />
+                        </div>
+                      )}
+                    </td>
+                  )}
+                  {columns.category && (
+                    <td className="hidden px-2 py-2 text-muted-foreground md:table-cell">
+                      {e.category}
+                    </td>
+                  )}
+                  {columns.account && (
+                    <td className="hidden px-2 py-2 text-muted-foreground md:table-cell">
+                      {e.accountName ?? "—"}
+                    </td>
+                  )}
+                  {columns.in && (
+                    <td className="whitespace-nowrap px-2 py-2 text-right tabular-nums text-success">
+                      {e.delta > 0 ? (
+                        <InlineCell
+                          entry={e}
+                          field="amount"
+                          align="right"
+                          onCommit={(v) => onInlineEdit(e, "amount", v)}
+                        >
+                          {money(e.delta)}
+                        </InlineCell>
+                      ) : scheduled && ledgerTypeSign(e.type) === "in" ? (
+                        money(e.amount)
+                      ) : (
+                        ""
+                      )}
+                    </td>
+                  )}
+                  {columns.out && (
+                    <td className="whitespace-nowrap px-2 py-2 text-right tabular-nums text-destructive">
+                      {e.delta < 0 ? (
+                        <InlineCell
+                          entry={e}
+                          field="amount"
+                          align="right"
+                          onCommit={(v) => onInlineEdit(e, "amount", v)}
+                        >
+                          {money(-e.delta)}
+                        </InlineCell>
+                      ) : scheduled && ledgerTypeSign(e.type) === "out" ? (
+                        money(e.amount)
+                      ) : (
+                        ""
+                      )}
+                    </td>
+                  )}
+                  {columns.balance && (
+                    <td
+                      className={`whitespace-nowrap px-2 py-2 text-right font-medium tabular-nums ${
+                        balNeg ? "text-destructive" : "text-foreground"
+                      }`}
                     >
-                      <StickyNote className="h-3.5 w-3.5" />
-                    </Button>
-                    {e.type !== "opening" && e.type !== "adjustment" && (
+                      {e.displayBalance !== null && e.displayBalance !== undefined
+                        ? money(e.displayBalance)
+                        : "—"}
+                    </td>
+                  )}
+                  {columns.projected && (
+                    <td
+                      className={`hidden whitespace-nowrap px-2 py-2 text-right tabular-nums sm:table-cell ${
+                        (e.displayProjectedBalance ?? 0) < 0
+                          ? "text-destructive"
+                          : "text-muted-foreground"
+                      }`}
+                    >
+                      {e.displayProjectedBalance !== null && e.displayProjectedBalance !== undefined
+                        ? money(e.displayProjectedBalance)
+                        : "—"}
+                    </td>
+                  )}
+                  {columns.actual && (
+                    <td className="hidden whitespace-nowrap px-2 py-2 text-right tabular-nums text-muted-foreground lg:table-cell">
+                      {e.actualBalance !== null && e.actualBalance !== undefined
+                        ? money(e.actualBalance)
+                        : "—"}
+                    </td>
+                  )}
+                  {columns.actual && (
+                    <td className="hidden whitespace-nowrap px-2 py-2 text-right tabular-nums lg:table-cell">
+                      {e.actualBalance !== null &&
+                      e.actualBalance !== undefined &&
+                      e.netRunningBalance !== null &&
+                      e.netRunningBalance !== undefined ? (
+                        <LedgerShared.ReconcileDiff
+                          actual={e.actualBalance}
+                          computed={e.netRunningBalance}
+                        />
+                      ) : (
+                        "—"
+                      )}
+                    </td>
+                  )}
+                  <td className="whitespace-nowrap px-2 py-2 text-right">
+                    <div className="flex items-center justify-end gap-0.5">
                       <Button
                         size="icon"
                         variant="ghost"
                         className="h-7 w-7"
                         onClick={(e2) => {
                           e2.stopPropagation();
-                          onEdit(e);
+                          onNote(e);
                         }}
-                        title="Edit / Delete"
+                        title="Note & tags"
                       >
-                        <Pencil className="h-3.5 w-3.5" />
+                        <StickyNote className="h-3.5 w-3.5" />
                       </Button>
-                    )}
-                  </div>
-                </td>
+                      {e.type !== "opening" && e.type !== "adjustment" && (
+                        <Button
+                          size="icon"
+                          variant="ghost"
+                          className="h-7 w-7"
+                          onClick={(e2) => {
+                            e2.stopPropagation();
+                            onEdit(e);
+                          }}
+                          title="Edit / Delete"
+                        >
+                          <Pencil className="h-3.5 w-3.5" />
+                        </Button>
+                      )}
+                    </div>
+                  </td>
                 </tr>
               </Fragment>
             );
