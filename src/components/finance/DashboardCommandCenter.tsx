@@ -11,7 +11,6 @@ import {
   ArrowDownRight,
   ArrowUpRight,
   CalendarClock,
-  CalendarRange,
   CreditCard,
   Info,
   PiggyBank,
@@ -27,7 +26,6 @@ import { useFinance } from "@/lib/finance/store";
 import { dashboardCash } from "@/lib/finance/dashboard-cash";
 import { netWorth, totalDebt, totalSavings } from "@/lib/finance/selectors";
 import {
-  PERIOD_OPTIONS,
   flowTotals,
   obligationsSummary,
   previousPeriod,
@@ -154,35 +152,15 @@ export function DashboardCommandCenter() {
       : (state.accounts.find((a) => a.id === scopedAccount)?.name ?? "Account");
 
   return (
-    <section className="mb-6" data-tour="dash-command-center">
+    <section data-tour="dash-command-center">
       <div className="mb-3 flex flex-wrap items-center gap-2">
-        <div className="flex items-center gap-1.5 text-sm font-semibold text-foreground">
-          <Scale className="h-4 w-4 text-primary" /> Financial command center
+        <div className="flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+          <Scale className="h-3.5 w-3.5 text-primary" /> Scope
         </div>
+        <Badge variant="secondary" className="text-[10px]">
+          {range.future ? "Forecast" : "Reporting"} · {range.from} → {range.to}
+        </Badge>
         <div className="flex-1" />
-        <Select
-          value={period}
-          onValueChange={(v) =>
-            v === "custom"
-              ? setPrefs({
-                  period: "custom",
-                  customFrom: prefs.customFrom || range.from,
-                  customTo: prefs.customTo || range.to,
-                })
-              : setPrefs({ period: v })
-          }
-        >
-          <SelectTrigger className="h-8 w-[150px] text-xs">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {PERIOD_OPTIONS.map((p) => (
-              <SelectItem key={p.value} value={p.value}>
-                {p.label}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
         <Select value={accountId} onValueChange={(v) => setPrefs({ accountId: v })}>
           <SelectTrigger className="h-8 w-[150px] text-xs">
             <SelectValue />
@@ -217,14 +195,6 @@ export function DashboardCommandCenter() {
         <Badge variant="secondary" className="text-[10px]">
           {accountLabel}
         </Badge>
-        <span>
-          {range.future ? "Forecast" : "Reporting"} period: {range.from} → {range.to}
-        </span>
-        {period === "custom" && (
-          <span className="inline-flex items-center gap-1">
-            <CalendarRange className="h-3 w-3" /> Edit the dates in the reporting period bar
-          </span>
-        )}
         <span className="inline-flex items-center gap-1">
           <Info className="h-3 w-3" /> Hover a card for its definition
         </span>

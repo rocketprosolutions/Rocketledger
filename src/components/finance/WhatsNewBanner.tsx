@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
-import { Sparkles, X, Rocket } from "lucide-react";
+import { ChevronDown, Sparkles, X, Rocket } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { APP_VERSION, getUnseenNotes, type ReleaseNote } from "@/lib/finance/version";
+import { cn } from "@/lib/utils";
 
 const STORAGE_KEY = "rl-last-seen-version";
 
@@ -11,10 +12,19 @@ function useHydrated() {
   return hydrated;
 }
 
+/**
+ * "What's new" release note.
+ *
+ * Compact by default — one line of title, version and date — because a full
+ * release-notes card pushed every real metric off the first screen, especially
+ * on a phone. The highlights expand on demand and the whole thing dismisses
+ * with "Got it".
+ */
 export function WhatsNewBanner() {
   const hydrated = useHydrated();
   const [notes, setNotes] = useState<ReleaseNote[]>([]);
   const [open, setOpen] = useState(false);
+  const [expanded, setExpanded] = useState(false);
 
   useEffect(() => {
     if (!hydrated) return;
@@ -43,53 +53,63 @@ export function WhatsNewBanner() {
   const latest = notes[0]!;
 
   return (
-    <div className="mx-auto mb-6 w-full max-w-5xl px-4 sm:px-6">
-      <div className="relative overflow-hidden rounded-xl border border-primary/30 bg-gradient-to-br from-primary/10 via-card to-card p-4 shadow-[0_0_24px_-8px_color-mix(in_oklab,var(--color-primary)_45%,transparent)] sm:p-5">
-        <div className="pointer-events-none absolute -right-10 -top-10 h-32 w-32 rounded-full bg-primary/10 blur-2xl" />
-        <div className="relative flex items-start gap-3">
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-primary/15 text-primary">
-            <Rocket className="h-5 w-5" />
+    <div className="mb-4 overflow-hidden rounded-xl border border-primary/30 bg-gradient-to-br from-primary/10 via-card to-card">
+      <div className="flex items-start gap-2.5 px-3 py-2.5 sm:px-4">
+        <div className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-primary/15 text-primary">
+          <Rocket className="h-4 w-4" />
+        </div>
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+            <span className="truncate font-display text-sm font-semibold text-foreground">
+              {latest.title}
+            </span>
+            <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-primary/15 px-1.5 py-0.5 text-[10px] font-medium text-primary">
+              <Sparkles className="h-2.5 w-2.5" /> v{latest.version}
+            </span>
           </div>
-          <div className="min-w-0 flex-1">
-            <div className="flex flex-wrap items-center gap-2">
-              <h3 className="font-display text-base font-semibold text-foreground sm:text-lg">
-                {latest.title}
-              </h3>
-              <span className="inline-flex items-center gap-1 rounded-full bg-primary/15 px-2 py-0.5 text-[11px] font-medium text-primary">
-                <Sparkles className="h-3 w-3" /> v{latest.version}
-              </span>
-            </div>
-            <p className="mt-1 text-xs text-muted-foreground">
-              {latest.date} · What's new this release
-            </p>
-            <ul className="mt-3 grid gap-1.5 sm:grid-cols-2">
-              {latest.highlights.map((h) => (
-                <li key={h} className="flex items-start gap-2 text-sm text-muted-foreground">
-                  <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-primary/70" />
-                  <span>{h}</span>
-                </li>
-              ))}
-            </ul>
-            <div className="mt-4 flex flex-wrap items-center gap-2">
-              <Button size="sm" onClick={dismiss}>
-                Got it
-              </Button>
-              {notes.length > 1 && (
-                <span className="text-xs text-muted-foreground">
-                  {notes.length} updates since your last visit
-                </span>
-              )}
-            </div>
-          </div>
+          <p className="mt-0.5 truncate text-[11px] text-muted-foreground">
+            {latest.date} · {latest.highlights.length} highlights
+            {notes.length > 1 && ` · ${notes.length} releases since your last visit`}
+          </p>
         </div>
         <button
-          onClick={dismiss}
-          aria-label="Dismiss"
-          className="absolute right-2 top-2 rounded-md p-1 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+          type="button"
+          onClick={() => setExpanded((v) => !v)}
+          aria-expanded={expanded}
+          className="inline-flex shrink-0 items-center gap-1 rounded-md px-1.5 py-1 text-[11px] font-medium text-primary transition-colors hover:bg-primary/10"
         >
-          <X className="h-4 w-4" />
+          {expanded ? "Hide" : "Details"}
+          <ChevronDown
+            className={cn("h-3 w-3 transition-transform", expanded && "rotate-180")}
+          />
+        </button>
+        <button
+          type="button"
+          onClick={dismiss}
+          aria-label="Dismiss what's new"
+          className="shrink-0 rounded-md p-1 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+        >
+          <X className="h-3.5 w-3.5" />
         </button>
       </div>
+
+      {expanded && (
+        <div className="border-t border-primary/20 px-3 pb-3 pt-2.5 sm:px-4">
+          <ul className="grid gap-1.5 sm:grid-cols-2">
+            {latest.highlights.map((h) => (
+              <li key={h} className="flex items-start gap-2 text-xs text-muted-foreground">
+                <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-primary/70" />
+                <span>{h}</span>
+              </li>
+            ))}
+          </ul>
+          <div className="mt-3">
+            <Button size="sm" onClick={dismiss}>
+              Got it
+            </Button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

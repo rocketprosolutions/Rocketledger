@@ -1,10 +1,8 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState, useMemo } from "react";
 import {
-  Wallet,
   TrendingUp,
   TrendingDown,
-  PiggyBank,
   Receipt,
   CreditCard,
   Plus,
@@ -14,6 +12,7 @@ import {
   AlertCircle,
   CheckCircle2,
   SlidersHorizontal,
+  Sparkles,
 } from "lucide-react";
 import { useFinance } from "@/lib/finance/store";
 import { money, shortDate, daysBetween, todayISO, monthLabel } from "@/lib/finance/money";
@@ -21,12 +20,8 @@ import { DashboardSpendingCard } from "@/components/finance/DashboardSpendingCar
 import { useDashboardRange } from "@/components/finance/DashboardPeriodBar";
 import { flowTotals } from "@/lib/finance/dashboard-metrics";
 import {
-  availableCash,
   monthIncome,
   monthExpenses,
-  netWorth,
-  totalDebt,
-  totalSavings,
   upcomingBills,
   overdueBills,
   budgetUtilization,
@@ -40,28 +35,26 @@ import {
   budgetLineStatus,
 } from "@/lib/finance/selectors";
 import { cashRunwayDays, cashRunwayLabel } from "@/lib/finance/cash-runway";
-import { dashboardCash } from "@/lib/finance/dashboard-cash";
 import { useDashboardForecast } from "@/lib/finance/dashboard-forecast";
 import {
   getDashboardCards,
+  orderCards,
   setCardVisible,
   moveCard,
   resetDashboardCards,
   type DashboardCardId,
 } from "@/lib/finance/dashboard-config";
 import { AppLayout } from "@/components/finance/AppLayout";
-import { DashboardExtras } from "@/components/finance/DashboardExtras";
-import { StatCard, SectionCard, EmptyState } from "@/components/finance/widgets";
-import { DashboardLinkCard } from "@/components/finance/DashboardLinkCard";
-import {
-  SavingsCard,
-  NetWorthCard,
-  CashFlowCard,
-  IncomeAfterExpensesCard,
-  SavingsRateCard,
-  DebtToIncomeCard,
-  CashRunwayCard,
-} from "@/components/finance/DashboardCards";
+import { DashboardBanners } from "@/components/finance/DashboardExtras";
+import { DashboardCommandCenter } from "@/components/finance/DashboardCommandCenter";
+import { DashboardPeriodBar } from "@/components/finance/DashboardPeriodBar";
+import { DashboardForecastWidget } from "@/components/finance/DashboardForecastWidget";
+import { DashboardAlertsWidget } from "@/components/finance/DashboardAlertsWidget";
+import { DashboardObligationsWidget } from "@/components/finance/DashboardObligationsWidget";
+import { UpcomingObligationsWidget } from "@/components/finance/UpcomingObligationsWidget";
+import { FavoritesShelf } from "@/components/finance/FavoritesShelf";
+import { AffordabilityDialog } from "@/components/finance/AffordabilityDialog";
+import { SectionCard, EmptyState, SectionHeading } from "@/components/finance/widgets";
 import { IncomeExpenseBar, CashFlowArea, useLastNMonths } from "@/components/finance/charts";
 import {
   QuickAddIncome,
@@ -99,26 +92,22 @@ function DashboardPage() {
   >(null);
   const [period, setPeriod] = useState<3 | 6 | 12>(6);
   const [customize, setCustomize] = useState(false);
+  const [affordOpen, setAffordOpen] = useState(false);
   const { year, month } = currentYearMonth();
   const months = useLastNMonths(period);
 
-  // Available cash = the official ledger's confirmed running balance — the
-  // "true" cash position per the ledger, which only moves as the user
-  // confirms each transaction. Falls back to the sum of liquid account
-  // balances when the ledger has no confirmed entries yet. Shared via
-  // dashboardCash() so the Cash Runway and Forecast cards all match.
-  const cash = useMemo(() => dashboardCash(state), [state]);
   const cardConfig = useMemo(() => getDashboardCards(state), [state]);
-  const cardVisible = (id: DashboardCardId) => cardConfig.find((c) => c.id === id)?.visible ?? true;
+  const cardVisible = (id: DashboardCardId) =>
+    cardConfig.find((c) => c.id === id)?.visible ?? true;
+  /** Render a section's cards in the user's saved order. */
+  const inOrder = (ids: DashboardCardId[]) => orderCards(cardConfig, ids).filter(cardVisible);
+
   // Reporting-range flows. Same engine the command center uses, so the
-  // reporting cards below can never disagree with the selected period.
+  // reporting figures below can never disagree with the selected period.
   const range = useDashboardRange();
   const flows = useMemo(() => flowTotals(state, range), [state, range]);
 
   const exp = monthExpenses(state, year, month);
-  const nw = netWorth(state);
-  const debt = totalDebt(state);
-  const savings = totalSavings(state);
   const upcoming = upcomingBills(state, 30);
   const overdue = overdueBills(state);
   const remainingBudget = budgetTotal(getBudget(state, year, month)) - exp;
@@ -146,21 +135,13 @@ function DashboardPage() {
   const essExp = essentialMonthlyExpenses(state);
   const runway = cashRunwayDays(state);
   const runwayLabel = cashRunwayLabel(state);
-  const runwayTone =
-    runway === Infinity
-      ? "positive"
-      : runway >= 90
-        ? "positive"
-        : runway >= 30
-          ? "warning"
-          : "negative";
 
   if (state.accounts.length === 0 && !state.demoMode) {
     return (
       <AppLayout title="Dashboard" description="Your financial command center">
         <EmptyState
           title="Welcome to RocketLedger"
-          description="Start by adding your financial accounts, or load demo data to explore the platform. All data is stored privately in your browser."
+          description="Start by adding your financial accounts, or load demo data to explore the platform. All data is stored privately in your account."
           action={
             <div className="flex gap-2">
               <Button onClick={() => setQuick("income")}>Add your first income</Button>
@@ -178,422 +159,425 @@ function DashboardPage() {
     );
   }
 
+  const aheadCards = inOrder(["forecastWidget", "alertsWidget"]);
+  const obligationCards = inOrder(["obligationsWidget", "next7Days"]);
+  const trendCards = inOrder(["incomeVsExpenses", "spendingByCategory"]);
+  const healthCards = inOrder(["healthSnapshot", "budgetProgress"]);
+  const billCards = inOrder(["upcomingBillsList", "overdueAlerts"]);
+
   return (
     <>
       <AppLayout
         title="Dashboard"
         description="Your financial command center"
         actions={
-          <div className="flex gap-2">
+          <>
             <Button
               size="sm"
               variant="outline"
               onClick={() => setCustomize(true)}
-              className="hidden sm:inline-flex"
+              className="gap-1.5 px-2 sm:px-3"
             >
-              <SlidersHorizontal className="h-4 w-4" /> Customize
+              <SlidersHorizontal className="h-4 w-4" />
+              <span className="hidden sm:inline">Customize</span>
             </Button>
-            <Button size="sm" onClick={() => setQuick("expense")} className="hidden sm:inline-flex">
-              <Plus className="h-4 w-4" /> Quick Add
+            <Button
+              size="sm"
+              onClick={() => setQuick("expense")}
+              className="hidden gap-1.5 sm:inline-flex"
+            >
+              <Plus className="h-4 w-4" /> Quick add
             </Button>
-          </div>
+          </>
         }
       >
+        <DashboardBanners />
+
         {/* Quick actions */}
         <div
-          className="-mx-3 mb-6 flex gap-2 overflow-x-auto px-3 pb-1 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 touch-scroll"
+          className="-mx-3 mb-4 flex gap-2 overflow-x-auto px-3 pb-1 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 touch-scroll"
           data-tour="dash-quickactions"
         >
           <QuickActionBtn
             icon={TrendingUp}
-            label="Add Income"
+            label="Add income"
             onClick={() => setQuick("income")}
             tone="primary"
           />
           <QuickActionBtn
             icon={TrendingDown}
-            label="Add Expense"
+            label="Add expense"
             onClick={() => setQuick("expense")}
-            tone="default"
           />
-          <QuickActionBtn
-            icon={Receipt}
-            label="Add Bill"
-            onClick={() => setQuick("bill")}
-            tone="default"
-          />
-          <QuickActionBtn
-            icon={CreditCard}
-            label="Add Debt"
-            onClick={() => setQuick("debt")}
-            tone="default"
-          />
+          <QuickActionBtn icon={Receipt} label="Add bill" onClick={() => setQuick("bill")} />
+          <QuickActionBtn icon={CreditCard} label="Add debt" onClick={() => setQuick("debt")} />
           <QuickActionBtn
             icon={ArrowLeftRight}
             label="Transfer"
             onClick={() => setQuick("transfer")}
-            tone="default"
           />
-          <QuickActionBtn
-            icon={Target}
-            label="Set Goal"
-            onClick={() => setQuick("goal")}
-            tone="default"
+          <QuickActionBtn icon={Target} label="Set goal" onClick={() => setQuick("goal")} />
+        </div>
+
+        <FavoritesShelf />
+
+        {cardVisible("affordability") && (
+          <div className="mt-4 flex flex-wrap items-center gap-2 rounded-xl border border-primary/25 bg-primary/5 px-4 py-3">
+            <Sparkles className="h-4 w-4 shrink-0 text-primary" />
+            <div className="min-w-0 flex-1">
+              <div className="text-sm font-medium text-foreground">Can I afford it?</div>
+              <div className="text-xs text-muted-foreground">
+                Simulate a purchase against your real bills, income, and reserve — nothing is saved
+                unless you choose to.
+              </div>
+            </div>
+            <Button size="sm" onClick={() => setAffordOpen(true)}>
+              Run a simulation
+            </Button>
+          </div>
+        )}
+
+        {/* Where you stand */}
+        <section className="mt-7" data-tour="dash-command-center">
+          <SectionHeading
+            title="Where you stand"
+            description="Balances, flows and the forecast window — every figure from the same engine as the ledger."
           />
-        </div>
+          <DashboardPeriodBar className="mb-3" />
+          {cardVisible("commandCenter") && <DashboardCommandCenter />}
+        </section>
 
-        <DashboardExtras />
-        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
-          {cardVisible("cash") && (
-            <Link
-              to="/accounts"
-              data-tour="dash-cash"
-              className="block transition-transform hover:-translate-y-0.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background rounded-xl"
-            >
-              <StatCard
-                label="Available Cash"
-                value={money(cash)}
-                tone="info"
-                icon={<Wallet className="h-5 w-5" />}
-                sub={
-                  cash !== availableCash(state)
-                    ? "Per ledger (confirmed)"
-                    : `${state.accounts.filter((a) => ["checking", "savings", "cash"].includes(a.type) && a.active).length} liquid accounts`
-                }
-              />
-            </Link>
-          )}
-          {cardVisible("income") && (
-            <Link
-              to="/income"
-              className="block transition-transform hover:-translate-y-0.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background rounded-xl"
-            >
-              <StatCard
-                label="Income"
-                value={money(flows.income)}
-                tone="positive"
-                icon={<TrendingUp className="h-5 w-5" />}
-                sub={range.label}
-              />
-            </Link>
-          )}
-          {cardVisible("expenses") && (
-            <Link
-              to="/expenses"
-              className="block transition-transform hover:-translate-y-0.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background rounded-xl"
-            >
-              <StatCard
-                label="Expenses"
-                value={money(flows.expenses)}
-                tone="negative"
-                icon={<TrendingDown className="h-5 w-5" />}
-                sub={range.label}
-              />
-            </Link>
-          )}
-          {cardVisible("remainingBudget") && (
-            <Link
-              to="/budget"
-              className="block transition-transform hover:-translate-y-0.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background rounded-xl"
-            >
-              <StatCard
-                label="Remaining Budget"
-                value={money(remainingBudget)}
-                tone={remainingBudget >= 0 ? "positive" : "negative"}
-                icon={<PiggyBank className="h-5 w-5" />}
-                sub={`${monthLabel(year, month)} · ${budgetUtilization(state).toFixed(0)}% used`}
-              />
-            </Link>
-          )}
-        </div>
-
-        <div className="mt-4 grid grid-cols-2 gap-4 lg:grid-cols-4">
-          {cardVisible("upcomingBills") && (
-            <Link
-              to="/bills"
-              className="block transition-transform hover:-translate-y-0.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background rounded-xl"
-            >
-              <StatCard
-                label="Upcoming Bills"
-                value={money(upcoming.reduce((s, b) => s + b.amountDue, 0))}
-                tone="warning"
-                icon={<Receipt className="h-5 w-5" />}
-                sub={`${upcoming.length} due in 30 days`}
-              />
-            </Link>
-          )}
-          {cardVisible("debt") && (
-            <Link
-              to="/debt"
-              className="block transition-transform hover:-translate-y-0.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background rounded-xl"
-            >
-              <StatCard
-                label="Total Debt"
-                value={money(debt)}
-                tone="negative"
-                icon={<CreditCard className="h-5 w-5" />}
-                sub={`${state.debts.length} active debts`}
-              />
-            </Link>
-          )}
-          {cardVisible("savings") && <SavingsCard value={savings} goals={state.goals.length} />}
-          {cardVisible("netWorth") && <NetWorthCard value={nw} />}
-        </div>
-
-        {/* Cash flow row */}
-        <div className="mt-4 grid grid-cols-2 gap-4 lg:grid-cols-5">
-          {cardVisible("cashFlow") && <CashFlowCard value={flows.net} sub={range.label} />}
-          {cardVisible("incomeAfterExpenses") && (
-            <IncomeAfterExpensesCard value={flows.net} sub={range.label} />
-          )}
-          {cardVisible("savingsRate") && (
-            <SavingsRateCard value={flows.savingsRate} sub={range.label} />
-          )}
-          {cardVisible("debtToIncome") && <DebtToIncomeCard value={dti} />}
-          {cardVisible("cashRunway") && (
-            <CashRunwayCard
-              label={runwayLabel}
-              tone={runwayTone}
-              sub={runway === Infinity ? "No essential expenses" : `${money(essExp)}/mo burn`}
+        {/* Next 30 days */}
+        {aheadCards.length > 0 && (
+          <section className="mt-7">
+            <SectionHeading
+              title="The next 30 days"
+              description="What is projected to land, and what needs your attention first."
             />
-          )}
-        </div>
+            <div className="grid gap-4 lg:grid-cols-3">
+              {aheadCards.map((id) =>
+                id === "forecastWidget" ? (
+                  <div key={id} className="lg:col-span-2">
+                    <DashboardForecastWidget />
+                  </div>
+                ) : (
+                  <DashboardAlertsWidget key={id} />
+                ),
+              )}
+            </div>
+          </section>
+        )}
 
-        {/* Charts */}
-        <div className="mt-6 grid gap-4 lg:grid-cols-3">
-          {cardVisible("incomeVsExpenses") && (
-            <SectionCard
-              title={
-                <Link to="/reports" className="hover:text-primary transition-colors">
-                  Income vs. Expenses
-                </Link>
-              }
-              className="lg:col-span-2"
-              action={
-                <div className="flex gap-1">
-                  {([3, 6, 12] as const).map((p) => (
-                    <button
-                      key={p}
-                      onClick={() => setPeriod(p)}
-                      className={`rounded-md px-2 py-1 text-xs font-medium transition-colors ${period === p ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-muted"}`}
-                    >
-                      {p}M
-                    </button>
-                  ))}
-                </div>
-              }
-            >
-              <IncomeExpenseBar data={ieData} />
-              <div className="mt-3 border-t border-border pt-2 text-center text-[10px] uppercase tracking-wide text-muted-foreground">
-                Last {period} months · recorded
-              </div>
-              <div className="mt-2 grid grid-cols-3 gap-2 text-center">
-                <div>
-                  <div className="text-[10px] uppercase tracking-wide text-muted-foreground">
-                    Income
-                  </div>
-                  <div className="text-sm font-semibold tabular-nums text-success">
-                    {money(periodIncome)}
-                  </div>
-                </div>
-                <div>
-                  <div className="text-[10px] uppercase tracking-wide text-muted-foreground">
-                    Expenses
-                  </div>
-                  <div className="text-sm font-semibold tabular-nums text-destructive">
-                    {money(periodExpenses)}
-                  </div>
-                </div>
-                <div>
-                  <div className="text-[10px] uppercase tracking-wide text-muted-foreground">
-                    Net
-                  </div>
-                  <div
-                    className={`text-sm font-semibold tabular-nums ${periodNet >= 0 ? "text-success" : "text-destructive"}`}
-                  >
-                    {money(periodNet)}
-                  </div>
-                </div>
-              </div>
-            </SectionCard>
-          )}
-          {cardVisible("spendingByCategory") && <DashboardSpendingCard />}
-        </div>
+        {/* Obligations */}
+        {obligationCards.length > 0 && (
+          <section className="mt-7">
+            <SectionHeading
+              title="Obligations"
+              description="Bills, debt minimums and expected income, ordered by when they hit."
+            />
+            <div className="grid gap-4 lg:grid-cols-2">
+              {obligationCards.map((id) =>
+                id === "obligationsWidget" ? (
+                  <DashboardObligationsWidget key={id} />
+                ) : (
+                  <UpcomingObligationsWidget key={id} />
+                ),
+              )}
+            </div>
+          </section>
+        )}
 
-        {/* Health + budget + upcoming */}
-        <div className="mt-4 grid gap-4 lg:grid-cols-3">
-          {cardVisible("healthSnapshot") && (
-            <SectionCard
-              title={
-                <Link to="/insights" className="hover:text-primary transition-colors">
-                  Financial Health Snapshot
-                </Link>
-              }
-            >
-              <div className="space-y-4">
-                <HealthRow
-                  label="Savings rate"
-                  value={`${flows.savingsRate.toFixed(0)}%`}
-                  good={flows.savingsRate >= 20}
-                />
-                <HealthRow label="Debt-to-income" value={`${dti.toFixed(0)}%`} good={dti <= 36} />
-                <HealthRow label="Emergency fund" value={`${ef.toFixed(1)} mo`} good={ef >= 3} />
-                <HealthRow
-                  label="Cash runway"
-                  value={runwayLabel}
-                  good={runway === Infinity || runway >= 90}
-                />
-                <HealthRow
-                  label="Budget utilization"
-                  value={`${budgetUtilization(state).toFixed(0)}%`}
-                  good={budgetUtilization(state) <= 90}
-                />
-                <HealthRow
-                  label="Essential monthly"
-                  value={money(essExp)}
-                  good={essExp > 0}
-                  neutral
-                />
-              </div>
-            </SectionCard>
-          )}
-
-          {cardVisible("budgetProgress") && (
-            <SectionCard
-              title={
-                <Link to="/budget" className="hover:text-primary transition-colors">
-                  Budget Progress
-                </Link>
-              }
-              className="lg:col-span-2"
-            >
-              {budgetLines.length ? (
-                <div className="space-y-3">
-                  {budgetLines.map((b) => (
-                    <div key={b.name}>
-                      <div className="mb-1 flex items-center justify-between text-xs">
-                        <span className="font-medium text-foreground">{b.name}</span>
-                        <span className="tabular-nums text-muted-foreground">
-                          {money(b.spent)} / {money(b.budgeted)}
-                        </span>
+        {/* Trends */}
+        {trendCards.length > 0 && (
+          <section className="mt-7">
+            <SectionHeading
+              title="Trends"
+              description="Where the money came from and where it went."
+            />
+            <div className="grid gap-4 lg:grid-cols-3">
+              {trendCards.map((id) =>
+                id === "incomeVsExpenses" ? (
+                  <SectionCard
+                    key={id}
+                    className="lg:col-span-2"
+                    title={
+                      <Link to="/reports" className="transition-colors hover:text-primary">
+                        Income vs. expenses
+                      </Link>
+                    }
+                    description={`Last ${period} months, recorded`}
+                    action={
+                      <div className="flex gap-1">
+                        {([3, 6, 12] as const).map((p) => (
+                          <button
+                            key={p}
+                            onClick={() => setPeriod(p)}
+                            className={`rounded-md px-2 py-1 text-xs font-medium transition-colors ${
+                              period === p
+                                ? "bg-primary text-primary-foreground"
+                                : "text-muted-foreground hover:bg-muted"
+                            }`}
+                          >
+                            {p}M
+                          </button>
+                        ))}
                       </div>
-                      <Progress
-                        value={Math.min(100, b.utilization)}
-                        className={
-                          b.status === "over"
-                            ? "bg-destructive/20 [&>span]:bg-destructive"
-                            : b.status === "at"
-                              ? "bg-warning/20 [&>span]:bg-warning"
-                              : b.status === "approaching"
-                                ? "bg-warning/20 [&>span]:bg-warning"
-                                : ""
-                        }
+                    }
+                  >
+                    <IncomeExpenseBar data={ieData} />
+                    <div className="mt-3 grid grid-cols-3 gap-2 border-t border-border pt-3 text-center">
+                      <div>
+                        <div className="text-[10px] uppercase tracking-wide text-muted-foreground">
+                          Income
+                        </div>
+                        <div className="text-sm font-semibold tabular-nums text-success">
+                          {money(periodIncome)}
+                        </div>
+                      </div>
+                      <div>
+                        <div className="text-[10px] uppercase tracking-wide text-muted-foreground">
+                          Expenses
+                        </div>
+                        <div className="text-sm font-semibold tabular-nums text-destructive">
+                          {money(periodExpenses)}
+                        </div>
+                      </div>
+                      <div>
+                        <div className="text-[10px] uppercase tracking-wide text-muted-foreground">
+                          Net
+                        </div>
+                        <div
+                          className={`text-sm font-semibold tabular-nums ${
+                            periodNet >= 0 ? "text-success" : "text-destructive"
+                          }`}
+                        >
+                          {money(periodNet)}
+                        </div>
+                      </div>
+                    </div>
+                  </SectionCard>
+                ) : (
+                  <DashboardSpendingCard key={id} />
+                ),
+              )}
+            </div>
+          </section>
+        )}
+
+        {/* Health & budget */}
+        {healthCards.length > 0 && (
+          <section className="mt-7">
+            <SectionHeading
+              title="Health & budget"
+              description="The ratios that matter, and how this month's plan is tracking."
+            />
+            <div className="grid gap-4 lg:grid-cols-3">
+              {healthCards.map((id) =>
+                id === "healthSnapshot" ? (
+                  <SectionCard
+                    key={id}
+                    title={
+                      <Link to="/insights" className="transition-colors hover:text-primary">
+                        Financial health
+                      </Link>
+                    }
+                  >
+                    <div className="space-y-3.5">
+                      <HealthRow
+                        label="Savings rate"
+                        value={`${flows.savingsRate.toFixed(0)}%`}
+                        good={flows.savingsRate >= 20}
+                      />
+                      <HealthRow
+                        label="Debt-to-income"
+                        value={`${dti.toFixed(0)}%`}
+                        good={dti <= 36}
+                      />
+                      <HealthRow
+                        label="Emergency fund"
+                        value={`${ef.toFixed(1)} mo`}
+                        good={ef >= 3}
+                      />
+                      <HealthRow
+                        label="Cash runway"
+                        value={runwayLabel}
+                        good={runway === Infinity || runway >= 90}
+                      />
+                      <HealthRow
+                        label="Budget utilization"
+                        value={`${budgetUtilization(state).toFixed(0)}%`}
+                        good={budgetUtilization(state) <= 90}
+                      />
+                      <HealthRow
+                        label="Essential monthly"
+                        value={money(essExp)}
+                        good={essExp > 0}
+                        neutral
                       />
                     </div>
-                  ))}
-                </div>
-              ) : (
-                <EmptyMini text="No budget set for this month" />
+                  </SectionCard>
+                ) : (
+                  <SectionCard
+                    key={id}
+                    className="lg:col-span-2"
+                    title={
+                      <Link to="/budget" className="transition-colors hover:text-primary">
+                        Budget progress
+                      </Link>
+                    }
+                    description={
+                      budgetTotal(budget) > 0
+                        ? `${monthLabel(year, month)} · ${money(remainingBudget)} left of ${money(budgetTotal(budget))}`
+                        : `${monthLabel(year, month)} · no budget set`
+                    }
+                  >
+                    {budgetLines.length ? (
+                      <div className="space-y-3">
+                        {budgetLines.map((b) => (
+                          <div key={b.name}>
+                            <div className="mb-1 flex items-center justify-between text-xs">
+                              <span className="font-medium text-foreground">{b.name}</span>
+                              <span className="tabular-nums text-muted-foreground">
+                                {money(b.spent)} / {money(b.budgeted)}
+                              </span>
+                            </div>
+                            <Progress
+                              value={Math.min(100, b.utilization)}
+                              className={
+                                b.status === "over"
+                                  ? "bg-destructive/20 [&>span]:bg-destructive"
+                                  : b.status === "at" || b.status === "approaching"
+                                    ? "bg-warning/20 [&>span]:bg-warning"
+                                    : ""
+                              }
+                            />
+                          </div>
+                        ))}
+                      </div>
+                    ) : (
+                      <EmptyMini text="No budget set for this month" />
+                    )}
+                  </SectionCard>
+                ),
               )}
-            </SectionCard>
-          )}
-        </div>
+            </div>
+          </section>
+        )}
 
-        {/* Upcoming + overdue */}
-        <div className="mt-4 grid gap-4 lg:grid-cols-2">
-          {cardVisible("upcomingBillsList") && (
-            <SectionCard
-              title={
-                <Link to="/bills" className="hover:text-primary transition-colors">
-                  Upcoming Bills (30 days)
-                </Link>
-              }
-              action={<CalIcon className="h-4 w-4 text-muted-foreground" />}
-            >
-              {upcoming.length ? (
-                <div className="space-y-2">
-                  {upcoming.slice(0, 6).map((b) => (
-                    <div
-                      key={b.id}
-                      className="flex items-center justify-between rounded-lg border border-border px-3 py-2"
-                    >
-                      <div>
-                        <div className="text-sm font-medium text-foreground">{b.name}</div>
-                        <div className="text-xs text-muted-foreground">
-                          {b.payee} · {shortDate(b.dueDate)}
-                        </div>
+        {/* Bills to watch */}
+        {billCards.length > 0 && (
+          <section className="mt-7">
+            <SectionHeading
+              title="Bills to watch"
+              description="The next 30 days of due dates, and anything already late."
+            />
+            <div className="grid items-start gap-4 lg:grid-cols-2">
+              {billCards.map((id) =>
+                id === "upcomingBillsList" ? (
+                  <SectionCard
+                    key={id}
+                    title={
+                      <Link to="/bills" className="transition-colors hover:text-primary">
+                        Upcoming bills (30 days)
+                      </Link>
+                    }
+                    action={<CalIcon className="h-4 w-4 text-muted-foreground" />}
+                  >
+                    {upcoming.length ? (
+                      <div className="space-y-2">
+                        {upcoming.slice(0, 6).map((b) => (
+                          <div
+                            key={b.id}
+                            className="flex items-center justify-between rounded-lg border border-border px-3 py-2"
+                          >
+                            <div className="min-w-0">
+                              <div className="truncate text-sm font-medium text-foreground">
+                                {b.name}
+                              </div>
+                              <div className="truncate text-xs text-muted-foreground">
+                                {b.payee} · {shortDate(b.dueDate)}
+                              </div>
+                            </div>
+                            <div className="shrink-0 text-right">
+                              <div className="text-sm font-semibold tabular-nums text-foreground">
+                                {money(b.amountDue)}
+                              </div>
+                              <div className="text-xs text-muted-foreground">
+                                {daysBetween(todayISO(), b.dueDate)}d
+                              </div>
+                            </div>
+                          </div>
+                        ))}
                       </div>
-                      <div className="text-right">
-                        <div className="text-sm font-semibold tabular-nums text-foreground">
-                          {money(b.amountDue)}
-                        </div>
-                        <div className="text-xs text-muted-foreground">
-                          {daysBetween(todayISO(), b.dueDate)}d
-                        </div>
+                    ) : (
+                      <EmptyMini text="No upcoming bills" />
+                    )}
+                  </SectionCard>
+                ) : (
+                  <SectionCard
+                    key={id}
+                    title={
+                      <Link to="/bills" className="transition-colors hover:text-primary">
+                        Overdue & alerts
+                      </Link>
+                    }
+                    action={<AlertCircle className="h-4 w-4 text-destructive" />}
+                  >
+                    {overdue.length ? (
+                      <div className="space-y-2">
+                        {overdue.map((b) => (
+                          <div
+                            key={b.id}
+                            className="flex items-center justify-between rounded-lg border border-destructive/30 bg-destructive/5 px-3 py-2"
+                          >
+                            <div className="min-w-0">
+                              <div className="truncate text-sm font-medium text-foreground">
+                                {b.name}
+                              </div>
+                              <div className="truncate text-xs text-destructive">
+                                Overdue · {shortDate(b.dueDate)}
+                              </div>
+                            </div>
+                            <div className="shrink-0 text-sm font-semibold tabular-nums text-destructive">
+                              {money(b.amountDue)}
+                            </div>
+                          </div>
+                        ))}
                       </div>
-                    </div>
-                  ))}
-                </div>
-              ) : (
-                <EmptyMini text="No upcoming bills" />
+                    ) : (
+                      <div className="flex items-center gap-2 rounded-lg border border-border px-3 py-3 text-sm text-muted-foreground">
+                        <CheckCircle2 className="h-4 w-4 text-success" /> No overdue bills. Nice
+                        work.
+                      </div>
+                    )}
+                  </SectionCard>
+                ),
               )}
-            </SectionCard>
-          )}
-          {cardVisible("overdueAlerts") && (
-            <SectionCard
-              title={
-                <Link to="/bills" className="hover:text-primary transition-colors">
-                  Overdue & Alerts
-                </Link>
-              }
-              action={<AlertCircle className="h-4 w-4 text-destructive" />}
-            >
-              {overdue.length ? (
-                <div className="space-y-2">
-                  {overdue.map((b) => (
-                    <div
-                      key={b.id}
-                      className="flex items-center justify-between rounded-lg border border-destructive/30 bg-destructive/5 px-3 py-2"
-                    >
-                      <div>
-                        <div className="text-sm font-medium text-foreground">{b.name}</div>
-                        <div className="text-xs text-destructive">
-                          Overdue · {shortDate(b.dueDate)}
-                        </div>
-                      </div>
-                      <div className="text-sm font-semibold tabular-nums text-destructive">
-                        {money(b.amountDue)}
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              ) : (
-                <div className="flex items-center gap-2 rounded-lg border border-border px-3 py-3 text-sm text-muted-foreground">
-                  <CheckCircle2 className="h-4 w-4 text-success" /> No overdue bills. Nice work.
-                </div>
-              )}
-            </SectionCard>
-          )}
-        </div>
+            </div>
+          </section>
+        )}
 
-        {/* 30-day forecast */}
+        {/* Projection */}
         {cardVisible("forecast") && (
-          <div className="mt-4">
+          <section className="mt-7">
+            <SectionHeading
+              title="Projection"
+              description="Daily cash balance for the next 30 days — estimates, not guarantees."
+            />
             <SectionCard
               title={
-                <Link to="/forecast" className="hover:text-primary transition-colors">
-                  30-Day Cash Balance Projection
+                <Link to="/forecast" className="transition-colors hover:text-primary">
+                  30-day cash balance
                 </Link>
               }
               action={<Badge variant="secondary">Forecast</Badge>}
             >
               <CashFlowArea data={forecastData} />
               <p className="mt-2 text-xs text-muted-foreground">
-                Projected low: {money(lowestProjectedCash(state, 30).amount)} — estimates, not
-                guaranteed.
+                Projected low: {money(lowestProjectedCash(state, 30).amount)}
               </p>
             </SectionCard>
-          </div>
+          </section>
         )}
       </AppLayout>
 
@@ -612,6 +596,7 @@ function DashboardPage() {
         onOpenChange={(v) => setQuick(v ? "transfer" : null)}
       />
       <QuickAddGoal open={quick === "goal"} onOpenChange={(v) => setQuick(v ? "goal" : null)} />
+      <AffordabilityDialog open={affordOpen} onOpenChange={setAffordOpen} />
       <CustomizeDashboardDialog
         open={customize}
         onOpenChange={setCustomize}
@@ -632,22 +617,21 @@ function QuickActionBtn({
   icon: Icon,
   label,
   onClick,
-  tone,
+  tone = "default",
 }: {
   icon: React.ComponentType<{ className?: string }>;
   label: string;
   onClick: () => void;
-  tone: "default" | "primary";
+  tone?: "default" | "primary";
 }) {
   return (
     <Button
       size="sm"
       variant={tone === "primary" ? "default" : "outline"}
       onClick={onClick}
-      className="gap-1.5"
+      className="shrink-0 gap-1.5"
     >
-      <Icon className="h-4 w-4" /> <span className="hidden sm:inline">{label}</span>
-      <span className="sm:hidden sr-only">{label}</span>
+      <Icon className="h-4 w-4" /> {label}
     </Button>
   );
 }
@@ -664,10 +648,12 @@ function HealthRow({
   neutral?: boolean;
 }) {
   return (
-    <div className="flex items-center justify-between">
-      <span className="text-sm text-muted-foreground">{label}</span>
+    <div className="flex items-center justify-between gap-2">
+      <span className="truncate text-sm text-muted-foreground">{label}</span>
       <span
-        className={`text-sm font-semibold tabular-nums ${neutral ? "text-foreground" : good ? "text-success" : "text-warning"}`}
+        className={`shrink-0 text-sm font-semibold tabular-nums ${
+          neutral ? "text-foreground" : good ? "text-success" : "text-warning"
+        }`}
       >
         {value}
       </span>
@@ -677,7 +663,7 @@ function HealthRow({
 
 function EmptyMini({ text }: { text: string }) {
   return (
-    <div className="flex h-48 items-center justify-center text-sm text-muted-foreground">
+    <div className="flex h-40 items-center justify-center text-sm text-muted-foreground">
       {text}
     </div>
   );

@@ -34,10 +34,15 @@ export function StatCard({
     info: "text-info",
   }[tone];
   return (
-    <Card className={cn("p-3.5 sm:p-5", className)}>
+    <Card
+      className={cn(
+        "h-full p-3.5 transition-colors hover:border-primary/30 sm:p-4",
+        className,
+      )}
+    >
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
-          <p className="truncate text-[10px] font-medium uppercase tracking-wide text-muted-foreground sm:text-xs">
+          <p className="truncate text-[10px] font-medium uppercase tracking-wide text-muted-foreground sm:text-[11px]">
             {label}
           </p>
           <AnimatedNumber
@@ -55,7 +60,7 @@ export function StatCard({
           )}
         </div>
         {icon && (
-          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground sm:h-10 sm:w-10">
+          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground sm:h-9 sm:w-9">
             {icon}
           </div>
         )}
@@ -98,22 +103,60 @@ export function EmptyState({
 
 export function SectionCard({
   title,
+  description,
   action,
   children,
   className,
 }: {
   title: ReactNode;
+  description?: ReactNode;
   action?: ReactNode;
   children: ReactNode;
   className?: string;
 }) {
   return (
-    <Card className={cn("p-3.5 sm:p-5", className)}>
-      <div className="mb-3 flex items-center justify-between gap-2 sm:mb-4">
-        <h3 className="font-display text-sm font-semibold text-foreground">{title}</h3>
-        {action}
+    <Card className={cn("flex h-full flex-col p-3.5 sm:p-5", className)}>
+      <div className="mb-3 flex items-start justify-between gap-2 sm:mb-4">
+        <div className="min-w-0">
+          <h3 className="font-display text-sm font-semibold text-foreground">{title}</h3>
+          {description && (
+            <p className="mt-0.5 text-[11px] leading-snug text-muted-foreground">{description}</p>
+          )}
+        </div>
+        {action && <div className="shrink-0">{action}</div>}
       </div>
-      {children}
+      <div className="min-w-0 flex-1">{children}</div>
     </Card>
+  );
+}
+
+/**
+ * A labelled band on a page. Dashboard sections use it to turn a wall of cards
+ * into a readable hierarchy: one heading, one optional sentence, then the
+ * widgets that belong together.
+ */
+export function SectionHeading({
+  title,
+  description,
+  action,
+  className,
+}: {
+  title: string;
+  description?: string;
+  action?: ReactNode;
+  className?: string;
+}) {
+  return (
+    <div className={cn("mb-3 flex flex-wrap items-end justify-between gap-2", className)}>
+      <div className="min-w-0">
+        <h2 className="font-display text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+          {title}
+        </h2>
+        {description && (
+          <p className="mt-1 text-xs leading-snug text-muted-foreground/80">{description}</p>
+        )}
+      </div>
+      {action && <div className="shrink-0">{action}</div>}
+    </div>
   );
 }
