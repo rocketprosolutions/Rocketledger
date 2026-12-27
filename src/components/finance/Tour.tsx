@@ -1,12 +1,5 @@
-import {
-  createContext,
-  useContext,
-  useState,
-  useEffect,
-  useCallback,
-  useRef,
-  type ReactNode,
-} from "react";
+import { useContext, useState, useEffect, useCallback, useRef, type ReactNode } from "react";
+import { sharedContext } from "@/lib/shared-context";
 import { createPortal } from "react-dom";
 import { Button } from "@/components/ui/button";
 import { ChevronLeft, ChevronRight, X, Sparkles } from "lucide-react";
@@ -167,7 +160,7 @@ interface TourContextValue {
   total: number;
 }
 
-const TourContext = createContext<TourContextValue | null>(null);
+const TourContext = sharedContext<TourContextValue>("__rocketledger_tour_context__");
 
 export function TourProvider({ children }: { children: ReactNode }) {
   const [active, setActive] = useState(false);

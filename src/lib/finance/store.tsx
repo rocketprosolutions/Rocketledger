@@ -1,12 +1,5 @@
-import {
-  createContext,
-  useContext,
-  useEffect,
-  useRef,
-  useState,
-  useCallback,
-  type ReactNode,
-} from "react";
+import { useContext, useEffect, useState, useCallback, type ReactNode } from "react";
+import { sharedContext } from "../shared-context";
 import { useCloudSync, writeDirty } from "./cloud-sync";
 import { useMembership } from "./membership";
 import { usePushNotifications } from "./use-push-notifications";
@@ -303,7 +296,10 @@ interface FinanceContextValue {
   syncNow: () => Promise<boolean>;
 }
 
-const FinanceContext = createContext<FinanceContextValue | null>(null);
+// Shared across module instances so a hot reload or a duplicated chunk can
+// never leave a route component reading a context the mounted provider does
+// not fill ("useFinance must be used within FinanceProvider").
+const FinanceContext = sharedContext<FinanceContextValue>("__rocketledger_finance_context__");
 
 export function FinanceProvider({ children }: { children: ReactNode }) {
   const [state, setRawState] = useState<FinanceState>(() => load());

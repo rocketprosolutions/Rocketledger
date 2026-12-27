@@ -2,7 +2,8 @@
 // owner or a family member, and their access level (viewer/editor). Viewers
 // get read-only enforcement across the app.
 
-import { createContext, useContext, useEffect, useState, useCallback, type ReactNode } from "react";
+import { useContext, useEffect, useState, useCallback, type ReactNode } from "react";
+import { sharedContext } from "../shared-context";
 import { useServerFn } from "@tanstack/react-start";
 import { supabase } from "@/integrations/supabase/client";
 import { resolveMembership } from "./family.functions";
@@ -25,7 +26,9 @@ interface MembershipContextValue {
   refresh: () => void;
 }
 
-const MembershipContext = createContext<MembershipContextValue | null>(null);
+const MembershipContext = sharedContext<MembershipContextValue>(
+  "__rocketledger_membership_context__",
+);
 
 export function MembershipProvider({ children }: { children: ReactNode }) {
   const [membership, setMembership] = useState<Membership | null>(null);

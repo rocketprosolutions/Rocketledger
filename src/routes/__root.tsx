@@ -59,6 +59,36 @@ function isStaleChunkError(err: unknown): boolean {
   );
 }
 
+// "useFinance must be used within FinanceProvider" (and the same for the
+// membership/tour providers) means a page component was evaluated against a
+// different copy of the context module than the mounted provider — what a hot
+// reload or a re-deployed chunk does to an already-open tab. The contexts are
+// now shared through globalThis so this should not happen, but if an older
+// bundle is still open, one reload lands the tab on a consistent set of
+// modules. Guarded so it can never become a reload loop.
+const AUTO_HEAL_KEY = "rocketledger-autoheal-at";
+
+function isOrphanedProviderError(err: unknown): boolean {
+  const msg = err instanceof Error ? err.message : String(err);
+  return /must be used within \w*Provider/i.test(msg);
+}
+
+function healedRecently(): boolean {
+  try {
+    return Date.now() - Number(sessionStorage.getItem(AUTO_HEAL_KEY) ?? 0) < 15_000;
+  } catch {
+    return false;
+  }
+}
+
+function markHealed() {
+  try {
+    sessionStorage.setItem(AUTO_HEAL_KEY, String(Date.now()));
+  } catch {
+    /* private mode — the reload still happens, just without the guard */
+  }
+}
+
 function ErrorComponent({ error, reset }: ErrorComponentProps) {
   // The router types `error` as `unknown`, so narrow it before reading
   // `.name` / `.message` or passing it to the error reporter.
@@ -69,15 +99,21 @@ function ErrorComponent({ error, reset }: ErrorComponentProps) {
     reportVibeError(normalized, { boundary: "tanstack_root_error_component" });
   }, [normalized]);
 
-  // Only self-heal for the real stale-SWA chunk-load symptom. For all other
-  // errors (including the transient 401/timeout race right after sign-in) we
-  // show the manual retry UI so the user isn't caught in a reload loop.
+  // Only self-heal for the real stale-SWA chunk-load symptom, plus the
+  // orphaned-provider symptom (a page evaluated against a different copy of
+  // the context module than the mounted provider — one reload fixes it). For
+  // all other errors (including the transient 401/timeout race right after
+  // sign-in) we show the manual retry UI so the user isn't caught in a reload
+  // loop.
   const staleChunk = isStaleChunkError(normalized);
+  const orphanedProvider = isOrphanedProviderError(normalized);
+  const autoHeal = staleChunk || (orphanedProvider && !healedRecently());
   const [reloading, setReloading] = useState(false);
 
   useEffect(() => {
-    if (!staleChunk || reloading) return;
+    if (!autoHeal || reloading) return;
     setReloading(true);
+    markHealed();
     (async () => {
       try {
         if ("caches" in window) {
@@ -93,14 +129,14 @@ function ErrorComponent({ error, reset }: ErrorComponentProps) {
       }
       window.location.reload();
     })();
-  }, [staleChunk, reloading]);
+  }, [autoHeal, reloading]);
 
   const manualReload = () => {
     setReloading(true);
     window.location.reload();
   };
 
-  if (staleChunk) {
+  if (autoHeal) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-background px-4">
         <div className="max-w-md text-center">
