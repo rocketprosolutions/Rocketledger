@@ -35,10 +35,7 @@ export function StatCard({
   }[tone];
   return (
     <Card
-      className={cn(
-        "h-full p-3.5 transition-colors hover:border-primary/30 sm:p-4",
-        className,
-      )}
+      className={cn("h-full p-3.5 transition-colors hover:border-primary/30 sm:p-4", className)}
     >
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
@@ -142,7 +139,10 @@ export function SectionHeading({
   className,
 }: {
   title: string;
-  description?: string;
+  // `| undefined` is required: callers forward an optional prop straight
+  // through (`description={description}`), which `exactOptionalPropertyTypes`
+  // rejects unless the target explicitly allows undefined.
+  description?: string | undefined;
   action?: ReactNode;
   className?: string;
 }) {

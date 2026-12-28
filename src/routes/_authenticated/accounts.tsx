@@ -107,26 +107,26 @@ function AccountsPage() {
         title="Overview"
         description="Assets, liabilities and net worth at a glance."
       >
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-        <StatCard
-          label="Total Assets"
-          value={money(assets)}
-          tone="positive"
-          icon={<Wallet className="h-5 w-5" />}
-        />
-        <StatCard
-          label="Total Liabilities"
-          value={money(liabilities)}
-          tone="negative"
-          icon={<Wallet className="h-5 w-5" />}
-        />
-        <StatCard
-          label="Net Worth"
-          value={money(nw)}
-          tone={nw >= 0 ? "positive" : "negative"}
-          icon={<Wallet className="h-5 w-5" />}
-        />
-      </div>
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+          <StatCard
+            label="Total Assets"
+            value={money(assets)}
+            tone="positive"
+            icon={<Wallet className="h-5 w-5" />}
+          />
+          <StatCard
+            label="Total Liabilities"
+            value={money(liabilities)}
+            tone="negative"
+            icon={<Wallet className="h-5 w-5" />}
+          />
+          <StatCard
+            label="Net Worth"
+            value={money(nw)}
+            tone={nw >= 0 ? "positive" : "negative"}
+            icon={<Wallet className="h-5 w-5" />}
+          />
+        </div>
       </PageSection>
 
       <PageSection

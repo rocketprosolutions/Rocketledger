@@ -98,8 +98,7 @@ function DashboardPage() {
   const months = useLastNMonths(period);
 
   const cardConfig = useMemo(() => getDashboardCards(state), [state]);
-  const cardVisible = (id: DashboardCardId) =>
-    cardConfig.find((c) => c.id === id)?.visible ?? true;
+  const cardVisible = (id: DashboardCardId) => cardConfig.find((c) => c.id === id)?.visible ?? true;
   /** Render a section's cards in the user's saved order. */
   const inOrder = (ids: DashboardCardId[]) => orderCards(cardConfig, ids).filter(cardVisible);
 
@@ -255,7 +254,8 @@ function DashboardPage() {
           id="where-you-stand"
           title="Where you stand"
           description="Balances, flows and the forecast window — every figure from the same engine as the ledger."
-          collapsible dataTour="dash-command-center"
+          collapsible
+          dataTour="dash-command-center"
         >
           <DashboardPeriodBar className="mb-3" />
           {cardVisible("commandCenter") && <DashboardCommandCenter />}
@@ -264,11 +264,11 @@ function DashboardPage() {
         {/* Next 30 days */}
         {aheadCards.length > 0 && (
           <PageSection
-          id="the-next-30-days"
-          title="The next 30 days"
-          description="What is projected to land, and what needs your attention first."
-          collapsible
-        >
+            id="the-next-30-days"
+            title="The next 30 days"
+            description="What is projected to land, and what needs your attention first."
+            collapsible
+          >
             <div className="grid gap-4 lg:grid-cols-3">
               {aheadCards.map((id) =>
                 id === "forecastWidget" ? (
@@ -286,11 +286,11 @@ function DashboardPage() {
         {/* Obligations */}
         {obligationCards.length > 0 && (
           <PageSection
-          id="obligations"
-          title="Obligations"
-          description="Bills, debt minimums and expected income, ordered by when they hit."
-          collapsible
-        >
+            id="obligations"
+            title="Obligations"
+            description="Bills, debt minimums and expected income, ordered by when they hit."
+            collapsible
+          >
             <div className="grid gap-4 lg:grid-cols-2">
               {obligationCards.map((id) =>
                 id === "obligationsWidget" ? (
@@ -306,11 +306,11 @@ function DashboardPage() {
         {/* Trends */}
         {trendCards.length > 0 && (
           <PageSection
-          id="trends"
-          title="Trends"
-          description="Where the money came from and where it went."
-          collapsible
-        >
+            id="trends"
+            title="Trends"
+            description="Where the money came from and where it went."
+            collapsible
+          >
             <div className="grid gap-4 lg:grid-cols-3">
               {trendCards.map((id) =>
                 id === "incomeVsExpenses" ? (
@@ -384,11 +384,11 @@ function DashboardPage() {
         {/* Health & budget */}
         {healthCards.length > 0 && (
           <PageSection
-          id="health-budget"
-          title="Health & budget"
-          description="The ratios that matter, and how this month's plan is tracking."
-          collapsible
-        >
+            id="health-budget"
+            title="Health & budget"
+            description="The ratios that matter, and how this month's plan is tracking."
+            collapsible
+          >
             <div className="grid gap-4 lg:grid-cols-3">
               {healthCards.map((id) =>
                 id === "healthSnapshot" ? (
@@ -485,11 +485,11 @@ function DashboardPage() {
         {/* Bills to watch */}
         {billCards.length > 0 && (
           <PageSection
-          id="bills-to-watch"
-          title="Bills to watch"
-          description="The next 30 days of due dates, and anything already late."
-          collapsible
-        >
+            id="bills-to-watch"
+            title="Bills to watch"
+            description="The next 30 days of due dates, and anything already late."
+            collapsible
+          >
             <div className="grid items-start gap-4 lg:grid-cols-2">
               {billCards.map((id) =>
                 id === "upcomingBillsList" ? (
@@ -579,11 +579,11 @@ function DashboardPage() {
         {/* Projection */}
         {cardVisible("forecast") && (
           <PageSection
-          id="projection"
-          title="Projection"
-          description="Daily cash balance for the next 30 days — estimates, not guarantees."
-          collapsible
-        >
+            id="projection"
+            title="Projection"
+            description="Daily cash balance for the next 30 days — estimates, not guarantees."
+            collapsible
+          >
             <SectionCard
               title={
                 <Link to="/forecast" className="transition-colors hover:text-primary">

@@ -79,9 +79,7 @@ export function WhatsNewBanner() {
           className="inline-flex shrink-0 items-center gap-1 rounded-md px-1.5 py-1 text-[11px] font-medium text-primary transition-colors hover:bg-primary/10"
         >
           {expanded ? "Hide" : "Details"}
-          <ChevronDown
-            className={cn("h-3 w-3 transition-transform", expanded && "rotate-180")}
-          />
+          <ChevronDown className={cn("h-3 w-3 transition-transform", expanded && "rotate-180")} />
         </button>
         <button
           type="button"

@@ -296,7 +296,9 @@ export function AppLayout({
               {title}
             </h1>
             {description && (
-              <p className="hidden truncate text-xs text-muted-foreground sm:block">{description}</p>
+              <p className="hidden truncate text-xs text-muted-foreground sm:block">
+                {description}
+              </p>
             )}
           </div>
 

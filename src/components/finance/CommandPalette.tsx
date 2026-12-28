@@ -4,20 +4,9 @@ import { useEffect, useMemo, useState } from "react";
 import { Command } from "cmdk";
 import { useNavigate } from "@tanstack/react-router";
 import {
-  LayoutDashboard,
-  Wallet,
-  BookOpen,
   TrendingUp,
   TrendingDown,
-  PiggyBank,
   Receipt,
-  CreditCard,
-  Calendar,
-  LineChart,
-  Landmark,
-  FileBarChart,
-  Lightbulb,
-  Settings,
   Search,
   CornerDownLeft,
   Plus,
@@ -26,24 +15,14 @@ import {
   Download,
 } from "lucide-react";
 import { useFinance } from "@/lib/finance/store";
+// The palette reads the same grouped nav config as the sidebar, so a page can
+// never exist in one and be missing from the other (the old hand-kept list had
+// drifted: Monthly Close, Ask My Money, Kids Allowance and Year in Review were
+// unreachable from the palette).
+import { NAV_GROUPS } from "@/components/finance/nav-config";
 
-const PAGES = [
-  { to: "/", label: "Dashboard", icon: LayoutDashboard, hint: "Overview" },
-  { to: "/accounts", label: "My Accounts", icon: Wallet, hint: "Accounts & net worth" },
-  { to: "/ledger", label: "Transaction Ledger", icon: BookOpen, hint: "Unified ledger" },
-  { to: "/income", label: "Income Manager", icon: TrendingUp, hint: "Income sources" },
-  { to: "/expenses", label: "Expense Tracker", icon: TrendingDown, hint: "Spending" },
-  { to: "/budget", label: "Monthly Budget", icon: PiggyBank, hint: "Budgeting" },
-  { to: "/bills", label: "Bills", icon: Receipt, hint: "Bills & due dates" },
-  { to: "/debt", label: "Debt Manager", icon: CreditCard, hint: "Payoff planning" },
-  { to: "/savings", label: "Savings & Goals", icon: PiggyBank, hint: "Goals" },
-  { to: "/calendar", label: "Financial Calendar", icon: Calendar, hint: "Calendar" },
-  { to: "/forecast", label: "Cash Flow Forecast", icon: LineChart, hint: "Forecasting" },
-  { to: "/tax", label: "Tax Planning", icon: Landmark, hint: "Tax reserve" },
-  { to: "/reports", label: "Reports & Analytics", icon: FileBarChart, hint: "Reports" },
-  { to: "/insights", label: "Financial Insights", icon: Lightbulb, hint: "Insights" },
-  { to: "/settings", label: "Settings", icon: Settings, hint: "Preferences" },
-] as const;
+const GROUP_HEADING_CLASS =
+  "[&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:py-1.5 [&_[cmdk-group-heading]]:text-[11px] [&_[cmdk-group-heading]]:font-medium [&_[cmdk-group-heading]]:uppercase [&_[cmdk-group-heading]]:tracking-wide [&_[cmdk-group-heading]]:text-muted-foreground";
 
 export function CommandPalette({
   open,
@@ -170,31 +149,26 @@ export function CommandPalette({
             <Command.Empty className="py-6 text-center text-sm text-muted-foreground">
               No results found.
             </Command.Empty>
-            <Command.Group
-              heading="Pages"
-              className="[&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:py-1.5 [&_[cmdk-group-heading]]:text-[11px] [&_[cmdk-group-heading]]:font-medium [&_[cmdk-group-heading]]:uppercase [&_[cmdk-group-heading]]:tracking-wide [&_[cmdk-group-heading]]:text-muted-foreground"
-            >
-              {PAGES.map((p) => {
-                const Icon = p.icon;
-                return (
-                  <Command.Item
-                    key={p.to}
-                    value={`${p.label} ${p.hint}`}
-                    onSelect={() => go(p.to)}
-                    className="flex cursor-pointer items-center gap-3 rounded-lg px-2 py-2.5 text-sm text-foreground aria-selected:bg-primary/10"
-                  >
-                    <Icon className="h-4 w-4 shrink-0 text-muted-foreground" />
-                    <span className="flex-1">{p.label}</span>
-                    <span className="text-xs text-muted-foreground">{p.hint}</span>
-                    <CornerDownLeft className="h-3.5 w-3.5 text-muted-foreground opacity-0 aria-selected:opacity-100" />
-                  </Command.Item>
-                );
-              })}
-            </Command.Group>
-            <Command.Group
-              heading="Quick Actions"
-              className="[&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:py-1.5 [&_[cmdk-group-heading]]:text-[11px] [&_[cmdk-group-heading]]:font-medium [&_[cmdk-group-heading]]:uppercase [&_[cmdk-group-heading]]:tracking-wide [&_[cmdk-group-heading]]:text-muted-foreground"
-            >
+            {NAV_GROUPS.map((group) => (
+              <Command.Group key={group.id} heading={group.label} className={GROUP_HEADING_CLASS}>
+                {group.items.map((item) => {
+                  const Icon = item.icon;
+                  return (
+                    <Command.Item
+                      key={item.to}
+                      value={`${item.label} ${group.label} ${group.hint}`}
+                      onSelect={() => go(item.to)}
+                      className="flex cursor-pointer items-center gap-3 rounded-lg px-2 py-2.5 text-sm text-foreground aria-selected:bg-primary/10"
+                    >
+                      <Icon className="h-4 w-4 shrink-0 text-muted-foreground" />
+                      <span className="flex-1">{item.label}</span>
+                      <CornerDownLeft className="h-3.5 w-3.5 text-muted-foreground opacity-0 aria-selected:opacity-100" />
+                    </Command.Item>
+                  );
+                })}
+              </Command.Group>
+            ))}
+            <Command.Group heading="Quick Actions" className={GROUP_HEADING_CLASS}>
               {actions.map((a) => {
                 const Icon = a.icon;
                 return (

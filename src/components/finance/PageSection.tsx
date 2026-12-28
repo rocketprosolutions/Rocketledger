@@ -38,7 +38,7 @@ export interface PageSectionProps {
   /** Anchor id — also the key used to remember the collapsed state. */
   id: string;
   title: string;
-  description?: string;
+  description?: string | undefined;
   action?: ReactNode;
   /** Show the collapse chevron. Off by default so short bands stay simple. */
   collapsible?: boolean;
@@ -82,11 +82,7 @@ export function PageSection({
   };
 
   return (
-    <section
-      id={id}
-      data-tour={dataTour}
-      className={cn("mt-6 scroll-mt-24 first:mt-0", className)}
-    >
+    <section id={id} data-tour={dataTour} className={cn("mt-6 scroll-mt-24 first:mt-0", className)}>
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0 flex-1">
           <SectionHeading title={title} description={description} action={action} />
