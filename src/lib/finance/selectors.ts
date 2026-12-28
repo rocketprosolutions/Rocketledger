@@ -17,7 +17,7 @@ import {
   addMonths,
   monthsBetween,
 } from "./money";
-import { cashFlowForecast, lowestProjectedCash } from "./forecast";
+import { cashFlowForecast, lowestProjectedCash, type ForecastDay } from "./forecast";
 
 export function isAsset(a: Account): boolean {
   return ["checking", "savings", "cash", "investment", "retirement", "asset"].includes(a.type);
