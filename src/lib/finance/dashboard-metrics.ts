@@ -159,18 +159,41 @@ export interface FlowTotals {
 const INCOME_TYPES = new Set(["income"]);
 const EXPENSE_TYPES = new Set(["expense", "bill", "debt-payment", "savings", "tax"]);
 
-/** Income and expense totals for a date range, derived from the ledger. */
-export function flowTotals(state: FinanceState, range: PeriodRange): FlowTotals {
+/**
+ * Income and expense totals for a date range, derived from the ledger.
+ *
+ * Only money that has actually moved counts: a row must be settled AND dated on
+ * or before `asOf` (today by default). A future-dated settled row is scheduled,
+ * not spent — the ledger's running balance excludes it, so counting it here made
+ * the dashboard's Total Expenses disagree with the ledger's month-to-date figure
+ * for the same month.
+ *
+ * Pass `pending: true` to total the rows that have NOT moved yet instead — the
+ * projected flows a future reporting window is really asking about — and
+ * `asOf: null` to lift the today cap.
+ */
+export function flowTotals(
+  state: FinanceState,
+  range: PeriodRange,
+  opts: { asOf?: string | null; pending?: boolean } = {},
+): FlowTotals {
+  const asOf = opts.asOf === undefined ? todayISO() : opts.asOf;
+  const wantPending = opts.pending ?? false;
+  // Actual mode stops at today; projected mode keeps the window's own end.
+  const to = !wantPending && asOf && asOf < range.to ? asOf : range.to;
   const entries = buildLedger(state);
   let income = 0;
   let expenses = 0;
   let refunds = 0;
   let count = 0;
   for (const e of entries) {
-    if (e.date < range.from || e.date > range.to) continue;
+    if (e.date < range.from || e.date > to) continue;
     if (e.type === "opening" || e.type === "adjustment") continue;
     if (e.type === "transfer-in" || e.type === "transfer-out") continue;
-    if (e.settled === false) continue;
+    // "Actual" = settled AND dated on or before the as-of date. Everything else
+    // in the window is still scheduled, which is what projected mode totals.
+    const isActual = e.settled !== false && (!asOf || e.date <= asOf);
+    if (wantPending ? isActual : !isActual) continue;
     if (INCOME_TYPES.has(e.type)) {
       income += e.amount;
       count++;
@@ -209,13 +232,21 @@ export interface MonthFlow {
  * Income / Total Expenses cards computed from the ledger. Bucketing the same
  * ledger rows by month keeps every monthly figure on one definition.
  */
-export function flowTotalsByMonth(state: FinanceState): Map<string, MonthFlow> {
+export function flowTotalsByMonth(
+  state: FinanceState,
+  opts: { asOf?: string | null } = {},
+): Map<string, MonthFlow> {
+  // Same "money that has actually moved" rule as `flowTotals`: a future-dated
+  // settled row is scheduled, not spent, so it must not land in a month bucket
+  // the ledger's running balance does not include yet.
+  const asOf = opts.asOf === undefined ? todayISO() : opts.asOf;
   const entries = buildLedger(state);
   const raw = new Map<string, { income: number; expenses: number; refunds: number }>();
   for (const e of entries) {
     if (e.type === "opening" || e.type === "adjustment") continue;
     if (e.type === "transfer-in" || e.type === "transfer-out") continue;
     if (e.settled === false) continue;
+    if (asOf && e.date > asOf) continue;
     const key = e.date.slice(0, 7);
     const cur = raw.get(key) ?? { income: 0, expenses: 0, refunds: 0 };
     if (INCOME_TYPES.has(e.type)) cur.income += e.amount;
@@ -285,8 +316,13 @@ function categoryIdForEntry(
 export function spendingByCategoryRange(
   state: FinanceState,
   range: PeriodRange,
+  opts: { asOf?: string | null } = {},
 ): CategorySpend[] {
-  const expenseCat = new Map(state.expenses.map((x) => [x.id, x.categoryId]));
+  // Capped at today for the same reason as `flowTotals`: the donut has to add
+  // up to the Total Expenses card, which only counts money that has moved.
+  const asOf = opts.asOf === undefined ? todayISO() : opts.asOf;
+  const to = asOf && asOf < range.to ? asOf : range.to;
+  const expenseCat = new Map(state.expenses.map((x) => [x.id, x.categoryId ?? ""]));
   const billCat = new Map(state.bills.map((b) => [b.id, b.categoryId ?? ""]));
   const refundCat = new Map(state.refunds.map((r) => [r.id, r.categoryId ?? ""]));
 
@@ -294,7 +330,7 @@ export function spendingByCategoryRange(
   const refunds: { categoryId: string; amount: number }[] = [];
 
   for (const e of buildLedger(state)) {
-    if (e.date < range.from || e.date > range.to) continue;
+    if (e.date < range.from || e.date > to) continue;
     if (e.type === "opening" || e.type === "adjustment") continue;
     if (e.type === "transfer-in" || e.type === "transfer-out") continue;
     if (e.settled === false) continue;

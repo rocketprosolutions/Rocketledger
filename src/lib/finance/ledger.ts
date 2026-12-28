@@ -393,7 +393,12 @@ export function withRunningBalances(state: FinanceState, entries: LedgerEntry[])
 
   return entries.map((e) => {
     let accId = e.accountId;
-    if (!accId && (e.type === "debt-payment" || e.type === "tax")) {
+    // Any cash-moving row with no account (debt/tax payments, but also an
+    // expense recorded without one) debits the default checking account.
+    // Leaving it unattributed moved the NET running balance without moving any
+    // account's balance, so the dashboard's Net Worth ($1,395) and its Running
+    // Balance ($1,324.07) disagreed by exactly the unattributed rows.
+    if (!accId && e.type !== "transfer-in" && e.type !== "transfer-out") {
       accId = defaultChecking?.id ?? null;
     }
     const confirmed = isConfirmed(e.id);

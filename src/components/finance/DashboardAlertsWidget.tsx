@@ -27,6 +27,9 @@ export function DashboardAlertsWidget() {
     () =>
       generateDashboardAlerts(state, {
         accountId: prefs.accountId && prefs.accountId !== "all" ? prefs.accountId : null,
+        // Same scope as the command center: "All accounts" must forecast every
+        // account, not fall back to the default one.
+        allAccounts: !(prefs.accountId && prefs.accountId !== "all"),
         horizonDays: prefs.forecastDays ?? 30,
         minReserve: prefs.minReserve ?? null,
         highSpendMultiplier: prefs.highSpendMultiplier ?? 1.5,

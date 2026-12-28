@@ -21,7 +21,7 @@ import {
   TrendingUp,
   Wallet,
 } from "lucide-react";
-import { money } from "@/lib/finance/money";
+import { money, todayISO } from "@/lib/finance/money";
 import { useFinance } from "@/lib/finance/store";
 import { netWorth, totalDebt, totalSavings } from "@/lib/finance/selectors";
 import {
@@ -126,8 +126,23 @@ export function DashboardCommandCenter() {
     [period, prefs.customFrom, prefs.customTo],
   );
   const prevRange = useMemo(() => previousPeriod(range), [range]);
-  const flows = useMemo(() => flowTotals(state, range), [state, range]);
-  const prevFlows = useMemo(() => flowTotals(state, prevRange), [state, prevRange]);
+  // A window that starts after today has no actual flow yet, so its cards show
+  // the PROJECTED flows for that window rather than a wall of $0. Historical and
+  // current windows count only money that has actually moved (settled and dated
+  // on or before today), which is what the ledger's running balance reflects.
+  const futureOnly = range.from > todayISO();
+  const flowOpts = futureOnly ? { pending: true } : {};
+  const flowPeriod = futureOnly ? `Projected · ${range.label}` : range.label;
+  const flows = useMemo(
+    () => flowTotals(state, range, flowOpts),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [state, range, futureOnly],
+  );
+  const prevFlows = useMemo(
+    () => flowTotals(state, prevRange, flowOpts),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [state, prevRange, futureOnly],
+  );
 
   const safe = useMemo(
     () =>
@@ -267,8 +282,12 @@ export function DashboardCommandCenter() {
           value={money(flows.income)}
           tone="positive"
           icon={<TrendingUp className="h-5 w-5" />}
-          tooltip="Settled income recorded in the selected reporting period, net of taxes and deductions."
-          period={range.label}
+          tooltip={
+            futureOnly
+              ? "Expected income scheduled inside this future window, net of taxes and deductions."
+              : "Settled income recorded in the selected reporting period, net of taxes and deductions."
+          }
+          period={flowPeriod}
           sub={<Comparison current={flows.income} previous={prevFlows.income} />}
         />
         <MetricCard
@@ -277,8 +296,12 @@ export function DashboardCommandCenter() {
           value={money(flows.expenses)}
           tone="negative"
           icon={<TrendingDown className="h-5 w-5" />}
-          tooltip="Settled spending in the period — bills, expenses, debt payments, savings contributions and tax payments, net of refunds. Transfers between your own accounts are excluded."
-          period={range.label}
+          tooltip={
+            futureOnly
+              ? "Scheduled spending inside this future window — bills, expenses, debt payments, savings contributions and tax payments, net of refunds. Transfers between your own accounts are excluded."
+              : "Settled spending in the period — bills, expenses, debt payments, savings contributions and tax payments, net of refunds. Transfers between your own accounts are excluded."
+          }
+          period={flowPeriod}
           sub={<Comparison current={flows.expenses} previous={prevFlows.expenses} />}
         />
         <MetricCard
@@ -287,8 +310,12 @@ export function DashboardCommandCenter() {
           value={money(flows.net)}
           tone={flows.net >= 0 ? "positive" : "negative"}
           icon={<Scale className="h-5 w-5" />}
-          tooltip="Income minus expenses for the period. Savings rate is shown alongside."
-          period={range.label}
+          tooltip={
+            futureOnly
+              ? "Projected income minus projected expenses for this future window."
+              : "Income minus expenses for the period. Savings rate is shown alongside."
+          }
+          period={flowPeriod}
           sub={
             <span className="flex flex-wrap items-center gap-x-2">
               <Comparison current={flows.net} previous={prevFlows.net} />

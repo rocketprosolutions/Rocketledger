@@ -1,8 +1,15 @@
 // Monthly recap — compares last month vs this month across income received,
 // expenses, savings contributions, debt reduction, and net worth change.
 // All figures are derived from stored records so the recap is always live.
+//
+// Income and expenses come from the LEDGER (via `flowTotals`), the same engine
+// the dashboard's Total Income / Total Expenses cards use. They used to come
+// from `monthExpenses`, which sums every bill's linked expense record —
+// including bills that have not been paid yet — so the recap reported $2,571.93
+// of December expenses beside a Total Expenses card reading $1,034.93.
 import type { FinanceState } from "./types";
-import { monthIncome, monthExpenses, currentYearMonth, netWorth, totalDebt } from "./selectors";
+import { currentYearMonth, netWorth, totalDebt } from "./selectors";
+import { flowTotals, monthRange } from "./dashboard-metrics";
 
 export interface RecapRow {
   label: string;
@@ -22,10 +29,12 @@ export function monthlyRecap(state: FinanceState): {
   const ly = last.getFullYear();
   const lm = last.getMonth();
 
-  const thisInc = monthIncome(state, year, month).received;
-  const lastInc = monthIncome(state, ly, lm).received;
-  const thisExp = monthExpenses(state, year, month);
-  const lastExp = monthExpenses(state, ly, lm);
+  const thisFlow = flowTotals(state, monthRange(year, month));
+  const lastFlow = flowTotals(state, monthRange(ly, lm));
+  const thisInc = thisFlow.income;
+  const lastInc = lastFlow.income;
+  const thisExp = thisFlow.expenses;
+  const lastExp = lastFlow.expenses;
 
   // Savings contributions this/last month
   const inMonth = (d: string, y: number, m: number) => {

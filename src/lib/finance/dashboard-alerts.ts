@@ -26,6 +26,11 @@ export interface AlertOptions {
   horizonDays?: number;
   minReserve?: number | null;
   highSpendMultiplier?: number;
+  /** Forecast across every account, matching the dashboard's "All accounts"
+   *  scope. Without it the reserve/negative-balance alert silently forecast a
+   *  single default account and reported a different low than the card above
+   *  it ($1,599 vs $1,528 on the same day). */
+  allAccounts?: boolean;
 }
 
 function monthKeyOf(iso: string): string {
@@ -50,6 +55,7 @@ export function generateDashboardAlerts(
     accountId: opts.accountId ?? null,
     horizonDays: opts.horizonDays ?? 30,
     minReserve: opts.minReserve ?? null,
+    allAccounts: opts.allAccounts ?? false,
   });
   if (forecast.lowest < 0 && forecast.lowestDate) {
     push({
