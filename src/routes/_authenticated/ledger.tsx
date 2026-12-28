@@ -482,7 +482,7 @@ function LedgerPage() {
         canExport={sorted.length > 0}
       />
 
-      <div className="mt-4">
+      <div id="entries" className="mt-6 scroll-mt-24">
         <SectionCard
           title={`Ledger (${sorted.length})`}
           action={

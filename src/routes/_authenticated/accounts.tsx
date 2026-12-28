@@ -25,6 +25,7 @@ import {
 import type { AccountType, Account } from "@/lib/finance/types";
 import { AppLayout } from "@/components/finance/AppLayout";
 import { StatCard, SectionCard, EmptyState } from "@/components/finance/widgets";
+import { PageSection } from "@/components/finance/PageSection";
 import { NetWorthTrend } from "@/components/finance/charts";
 import { QuickAddTransfer } from "@/components/finance/quick-add";
 import {
@@ -101,6 +102,11 @@ function AccountsPage() {
         </Button>
       }
     >
+      <PageSection
+        id="overview"
+        title="Overview"
+        description="Assets, liabilities and net worth at a glance."
+      >
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
         <StatCard
           label="Total Assets"
@@ -121,8 +127,13 @@ function AccountsPage() {
           icon={<Wallet className="h-5 w-5" />}
         />
       </div>
+      </PageSection>
 
-      <div className="mt-4">
+      <PageSection
+        id="net-worth"
+        title="Net worth"
+        description="How your balance sheet has moved over the last year."
+      >
         <SectionCard title="Net Worth Trend (12 months)">
           {trend.length > 1 ? (
             <NetWorthTrend data={trend} />
@@ -137,9 +148,9 @@ function AccountsPage() {
             history.
           </p>
         </SectionCard>
-      </div>
+      </PageSection>
 
-      <div className="mt-4 mb-4">
+      <div className="mt-6 mb-4">
         <Button
           variant="outline"
           size="sm"

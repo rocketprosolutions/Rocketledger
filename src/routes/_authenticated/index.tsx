@@ -54,7 +54,8 @@ import { DashboardObligationsWidget } from "@/components/finance/DashboardObliga
 import { UpcomingObligationsWidget } from "@/components/finance/UpcomingObligationsWidget";
 import { FavoritesShelf } from "@/components/finance/FavoritesShelf";
 import { AffordabilityDialog } from "@/components/finance/AffordabilityDialog";
-import { SectionCard, EmptyState, SectionHeading } from "@/components/finance/widgets";
+import { SectionCard, EmptyState } from "@/components/finance/widgets";
+import { PageSection, SectionJumpNav } from "@/components/finance/PageSection";
 import { IncomeExpenseBar, CashFlowArea, useLastNMonths } from "@/components/finance/charts";
 import {
   QuickAddIncome,
@@ -221,6 +222,18 @@ function DashboardPage() {
 
         <FavoritesShelf />
 
+        <SectionJumpNav
+          sections={[
+            { id: "where-you-stand", label: "Where you stand" },
+            { id: "the-next-30-days", label: "Next 30 days" },
+            { id: "obligations", label: "Obligations" },
+            { id: "trends", label: "Trends" },
+            { id: "health-budget", label: "Health & budget" },
+            { id: "bills-to-watch", label: "Bills to watch" },
+            { id: "projection", label: "Projection" },
+          ]}
+        />
+
         {cardVisible("affordability") && (
           <div className="mt-4 flex flex-wrap items-center gap-2 rounded-xl border border-primary/25 bg-primary/5 px-4 py-3">
             <Sparkles className="h-4 w-4 shrink-0 text-primary" />
@@ -238,22 +251,24 @@ function DashboardPage() {
         )}
 
         {/* Where you stand */}
-        <section className="mt-7" data-tour="dash-command-center">
-          <SectionHeading
-            title="Where you stand"
-            description="Balances, flows and the forecast window — every figure from the same engine as the ledger."
-          />
+        <PageSection
+          id="where-you-stand"
+          title="Where you stand"
+          description="Balances, flows and the forecast window — every figure from the same engine as the ledger."
+          collapsible dataTour="dash-command-center"
+        >
           <DashboardPeriodBar className="mb-3" />
           {cardVisible("commandCenter") && <DashboardCommandCenter />}
-        </section>
+        </PageSection>
 
         {/* Next 30 days */}
         {aheadCards.length > 0 && (
-          <section className="mt-7">
-            <SectionHeading
-              title="The next 30 days"
-              description="What is projected to land, and what needs your attention first."
-            />
+          <PageSection
+          id="the-next-30-days"
+          title="The next 30 days"
+          description="What is projected to land, and what needs your attention first."
+          collapsible
+        >
             <div className="grid gap-4 lg:grid-cols-3">
               {aheadCards.map((id) =>
                 id === "forecastWidget" ? (
@@ -265,16 +280,17 @@ function DashboardPage() {
                 ),
               )}
             </div>
-          </section>
+          </PageSection>
         )}
 
         {/* Obligations */}
         {obligationCards.length > 0 && (
-          <section className="mt-7">
-            <SectionHeading
-              title="Obligations"
-              description="Bills, debt minimums and expected income, ordered by when they hit."
-            />
+          <PageSection
+          id="obligations"
+          title="Obligations"
+          description="Bills, debt minimums and expected income, ordered by when they hit."
+          collapsible
+        >
             <div className="grid gap-4 lg:grid-cols-2">
               {obligationCards.map((id) =>
                 id === "obligationsWidget" ? (
@@ -284,16 +300,17 @@ function DashboardPage() {
                 ),
               )}
             </div>
-          </section>
+          </PageSection>
         )}
 
         {/* Trends */}
         {trendCards.length > 0 && (
-          <section className="mt-7">
-            <SectionHeading
-              title="Trends"
-              description="Where the money came from and where it went."
-            />
+          <PageSection
+          id="trends"
+          title="Trends"
+          description="Where the money came from and where it went."
+          collapsible
+        >
             <div className="grid gap-4 lg:grid-cols-3">
               {trendCards.map((id) =>
                 id === "incomeVsExpenses" ? (
@@ -361,16 +378,17 @@ function DashboardPage() {
                 ),
               )}
             </div>
-          </section>
+          </PageSection>
         )}
 
         {/* Health & budget */}
         {healthCards.length > 0 && (
-          <section className="mt-7">
-            <SectionHeading
-              title="Health & budget"
-              description="The ratios that matter, and how this month's plan is tracking."
-            />
+          <PageSection
+          id="health-budget"
+          title="Health & budget"
+          description="The ratios that matter, and how this month's plan is tracking."
+          collapsible
+        >
             <div className="grid gap-4 lg:grid-cols-3">
               {healthCards.map((id) =>
                 id === "healthSnapshot" ? (
@@ -461,16 +479,17 @@ function DashboardPage() {
                 ),
               )}
             </div>
-          </section>
+          </PageSection>
         )}
 
         {/* Bills to watch */}
         {billCards.length > 0 && (
-          <section className="mt-7">
-            <SectionHeading
-              title="Bills to watch"
-              description="The next 30 days of due dates, and anything already late."
-            />
+          <PageSection
+          id="bills-to-watch"
+          title="Bills to watch"
+          description="The next 30 days of due dates, and anything already late."
+          collapsible
+        >
             <div className="grid items-start gap-4 lg:grid-cols-2">
               {billCards.map((id) =>
                 id === "upcomingBillsList" ? (
@@ -554,16 +573,17 @@ function DashboardPage() {
                 ),
               )}
             </div>
-          </section>
+          </PageSection>
         )}
 
         {/* Projection */}
         {cardVisible("forecast") && (
-          <section className="mt-7">
-            <SectionHeading
-              title="Projection"
-              description="Daily cash balance for the next 30 days — estimates, not guarantees."
-            />
+          <PageSection
+          id="projection"
+          title="Projection"
+          description="Daily cash balance for the next 30 days — estimates, not guarantees."
+          collapsible
+        >
             <SectionCard
               title={
                 <Link to="/forecast" className="transition-colors hover:text-primary">
@@ -577,7 +597,7 @@ function DashboardPage() {
                 Projected low: {money(lowestProjectedCash(state, 30).amount)}
               </p>
             </SectionCard>
-          </section>
+          </PageSection>
         )}
       </AppLayout>
 
