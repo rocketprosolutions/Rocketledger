@@ -214,6 +214,7 @@ function emptyState(): FinanceState {
     chores: [],
     allowancePayments: [],
     monthlyCloses: [],
+    savedLedgerViews: [],
   };
 }
 

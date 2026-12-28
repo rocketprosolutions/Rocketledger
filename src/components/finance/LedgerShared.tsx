@@ -51,6 +51,8 @@ export interface RowHandlers {
   onUnconfirm: (id: string) => void;
   onEdit: (e: LedgerEntry) => void;
   onNote: (e: LedgerEntry) => void;
+  /** Delete the row's source record. Optional: the swipe gesture uses it. */
+  onDelete?: (e: LedgerEntry) => void;
   onInlineEdit: (
     e: LedgerEntry,
     field: "description" | "amount" | "date",

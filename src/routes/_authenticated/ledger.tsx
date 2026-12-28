@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Scale, CheckCheck, Undo2, CalendarDays, Trash2, X } from "lucide-react";
 import { useFinance } from "@/lib/finance/store";
@@ -31,6 +31,15 @@ import { LedgerNoteTagDialog } from "@/components/finance/LedgerNoteTagDialog";
 import { RefundDialog } from "@/components/finance/RefundDialog";
 import { ReconcileLedgerDialog } from "@/components/finance/ReconcileLedgerDialog";
 import { useLedgerInlineEdit } from "@/components/finance/useLedgerInlineEdit";
+import { LedgerSavedViews } from "@/components/finance/LedgerSavedViews";
+import {
+  getSavedViews,
+  saveLedgerView,
+  removeLedgerView,
+  type LedgerFilterSnapshot,
+  type SavedLedgerView,
+} from "@/lib/finance/ledger-views";
+import { deleteLedgerEntries, undoLedgerDelete, isDeletable } from "@/lib/finance/ledger-delete";
 import { LedgerSparkline } from "@/components/finance/LedgerSparkline";
 import { SyncNowButton } from "@/components/finance/SyncNowButton";
 import { LedgerQuickFilters } from "@/components/finance/LedgerQuickFilters";
@@ -83,18 +92,7 @@ export const Route = createFileRoute("/_authenticated/ledger")({
 });
 
 function LedgerPage() {
-  const {
-    state,
-    setState,
-    deleteIncome,
-    deleteExpense,
-    deleteBill,
-    deleteTransfer,
-    deleteDebtPayment,
-    deleteSavingsContribution,
-    deleteTaxPayment,
-    deleteRefund,
-  } = useFinance();
+  const { state, setState } = useFinance();
   const today = todayISO();
   const [account, setAccount] = useState<string>("all");
   const [types, setTypes] = useState<LedgerType[]>([]);
@@ -103,6 +101,9 @@ function LedgerPage() {
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
   const [view, setView] = useState<ViewMode>("detail");
+  // Once the user picks a view themselves, stop auto-selecting one for them.
+  const viewTouched = useRef(false);
+  const [activeViewId, setActiveViewId] = useState<string | null>(null);
   const [columns, setColumns] = useState<ColumnToggles>(DEFAULT_COLUMNS);
   const [sortField, setSortField] = useState<SortField>("date");
   const [sortDir, setSortDir] = useState<SortDir>("asc");
@@ -122,6 +123,15 @@ function LedgerPage() {
   const [noteEntry, setNoteEntry] = useState<LedgerEntry | null>(null);
   const [focusedId, setFocusedId] = useState<string | null>(null);
   const [quickFilter, setQuickFilter] = useState<string>("");
+
+  // On a phone the detailed table is a horizontally scrolling grid; the compact
+  // register reads better and is the only view with swipe actions, so start
+  // there on narrow screens. A manual choice always wins after that.
+  useEffect(() => {
+    if (viewTouched.current) return;
+    if (typeof window === "undefined" || !window.matchMedia) return;
+    if (window.matchMedia("(max-width: 639px)").matches) setView("compact");
+  }, []);
 
   const allEntries = useMemo(() => withRunningBalances(state, buildLedger(state)), [state]);
   const quickFiltered = useMemo(() => {
@@ -248,58 +258,58 @@ function LedgerPage() {
     clearSelection();
   };
 
-  const bulkDelete = () => {
+  /**
+   * Delete rows and offer an Undo. Deleting a transaction also moves account
+   * balances (a received income is credited back, a paid bill refunded), so the
+   * undo restores the exact pre-delete collections rather than re-creating a
+   * lookalike record.
+   */
+  const deleteWithUndo = (targets: LedgerEntry[]) => {
     // Opening balances and balance adjustments are derived from account
-    // records, not deletable transactions. They used to be counted as
-    // "deleted" (and nothing happened), so the toast over-reported.
+    // records, not deletable transactions.
+    const deletable = targets.filter(isDeletable);
+    if (!deletable.length) {
+      toast("Opening balances and adjustments can't be deleted from the ledger.");
+      return;
+    }
+    const result = deleteLedgerEntries(state, deletable);
+    if (!result.undo) return;
+    const undo = result.undo;
+    setState(() => result.state);
+    toast.success(
+      `${undo.count} transaction${undo.count === 1 ? "" : "s"} deleted`,
+      {
+        action: {
+          label: "Undo",
+          onClick: () => setState((s) => undoLedgerDelete(s, undo)),
+        },
+        duration: 10000,
+      },
+    );
+  };
+
+  const bulkDelete = () => {
     const targets = [...selectedIds]
       .map((id) => allEntries.find((e) => e.id === id))
-      .filter((e): e is LedgerEntry => !!e && e.type !== "opening" && e.type !== "adjustment");
-    if (!targets.length) {
+      .filter((e): e is LedgerEntry => !!e);
+    const deletable = targets.filter(isDeletable);
+    if (!deletable.length) {
       toast("Opening balances and adjustments can't be deleted from the ledger.");
       return;
     }
     if (
       !confirm(
-        `Delete ${targets.length} selected transaction${targets.length === 1 ? "" : "s"}? This cannot be undone.`,
+        `Delete ${deletable.length} selected transaction${deletable.length === 1 ? "" : "s"}?`,
       )
     )
       return;
-    const deleted = new Set<string>();
-    for (const entry of targets) {
-      if (deleted.has(entry.refId)) continue;
-      deleted.add(entry.refId);
-      switch (entry.type) {
-        case "income":
-          deleteIncome(entry.refId);
-          break;
-        case "expense":
-          deleteExpense(entry.refId);
-          break;
-        case "bill":
-          deleteBill(entry.refId);
-          break;
-        case "transfer-out":
-        case "transfer-in":
-          deleteTransfer(entry.refId);
-          break;
-        case "debt-payment":
-          deleteDebtPayment(entry.refId);
-          break;
-        case "savings":
-          deleteSavingsContribution(entry.refId);
-          break;
-        case "tax":
-          deleteTaxPayment(entry.refId);
-          break;
-        case "refund":
-          deleteRefund(entry.refId);
-          break;
-      }
-    }
-    toast.success(`${deleted.size} transaction${deleted.size === 1 ? "" : "s"} deleted`);
+    deleteWithUndo(deletable);
     clearSelection();
   };
+
+  // Swipe-left on a row (mobile) — no confirm dialog, the toast's Undo is the
+  // safety net, which is what makes the gesture feel instant.
+  const onDeleteEntry = (entry: LedgerEntry) => deleteWithUndo([entry]);
 
   const exportCsv = () => downloadLedgerCsv(sorted);
   const exportPdf = () => {
@@ -314,6 +324,48 @@ function LedgerPage() {
     setSearch("");
     setFrom("");
     setTo("");
+    setActiveViewId(null);
+  };
+
+  // ---- Saved filter views -------------------------------------------------
+  const savedViews = getSavedViews(state);
+  const currentSnapshot: LedgerFilterSnapshot = {
+    account,
+    types,
+    confirm: confirmFilter,
+    search,
+    from,
+    to,
+    view,
+  };
+
+  const applySavedView = (v: SavedLedgerView) => {
+    setAccount(v.account);
+    setTypes(v.types as LedgerType[]);
+    setConfirmFilter(v.confirm);
+    setSearch(v.search);
+    setFrom(v.from);
+    setTo(v.to);
+    viewTouched.current = true;
+    setView(v.view as ViewMode);
+    setQuickFilter("");
+    setActiveViewId(v.id);
+    toast(`Applied “${v.name}”`);
+  };
+
+  const saveCurrentView = (name: string) => {
+    setState((s) => ({ ...s, savedLedgerViews: saveLedgerView(s, name, currentSnapshot) }));
+    toast.success(`Saved view “${name}”`);
+  };
+
+  const deleteSavedView = (id: string) => {
+    setState((s) => ({ ...s, savedLedgerViews: removeLedgerView(s, id) }));
+    if (activeViewId === id) setActiveViewId(null);
+  };
+
+  const chooseView = (v: ViewMode) => {
+    viewTouched.current = true;
+    setView(v);
   };
 
   const onInlineEdit = useLedgerInlineEdit();
@@ -349,6 +401,7 @@ function LedgerPage() {
     onUnconfirm,
     onEdit: setEditingEntry,
     onNote: setNoteEntry,
+    onDelete: onDeleteEntry,
     onInlineEdit,
     noteFor: (id: string) => getLedgerNote(state, id),
     tagsFor: (id: string) => getLedgerTags(state, id),
@@ -380,6 +433,15 @@ function LedgerPage() {
         setQuickFilter={setQuickFilter}
         allEntries={allEntries}
         runningBalance={runningBalance}
+      />
+      <LedgerSavedViews
+        views={savedViews}
+        accounts={state.accounts}
+        current={currentSnapshot}
+        activeId={activeViewId}
+        onApply={applySavedView}
+        onSave={saveCurrentView}
+        onDelete={deleteSavedView}
       />
       <QuickAddIncome open={addIncome} onOpenChange={setAddIncome} />
       <QuickAddExpense open={addExpense} onOpenChange={setAddExpense} />
@@ -427,7 +489,7 @@ function LedgerPage() {
               size="sm"
               variant={view === m.value ? "secondary" : "ghost"}
               className="h-8"
-              onClick={() => setView(m.value)}
+              onClick={() => chooseView(m.value)}
               title={m.label}
             >
               <m.icon className="h-4 w-4" />

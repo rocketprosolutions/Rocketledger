@@ -360,6 +360,23 @@ export function DetailView({
                       {e.displayBalance !== null && e.displayBalance !== undefined
                         ? money(e.displayBalance)
                         : "—"}
+                      {/* The Projected column is hidden below sm to keep the
+                          table readable, which left phones with no projected
+                          balance at all. Show it under the running balance
+                          instead of dropping it. */}
+                      {columns.projected &&
+                        e.displayProjectedBalance !== null &&
+                        e.displayProjectedBalance !== undefined && (
+                          <div
+                            className={`text-[10px] font-normal sm:hidden ${
+                              e.displayProjectedBalance < 0
+                                ? "text-destructive"
+                                : "text-muted-foreground"
+                            }`}
+                          >
+                            Proj {money(e.displayProjectedBalance)}
+                          </div>
+                        )}
                     </td>
                   )}
                   {columns.projected && (

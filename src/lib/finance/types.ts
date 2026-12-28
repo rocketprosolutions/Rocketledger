@@ -333,6 +333,8 @@ export interface FinanceState {
   spendingAlerts?: SpendingAlertLimit[];
   // Dashboard card visibility/order customization.
   dashboardCards?: DashboardCardConfig[];
+  // Named ledger filter combinations the user saved ("Unconfirmed bills").
+  savedLedgerViews?: SavedLedgerView[];
   // Starred/repeatable transactions for quick re-entry.
   favorites?: TransactionFavorite[];
   // Onboarding: true once the user has dismissed the setup wizard.
@@ -381,6 +383,24 @@ export interface MonthlyCloseRecord {
   sweptAmount: number; // cents moved to savings at close
   note: string;
   updatedAt: string;
+}
+
+/**
+ * A named ledger filter combination. `account` is an account id or "all";
+ * `types` holds LedgerType values; `from`/`to` are ISO dates or "" for
+ * unbounded. Stored on FinanceState so saved views sync across devices.
+ */
+export interface SavedLedgerView {
+  id: string;
+  name: string;
+  account: string;
+  types: string[];
+  confirm: "all" | "confirmed" | "unconfirmed";
+  search: string;
+  from: string;
+  to: string;
+  view: "detail" | "compact" | "grouped" | "simulation";
+  createdAt: string;
 }
 
 export interface DashboardPrefs {

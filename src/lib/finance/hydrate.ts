@@ -145,6 +145,7 @@ export function emptyState(): FinanceState {
     preferences: DEFAULT_PREFS,
     demoMode: false,
     confirmedLedgerIds: [],
+    savedLedgerViews: [],
     kids: [],
     chores: [],
     allowancePayments: [],
