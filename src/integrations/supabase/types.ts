@@ -29,6 +29,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           active?: boolean
           balance_as_of?: string
@@ -69,6 +70,7 @@ export type Database = {
           id: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           amount?: number
           bill_id: string
@@ -108,6 +110,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           account_id?: string | null
           amount_due?: number
@@ -150,7 +153,7 @@ export type Database = {
         Row: {
           created_at: string
           id: string
-          lines: Json
+          lines: NonNullable<Json>
           method: string
           month: number
           rollover: boolean
@@ -158,10 +161,11 @@ export type Database = {
           user_id: string
           year: number
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
-          lines?: Json
+          lines?: NonNullable<Json>
           method?: string
           month: number
           rollover?: boolean
@@ -172,7 +176,7 @@ export type Database = {
         Update: {
           created_at?: string
           id?: string
-          lines?: Json
+          lines?: NonNullable<Json>
           method?: string
           month?: number
           rollover?: boolean
@@ -193,6 +197,7 @@ export type Database = {
           principal: number
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           amount?: number
           created_at?: string
@@ -233,6 +238,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           apr?: number
           created_at?: string
@@ -280,6 +286,7 @@ export type Database = {
           name: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           color?: string
           created_at?: string
@@ -320,6 +327,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           account_id?: string | null
           amount?: number
@@ -367,6 +375,7 @@ export type Database = {
           status: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           email: string
@@ -405,6 +414,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           acknowledged?: boolean
           amount?: number | null
@@ -439,19 +449,20 @@ export type Database = {
       }
       finance_state: {
         Row: {
-          data: Json
+          data: NonNullable<Json>
           id: string
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
-          data?: Json
+          data?: NonNullable<Json>
           id?: string
           updated_at?: string
           user_id: string
         }
         Update: {
-          data?: Json
+          data?: NonNullable<Json>
           id?: string
           updated_at?: string
           user_id?: string
@@ -476,6 +487,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           account_id?: string | null
           actual_date?: string | null
@@ -521,6 +533,7 @@ export type Database = {
           id: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           amount?: number
           created_at?: string
@@ -555,6 +568,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           account_id?: string | null
           created_at?: string
@@ -597,6 +611,7 @@ export type Database = {
           user_id: string
           year: number
         }
+        ComputedFields: never
         Insert: {
           amount?: number
           created_at?: string
@@ -628,6 +643,7 @@ export type Database = {
           to_account_id: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           amount?: number
           created_at?: string
@@ -667,6 +683,7 @@ export type Database = {
           user_id: string
           warning_threshold: number
         }
+        ComputedFields: never
         Insert: {
           budget_method?: string
           cash_buffer_target?: number
@@ -706,7 +723,11 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      is_family_editor: { Args: { _uid: string }; Returns: boolean }
+      claim_family_invitation: {
+        Args: Record<PropertyKey, never>
+        Returns: undefined
+      }
+      is_family_editor_of: { Args: { _owner: string }; Returns: boolean }
     }
     Enums: {
       [_ in never]: never

@@ -18,7 +18,10 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 // RLS:
 //  - owners can manage their own family_members rows
 //  - active editor members can also manage rows scoped to the owner they belong to
+//    (public.is_family_editor_of(owner_id) — it only ever answers about the caller)
 //  - members can SELECT the row that points at them (by member_id)
+//  - an invitee claims their pending row through public.claim_family_invitation(),
+//    which only touches the pending row addressed to their own verified email
 //  - members can read/write the owner's finance_state row (inline-subquery policy)
 
 type AuthCtx = { supabase: any; userId: string; claims: any };
@@ -44,13 +47,18 @@ export const resolveMembership = createServerFn({ method: "GET" })
     const email = (ctx.claims?.email as string | undefined)?.toLowerCase().trim();
 
     // Link pending invitations by email (first sign-in / signup).
+    //
+    // This goes through a SECURITY DEFINER helper rather than a direct UPDATE:
+    // the invitee does not own the row yet, so no RLS policy would let them
+    // write it, and the claim silently did nothing — a brand-new invited
+    // account opened empty. The helper only ever touches the pending row
+    // addressed to the caller's own verified email and writes just
+    // member_id/status/updated_at, so it cannot be used to promote a role.
     if (email) {
-      await supabase
-        .from("family_members")
-        .update({ member_id: userId, status: "active", updated_at: new Date().toISOString() })
-        .eq("email", email)
-        .eq("status", "pending")
-        .is("member_id", null);
+      const { error: claimError } = await supabase.rpc("claim_family_invitation");
+      if (claimError) {
+        console.warn("[resolveMembership] claim invitation:", claimError.message);
+      }
     }
 
     // Is this user a member of someone else's family? (read their own row)
