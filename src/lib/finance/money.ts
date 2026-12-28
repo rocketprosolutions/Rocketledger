@@ -45,12 +45,23 @@ export function nowISO(): string {
   return new Date().toISOString();
 }
 
-export function todayISO(): string {
-  const d = new Date();
+/**
+ * Format a Date as YYYY-MM-DD in LOCAL time.
+ *
+ * `toISOString()` always formats in UTC, so a local-midnight date in any
+ * timezone east of UTC (e.g. UTC+5) serialized to the PREVIOUS day. Every
+ * forecast date, "next N days" window and affordability result was therefore
+ * shifted one day for those users. Format the local calendar fields instead.
+ */
+export function isoDate(d: Date): string {
   const y = d.getFullYear();
   const m = String(d.getMonth() + 1).padStart(2, "0");
   const day = String(d.getDate()).padStart(2, "0");
   return `${y}-${m}-${day}`;
+}
+
+export function todayISO(): string {
+  return isoDate(new Date());
 }
 
 export function monthKey(date: string | Date): string {
@@ -82,13 +93,13 @@ export function daysBetween(a: string | Date, b: string | Date): number {
 export function addDays(iso: string, days: number): string {
   const d = new Date(iso + "T00:00:00");
   d.setDate(d.getDate() + days);
-  return d.toISOString().slice(0, 10);
+  return isoDate(d);
 }
 
 export function addMonths(iso: string, months: number): string {
   const d = new Date(iso + "T00:00:00");
   d.setMonth(d.getMonth() + months);
-  return d.toISOString().slice(0, 10);
+  return isoDate(d);
 }
 
 export function isSameMonth(a: string, year: number, month: number): boolean {

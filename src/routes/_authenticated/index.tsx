@@ -15,12 +15,11 @@ import {
   Sparkles,
 } from "lucide-react";
 import { useFinance } from "@/lib/finance/store";
-import { money, shortDate, daysBetween, todayISO, monthLabel } from "@/lib/finance/money";
+import { money, shortDate, daysBetween, todayISO, monthLabel, monthKey } from "@/lib/finance/money";
 import { DashboardSpendingCard } from "@/components/finance/DashboardSpendingCard";
 import { useDashboardRange } from "@/components/finance/DashboardPeriodBar";
-import { flowTotals } from "@/lib/finance/dashboard-metrics";
+import { flowTotals, flowTotalsByMonth } from "@/lib/finance/dashboard-metrics";
 import {
-  monthIncome,
   monthExpenses,
   upcomingBills,
   overdueBills,
@@ -112,11 +111,15 @@ function DashboardPage() {
   const overdue = overdueBills(state);
   const remainingBudget = budgetTotal(getBudget(state, year, month)) - exp;
 
-  const ieData = months.map((m) => ({
-    label: m.label,
-    income: monthIncome(state, m.year, m.month).received,
-    expenses: monthExpenses(state, m.year, m.month),
-  }));
+  // Monthly trend bars, bucketed from the SAME ledger rows as the command
+  // center's Total Income / Total Expenses cards. Summing `state.expenses`
+  // instead counted unpaid bills as spending and dropped debt/savings/tax
+  // payments and refunds, so the chart contradicted the cards above it.
+  const monthlyFlows = useMemo(() => flowTotalsByMonth(state), [state]);
+  const ieData = months.map((m) => {
+    const f = monthlyFlows.get(monthKey(new Date(m.year, m.month, 1)));
+    return { label: m.label, income: f?.income ?? 0, expenses: f?.expenses ?? 0 };
+  });
   const periodIncome = ieData.reduce((s, d) => s + d.income, 0);
   const periodExpenses = ieData.reduce((s, d) => s + d.expenses, 0);
   const periodNet = periodIncome - periodExpenses;

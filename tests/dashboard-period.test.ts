@@ -137,7 +137,9 @@ test("the category breakdown follows the same range", () => {
     state,
     resolvePeriod("custom", { from: "2026-03-01", to: "2026-03-31" }),
   );
-  expect(march).toEqual([{ categoryId: "cat-groceries", amount: 35000 }]);
+  expect(march.map((c) => ({ categoryId: c.categoryId, amount: c.amount }))).toEqual([
+    { categoryId: "cat-groceries", amount: 35000 },
+  ]);
 });
 
 test("the period's savings rate follows the range, not the current month", () => {

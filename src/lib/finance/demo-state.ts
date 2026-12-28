@@ -3,15 +3,9 @@
 // user explicitly opts into demo mode from Settings.
 
 import type { FinanceState, Expense } from "./types";
-import { uid, nowISO, todayISO, addMonths } from "./money";
+import { uid, nowISO, todayISO, addMonths, addDays } from "./money";
 import { billToExpense } from "./bill-expense";
 import { emptyState } from "./hydrate";
-
-function addDays(iso: string, days: number): string {
-  const d = new Date(iso + "T00:00:00");
-  d.setDate(d.getDate() + days);
-  return d.toISOString().slice(0, 10);
-}
 
 export function demoState(): FinanceState {
   const s = emptyState();

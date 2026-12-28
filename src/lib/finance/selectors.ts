@@ -17,22 +17,32 @@ import {
   addMonths,
   monthsBetween,
 } from "./money";
+import { ledgerBalanceByAccount } from "./account-ledger-balance";
 import { cashFlowForecast, lowestProjectedCash, type ForecastDay } from "./forecast";
+// Ledger-derived flow totals. `dashboard-metrics` imports only ledger/money/
+// bill-status, so this cannot close a cycle back into selectors.
+import { flowTotalsByMonth, spendingByCategoryRange } from "./dashboard-metrics";
 
 export function isAsset(a: Account): boolean {
   return ["checking", "savings", "cash", "investment", "retirement", "asset"].includes(a.type);
 }
 
+// Account values come from the ledger (opening balances + settled
+// transactions), not the stored `currentBalance`, which only moves on a manual
+// reconcile. Reading `currentBalance` made Net Worth report $0 while the
+// Running Balance card beside it showed the real cash position.
 export function totalAssets(state: FinanceState): number {
+  const ledger = ledgerBalanceByAccount(state);
   return state.accounts
     .filter((a) => a.active && a.includeInNetWorth && isAsset(a))
-    .reduce((s, a) => s + Math.max(0, a.currentBalance), 0);
+    .reduce((s, a) => s + Math.max(0, ledger.get(a.id) ?? a.currentBalance), 0);
 }
 
 export function totalLiabilities(state: FinanceState): number {
+  const ledger = ledgerBalanceByAccount(state);
   const accLiab = state.accounts
     .filter((a) => a.active && a.includeInNetWorth && !isAsset(a))
-    .reduce((s, a) => s + Math.abs(a.currentBalance), 0);
+    .reduce((s, a) => s + Math.abs(ledger.get(a.id) ?? a.currentBalance), 0);
   const debtLiab = state.debts.reduce((s, d) => s + d.currentBalance, 0);
   return accLiab + debtLiab;
 }
@@ -614,37 +624,38 @@ export function calendarEvents(state: FinanceState, year: number, month: number)
 }
 
 // Annual summary
+//
+// Derived from the ledger (via `flowTotalsByMonth` / `spendingByCategoryRange`)
+// rather than raw `state.expenses` + `state.income`, so the annual totals match
+// the dashboard's period cards and the monthly trend bars. The raw arrays count
+// every bill's linked expense record — including bills that have not been paid
+// yet — and omit debt payments, savings contributions, tax payments and
+// refunds.
 export function annualSummary(state: FinanceState, year: number) {
-  let totalIncome = 0;
-  let totalSpending = 0;
+  const monthly = flowTotalsByMonth(state);
   const monthlyIncome: number[] = new Array(12).fill(0);
   const monthlySpending: number[] = new Array(12).fill(0);
-  const catTotals = new Map<string, number>();
 
-  for (const i of state.income) {
-    const d = new Date((i.actualDate || i.expectedDate) + "T00:00:00");
-    if (d.getFullYear() === year) {
-      const net = i.grossAmount - i.taxesWithheld - i.otherDeductions;
-      totalIncome += net;
-      monthlyIncome[d.getMonth()] = (monthlyIncome[d.getMonth()] ?? 0) + net;
-    }
+  for (let m = 0; m < 12; m++) {
+    const f = monthly.get(monthKey(new Date(year, m, 1)));
+    monthlyIncome[m] = f?.income ?? 0;
+    monthlySpending[m] = f?.expenses ?? 0;
   }
-  for (const e of state.expenses) {
-    const d = new Date(e.date + "T00:00:00");
-    if (d.getFullYear() === year) {
-      totalSpending += e.amount;
-      monthlySpending[d.getMonth()] = (monthlySpending[d.getMonth()] ?? 0) + e.amount;
-      catTotals.set(e.categoryId, (catTotals.get(e.categoryId) || 0) + e.amount);
-    }
-  }
+
+  const totalIncome = monthlyIncome.reduce((s, v) => s + v, 0);
+  const totalSpending = monthlySpending.reduce((s, v) => s + v, 0);
   const netCashFlow = totalIncome - totalSpending;
-  const topCats = [...catTotals.entries()]
-    .map(([id, amt]) => ({
-      name: state.categories.find((c) => c.id === id)?.name || id,
-      amount: amt,
-    }))
-    .sort((a, b) => b.amount - a.amount)
-    .slice(0, 5);
+
+  const topCats = spendingByCategoryRange(state, {
+    from: `${year}-01-01`,
+    to: `${year}-12-31`,
+    label: String(year),
+    future: false,
+    days: 365,
+  })
+    .slice(0, 5)
+    .map((c) => ({ name: c.name, amount: c.amount }));
+
   const maxIncome = Math.max(...monthlyIncome, 0);
   const highestMonth = maxIncome > 0 ? monthlyIncome.indexOf(maxIncome) : -1;
   const positiveMonths = monthlyIncome.filter((m) => m > 0);

@@ -8,8 +8,8 @@
 // Refunds net against spending rather than inflating income.
 
 import type { FinanceState, Bill } from "./types";
-import { addDays, daysBetween, shortDate, todayISO } from "./money";
-import { buildLedger } from "./ledger";
+import { addDays, daysBetween, monthLabel, shortDate, todayISO } from "./money";
+import { buildLedger, type LedgerEntry } from "./ledger";
 import { billStatus } from "./bill-status";
 
 export type DashboardPeriod =
@@ -132,6 +132,22 @@ export function previousPeriod(range: PeriodRange): PeriodRange {
   return { from, to, label: "Previous period", future: false, days: range.days };
 }
 
+/** The full calendar month `month` (0-based) of `year`, as a reporting range.
+ *  Used by the monthly trend charts so each bar covers exactly one month. */
+export function monthRange(year: number, month: number): PeriodRange {
+  const start = new Date(year, month, 1);
+  const end = new Date(year, month + 1, 0);
+  const from = iso(start);
+  const to = iso(end);
+  return {
+    from,
+    to,
+    label: monthLabel(year, month),
+    future: to >= todayISO(),
+    days: end.getDate(),
+  };
+}
+
 export interface FlowTotals {
   income: number;
   expenses: number; // net of refunds
@@ -177,23 +193,153 @@ export function flowTotals(state: FinanceState, range: PeriodRange): FlowTotals 
   };
 }
 
+export interface MonthFlow {
+  income: number;
+  expenses: number; // net of refunds
+  net: number;
+}
+
+/**
+ * Income and net expenses per calendar month (`YYYY-MM`), from ONE ledger pass.
+ *
+ * The dashboard's trend chart and the reports page used to sum `state.expenses`
+ * directly, which counts every bill's linked expense record — including bills
+ * that have NOT been paid yet — and omits debt payments, savings contributions,
+ * tax payments and refunds. That made the trend bars disagree with the Total
+ * Income / Total Expenses cards computed from the ledger. Bucketing the same
+ * ledger rows by month keeps every monthly figure on one definition.
+ */
+export function flowTotalsByMonth(state: FinanceState): Map<string, MonthFlow> {
+  const entries = buildLedger(state);
+  const raw = new Map<string, { income: number; expenses: number; refunds: number }>();
+  for (const e of entries) {
+    if (e.type === "opening" || e.type === "adjustment") continue;
+    if (e.type === "transfer-in" || e.type === "transfer-out") continue;
+    if (e.settled === false) continue;
+    const key = e.date.slice(0, 7);
+    const cur = raw.get(key) ?? { income: 0, expenses: 0, refunds: 0 };
+    if (INCOME_TYPES.has(e.type)) cur.income += e.amount;
+    else if (EXPENSE_TYPES.has(e.type)) cur.expenses += e.amount;
+    else if (e.type === "refund") cur.refunds += e.amount;
+    raw.set(key, cur);
+  }
+  const out = new Map<string, MonthFlow>();
+  for (const [key, v] of raw) {
+    const expenses = Math.max(0, v.expenses - v.refunds);
+    out.set(key, { income: v.income, expenses, net: v.income - expenses });
+  }
+  return out;
+}
+
+export interface CategorySpend {
+  categoryId: string;
+  name: string;
+  amount: number;
+}
+
+/** Display names for the non-category spending buckets the ledger produces. */
+const SPEND_BUCKET_LABELS: Record<string, string> = {
+  "debt-payment": "Debt payments",
+  savings: "Savings contributions",
+  tax: "Tax payments",
+  uncategorized: "Uncategorized",
+};
+
+/** The category a ledger row belongs to, read back from its source record so
+ *  the id survives the name-based `category` field the ledger carries. */
+function categoryIdForEntry(
+  e: LedgerEntry,
+  expenseCat: Map<string, string>,
+  billCat: Map<string, string>,
+  refundCat: Map<string, string>,
+): string {
+  switch (e.type) {
+    case "expense":
+      return expenseCat.get(e.refId) || "uncategorized";
+    case "bill":
+      return billCat.get(e.refId) || "uncategorized";
+    case "refund":
+      return refundCat.get(e.refId) || "uncategorized";
+    case "debt-payment":
+    case "savings":
+    case "tax":
+      return e.type;
+    default:
+      return "uncategorized";
+  }
+}
+
 /**
  * Category spending across an arbitrary reporting range (inclusive ISO dates).
- * Uses the same recorded-expense source as the monthly selector, so the
- * dashboard's category breakdown follows the selected date range without
- * disagreeing with the period totals.
+ *
+ * Derived from the SAME ledger rows as `flowTotals`, so the breakdown always
+ * adds up to the period's Total Expenses card. It used to sum `state.expenses`,
+ * which counted every bill's linked expense record — including bills that have
+ * not been paid yet — while omitting debt payments, savings contributions, tax
+ * payments and refunds. The donut and the total therefore told different
+ * stories about the same month.
+ *
+ * Refunds are netted against the category they belong to; any excess spills
+ * onto the largest remaining bucket so the total still matches exactly.
  */
 export function spendingByCategoryRange(
   state: FinanceState,
   range: PeriodRange,
-): { categoryId: string; amount: number }[] {
-  const map = new Map<string, number>();
-  for (const e of state.expenses) {
+): CategorySpend[] {
+  const expenseCat = new Map(state.expenses.map((x) => [x.id, x.categoryId]));
+  const billCat = new Map(state.bills.map((b) => [b.id, b.categoryId ?? ""]));
+  const refundCat = new Map(state.refunds.map((r) => [r.id, r.categoryId ?? ""]));
+
+  const buckets = new Map<string, number>();
+  const refunds: { categoryId: string; amount: number }[] = [];
+
+  for (const e of buildLedger(state)) {
     if (e.date < range.from || e.date > range.to) continue;
-    map.set(e.categoryId, (map.get(e.categoryId) || 0) + e.amount);
+    if (e.type === "opening" || e.type === "adjustment") continue;
+    if (e.type === "transfer-in" || e.type === "transfer-out") continue;
+    if (e.settled === false) continue;
+    const categoryId = categoryIdForEntry(e, expenseCat, billCat, refundCat);
+    if (EXPENSE_TYPES.has(e.type)) {
+      buckets.set(categoryId, (buckets.get(categoryId) ?? 0) + e.amount);
+    } else if (e.type === "refund") {
+      refunds.push({ categoryId, amount: e.amount });
+    }
   }
-  return [...map.entries()]
-    .map(([categoryId, amount]) => ({ categoryId, amount }))
+
+  for (const r of refunds) {
+    let left = r.amount;
+    const own = buckets.get(r.categoryId) ?? 0;
+    const applied = Math.min(left, own);
+    if (applied > 0) {
+      buckets.set(r.categoryId, own - applied);
+      left -= applied;
+    }
+    while (left > 0) {
+      let topId: string | null = null;
+      let top = 0;
+      for (const [id, amt] of buckets) {
+        if (amt > top) {
+          top = amt;
+          topId = id;
+        }
+      }
+      if (!topId) break;
+      const take = Math.min(left, top);
+      buckets.set(topId, top - take);
+      left -= take;
+    }
+  }
+
+  return [...buckets.entries()]
+    .filter(([, amount]) => amount > 0)
+    .map(([categoryId, amount]) => ({
+      categoryId,
+      amount,
+      name:
+        state.categories.find((c) => c.id === categoryId)?.name ??
+        SPEND_BUCKET_LABELS[categoryId] ??
+        "Other",
+    }))
     .sort((a, b) => b.amount - a.amount);
 }
 

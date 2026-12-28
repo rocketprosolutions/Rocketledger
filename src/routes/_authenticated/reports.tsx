@@ -3,14 +3,13 @@ import { useState, useMemo } from "react";
 import { Download, FileBarChart, FileText } from "lucide-react";
 import { useFinance } from "@/lib/finance/store";
 import { money, moneyShort, monthLabel, monthKey, isSameMonth } from "@/lib/finance/money";
+import { flowTotalsByMonth } from "@/lib/finance/dashboard-metrics";
 import {
   exportAnnualReportPdf,
   exportBillsReportPdf,
   exportNetWorthPdf,
 } from "@/lib/finance/pdf-export";
 import {
-  monthIncome,
-  monthExpenses,
   expensesByGroup,
   annualSummary,
   currentYearMonth,
@@ -73,13 +72,21 @@ function ReportsPage() {
   const annual = useMemo(() => annualSummary(state, year), [state, year]);
   const annualBills = useMemo(() => annualBillObligations(state, year), [state, year]);
 
-  // Bills are now tracked as expenses, so they are already included in
-  // monthExpenses — no separate "bills" series (that would double-count).
-  const ieData = months.map((m) => ({
-    label: m.label,
-    income: monthIncome(state, m.year, m.month).received,
-    expenses: monthExpenses(state, m.year, m.month),
-  }));
+  // Monthly series from the SAME ledger rows as the dashboard's cards, so the
+  // reports page and the dashboard can never disagree about a month's income
+  // or spending.
+  const monthlyFlows = useMemo(() => flowTotalsByMonth(state), [state]);
+  const monthFlow = (year: number, month: number) =>
+    monthlyFlows.get(monthKey(new Date(year, month, 1))) ?? {
+      income: 0,
+      expenses: 0,
+      net: 0,
+    };
+
+  const ieData = months.map((m) => {
+    const f = monthFlow(m.year, m.month);
+    return { label: m.label, income: f.income, expenses: f.expenses };
+  });
 
   const groupData = useMemo(() => {
     const palette: string[] = [
@@ -100,20 +107,18 @@ function ReportsPage() {
 
   const annualData = months.map((m) => ({
     label: m.label,
-    value: monthExpenses(state, m.year, m.month),
+    value: monthFlow(m.year, m.month).expenses,
   }));
 
   const exportAnnual = () => {
     const rows = [["Month", "Income", "Expenses", "Net"]];
     for (let i = 0; i < 12; i++) {
-      const d = new Date(year, i, 1);
-      const inc = monthIncome(state, d.getFullYear(), d.getMonth()).received;
-      const exp = monthExpenses(state, d.getFullYear(), d.getMonth());
+      const f = monthFlow(year, i);
       rows.push([
         monthLabel(year, i),
-        (inc / 100).toFixed(2),
-        (exp / 100).toFixed(2),
-        ((inc - exp) / 100).toFixed(2),
+        (f.income / 100).toFixed(2),
+        (f.expenses / 100).toFixed(2),
+        (f.net / 100).toFixed(2),
       ]);
     }
     const csv = rows.map((r) => r.map((c) => `"${c}"`).join(",")).join("\n");
@@ -126,16 +131,14 @@ function ReportsPage() {
   };
 
   const exportAnnualPdf = () => {
-    const months = [];
+    const monthRows = [];
     for (let i = 0; i < 12; i++) {
-      const d = new Date(year, i, 1);
-      const inc = monthIncome(state, d.getFullYear(), d.getMonth()).received;
-      const exp = monthExpenses(state, d.getFullYear(), d.getMonth());
-      months.push({
+      const f = monthFlow(year, i);
+      monthRows.push({
         label: monthLabel(year, i),
-        income: inc,
-        expenses: exp,
-        net: inc - exp,
+        income: f.income,
+        expenses: f.expenses,
+        net: f.net,
       });
     }
     exportAnnualReportPdf({
@@ -148,7 +151,7 @@ function ReportsPage() {
       netWorth: netWorth(state),
       upcomingBills: annualBills.upcoming,
       overdueBills: annualBills.overdue,
-      months,
+      months: monthRows,
       topCategories: annual.topCats.map((c) => ({ name: c.name, amount: c.amount })),
     });
     toast.success("PDF report downloaded");
