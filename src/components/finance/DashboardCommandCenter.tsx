@@ -23,7 +23,6 @@ import {
 } from "lucide-react";
 import { money } from "@/lib/finance/money";
 import { useFinance } from "@/lib/finance/store";
-import { dashboardCash } from "@/lib/finance/dashboard-cash";
 import { netWorth, totalDebt, totalSavings } from "@/lib/finance/selectors";
 import {
   flowTotals,
@@ -131,20 +130,32 @@ export function DashboardCommandCenter() {
   const prevFlows = useMemo(() => flowTotals(state, prevRange), [state, prevRange]);
 
   const safe = useMemo(
-    () => safeToSpend(state, { accountId: scopedAccount, horizonDays: forecastDays }),
+    () =>
+      safeToSpend(state, {
+        accountId: scopedAccount,
+        allAccounts: scopedAccount === null,
+        horizonDays: forecastDays,
+      }),
     [state, scopedAccount, forecastDays],
   );
   const pending = useMemo(
-    () => netPendingMovement(state, { accountId: scopedAccount, horizonDays: forecastDays }),
+    () =>
+      netPendingMovement(state, {
+        accountId: scopedAccount,
+        allAccounts: scopedAccount === null,
+        horizonDays: forecastDays,
+      }),
     [state, scopedAccount, forecastDays],
   );
   const obligations = useMemo(() => obligationsSummary(state), [state]);
 
-  const running =
-    scopedAccount === null
-      ? dashboardCash(state)
-      : (state.accounts.find((a) => a.id === scopedAccount)?.currentBalance ?? 0);
-  const projected = scopedAccount === null ? pending.projected : running + pending.net;
+  // Both cards read the SAME forecast result, so the projected balance can
+  // never start from a different figure than the running balance beside it.
+  // It used to: the running card read the ledger while the projected card
+  // started from the account's stale `currentBalance`, which is how a positive
+  // ledger ended up next to a -$528 projection.
+  const running = pending.running;
+  const projected = pending.projected;
 
   const accountLabel =
     scopedAccount === null

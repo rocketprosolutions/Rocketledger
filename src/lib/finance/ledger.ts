@@ -9,7 +9,7 @@
 // running balance per account when replayed in chronological order.
 
 import type { FinanceState, Account } from "./types";
-import { isSameMonth } from "./money";
+import { isSameMonth, todayISO } from "./money";
 import { isBillPaid } from "./bill-status";
 
 export type LedgerType =
@@ -333,10 +333,17 @@ export function projectedDelta(e: LedgerEntry): number {
 /**
  * Does this row move the running balance?
  *
- * A row counts when the money has actually moved: opening balances and balance
- * adjustments always count (they seed/correct a real balance), and every other
- * row counts unless it is still scheduled (an unpaid bill or expected income,
- * `settled === false`).
+ * A row counts when the money has actually moved *by today*: opening balances
+ * and balance adjustments always count (they seed/correct a real balance), and
+ * every other row counts only when it is settled AND dated today or earlier.
+ *
+ * The date test is what keeps the running balance honest. A bill confirmed with
+ * a future paid date, a future-dated planned expense, or a receipt dated later
+ * this month has not moved any money yet — it belongs in the projected column.
+ * Counting it early inflated the running balance with future money, so the
+ * ledger read positive while the dashboard's projected balance (built from
+ * today forward) read negative. Both now start from the same "cash as of
+ * today" figure.
  *
  * This deliberately does NOT depend on the `confirmedLedgerIds` list. That list
  * holds derived ledger ids, so it silently loses entries whenever a source
@@ -349,9 +356,10 @@ export function projectedDelta(e: LedgerEntry): number {
  * received (so it settles and moves the balance), and unconfirming reverses
  * that (so the balance reverts).
  */
-export function countsTowardBalance(e: LedgerEntry): boolean {
+export function countsTowardBalance(e: LedgerEntry, today: string = todayISO()): boolean {
   if (e.type === "opening" || e.type === "adjustment") return true;
-  return e.settled !== false;
+  if (e.settled === false) return false;
+  return e.date <= today;
 }
 
 /**
@@ -379,6 +387,7 @@ export function withRunningBalances(state: FinanceState, entries: LedgerEntry[])
   const defaultChecking = state.accounts.find((a) => a.type === "checking" && a.active);
   const confirmedSet = new Set(state.confirmedLedgerIds ?? []);
   const isConfirmed = (id: string) => id.startsWith("opening-") || confirmedSet.has(id);
+  const today = todayISO();
   let net = 0;
   let projected = 0;
 
@@ -388,7 +397,7 @@ export function withRunningBalances(state: FinanceState, entries: LedgerEntry[])
       accId = defaultChecking?.id ?? null;
     }
     const confirmed = isConfirmed(e.id);
-    const counts = countsTowardBalance(e);
+    const counts = countsTowardBalance(e, today);
     // Per-account running balance
     let perAcct: number | null = null;
     if (accId) {
@@ -435,6 +444,33 @@ export function lastConfirmedBalance(state: FinanceState): number {
   return 0;
 }
 
+/**
+ * The running balance of ONE account as of today — the same figure the ledger's
+ * Running Balance column ends on when filtered to that account.
+ *
+ * The forecast, the affordability simulator and the dashboard all start from
+ * this instead of `account.currentBalance`. `currentBalance` is a manually
+ * maintained field that only moves when the user reconciles or adjusts the
+ * account, so after a few recorded transactions it drifts away from the ledger.
+ * Starting a forecast from it produced a projected balance that disagreed with
+ * the ledger's running balance (a positive ledger next to a negative
+ * projection). Returns null when the account has no ledger rows at all, so
+ * callers can fall back to `currentBalance`.
+ */
+export function lastConfirmedBalanceForAccount(
+  state: FinanceState,
+  accountId: string,
+): number | null {
+  const entries = withRunningBalances(state, buildLedger(state));
+  let found: number | null = null;
+  for (const e of entries) {
+    if (e.accountId !== accountId) continue;
+    const rb = e.runningBalance;
+    if (rb !== null && rb !== undefined) found = rb;
+  }
+  return found;
+}
+
 /** Opening balance carried into a filtered view. When the ledger is filtered
  *  (by date range, type, account, or confirmation) the rows that seeded the
  *  balance may not be visible, so the column would otherwise restart at $0.
@@ -468,7 +504,7 @@ export function withDisplayBalance(
   let bal = baseline.settled;
   let proj = baseline.projected;
   return entries.map((e) => {
-    if (e.counts ?? e.settled !== false) bal += e.delta;
+    if (e.counts ?? countsTowardBalance(e)) bal += e.delta;
     proj += projectedDelta(e);
     return { ...e, displayBalance: bal, displayProjectedBalance: proj };
   });

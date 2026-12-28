@@ -33,7 +33,12 @@ export function DashboardForecastWidget() {
   const accountId = prefs.accountId && prefs.accountId !== "all" ? prefs.accountId : null;
 
   const forecast = useMemo(
-    () => safeToSpend(state, { accountId, horizonDays: days }),
+    () =>
+      safeToSpend(state, {
+        accountId,
+        allAccounts: accountId === null,
+        horizonDays: days,
+      }),
     [state, accountId, days],
   );
 

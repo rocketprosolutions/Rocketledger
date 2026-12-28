@@ -1,5 +1,7 @@
 import type { FinanceState } from "./types";
-import { availableCash } from "./selectors";
+// From ./cash, not ./selectors: selectors now imports the forecast engine,
+// which imports this module — going through selectors would close a cycle.
+import { availableCash } from "./cash";
 import { lastConfirmedBalance } from "./ledger";
 
 /**

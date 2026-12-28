@@ -17,6 +17,7 @@ import {
   addMonths,
   monthsBetween,
 } from "./money";
+import { cashFlowForecast, lowestProjectedCash } from "./forecast";
 
 export function isAsset(a: Account): boolean {
   return ["checking", "savings", "cash", "investment", "retirement", "asset"].includes(a.type);
@@ -40,12 +41,9 @@ export function netWorth(state: FinanceState): number {
   return totalAssets(state) - totalLiabilities(state);
 }
 
-export function availableCash(state: FinanceState): number {
-  // Liquid cash only: checking + savings + cash (not investments/retirement)
-  return state.accounts
-    .filter((a) => a.active && ["checking", "savings", "cash"].includes(a.type))
-    .reduce((s, a) => s + a.currentBalance, 0);
-}
+// `availableCash` lives in ./cash so the forecast engine can read it without a
+// circular import; re-exported here for existing callers.
+export { availableCash } from "./cash";
 
 export function currentYearMonth(): { year: number; month: number } {
   const d = new Date();
@@ -235,84 +233,10 @@ export function incomeAverages(state: FinanceState, months: number): number {
 }
 
 // Cash flow forecast
-export interface ForecastDay {
-  date: string;
-  inflow: number;
-  outflow: number;
-  balance: number;
-}
-
-export function cashFlowForecast(state: FinanceState, days: number): ForecastDay[] {
-  const start = availableCash(state);
-  const today = todayISO();
-  const result: ForecastDay[] = [];
-  let balance = start;
-
-  // Build a map of dated events
-  const inflows: { date: string; amount: number }[] = [];
-  const outflows: { date: string; amount: number }[] = [];
-
-  // Expected income
-  for (const i of state.income) {
-    if (i.status === "expected") {
-      inflows.push({
-        date: i.expectedDate,
-        amount: i.grossAmount - i.taxesWithheld - i.otherDeductions,
-      });
-    }
-  }
-
-  // Upcoming bills (derived status excludes paid/skipped even if stale)
-  for (const b of state.bills) {
-    const st = billStatus(b);
-    if (st === "paid" || st === "skipped") continue;
-    outflows.push({ date: b.dueDate, amount: b.amountDue });
-    // recurring future occurrences within window
-    if (b.frequency === "monthly") {
-      let d = addMonths(b.dueDate, 1);
-      while (daysBetween(today, d) < days) {
-        outflows.push({ date: d, amount: b.amountDue });
-        d = addMonths(d, 1);
-      }
-    }
-  }
-
-  // Debt minimum payments
-  for (const d of state.debts) {
-    if (d.currentBalance <= 0) continue;
-    outflows.push({ date: d.dueDate, amount: d.minimumPayment });
-    let next = addMonths(d.dueDate, 1);
-    while (daysBetween(today, next) < days) {
-      outflows.push({ date: next, amount: d.minimumPayment });
-      next = addMonths(next, 1);
-    }
-  }
-
-  for (let i = 0; i < days; i++) {
-    const date = addDays(today, i);
-    const inflow = inflows.filter((x) => x.date === date).reduce((s, x) => s + x.amount, 0);
-    const outflow = outflows.filter((x) => x.date === date).reduce((s, x) => s + x.amount, 0);
-    balance += inflow - outflow;
-    result.push({ date, inflow, outflow, balance });
-  }
-  return result;
-}
-
-export function lowestProjectedCash(
-  state: FinanceState,
-  days: number,
-): { amount: number; date: string | null } {
-  const forecast = cashFlowForecast(state, days);
-  let lowest = Infinity;
-  let date: string | null = null;
-  for (const d of forecast) {
-    if (d.balance < lowest) {
-      lowest = d.balance;
-      date = d.date;
-    }
-  }
-  return { amount: lowest === Infinity ? availableCash(state) : lowest, date };
-}
+// Cash-flow forecasting lives in ./forecast, which delegates to the shared
+// forecast engine. Re-exported here so existing callers keep working.
+export { cashFlowForecast, lowestProjectedCash };
+export type { ForecastDay };
 
 // Debt payoff simulation
 export interface PayoffResult {

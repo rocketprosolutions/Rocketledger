@@ -66,7 +66,8 @@ export function deleteLedgerEntries(state: FinanceState, entries: LedgerEntry[])
   for (const entry of targets) {
     // A transfer produces two ledger rows (out of one account, into the other)
     // that share a refId — delete the transfer once, not twice.
-    const kind = entry.type === "transfer-in" || entry.type === "transfer-out" ? "transfer" : entry.type;
+    const kind =
+      entry.type === "transfer-in" || entry.type === "transfer-out" ? "transfer" : entry.type;
     const key = `${kind}:${entry.refId}`;
     if (seen.has(key)) continue;
     seen.add(key);

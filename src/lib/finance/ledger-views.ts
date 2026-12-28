@@ -39,7 +39,9 @@ export function saveLedgerView(
   const match = existing.find((v) => v.name.toLowerCase() === trimmed.toLowerCase());
   if (match) {
     return existing.map((v) =>
-      v.id === match.id ? { ...v, ...snapshot, name: trimmed, createdAt: new Date().toISOString() } : v,
+      v.id === match.id
+        ? { ...v, ...snapshot, name: trimmed, createdAt: new Date().toISOString() }
+        : v,
     );
   }
   const view: SavedLedgerView = {

@@ -15,10 +15,11 @@
 // event per date.
 
 import type { FinanceState, Frequency } from "./types";
-import { addDays, addMonths, daysBetween } from "./money";
+import { addDays, addMonths, daysBetween, todayISO } from "./money";
 import { billStatus } from "./bill-status";
 import { generateBillOccurrenceDates, isRecurringBill } from "./bill-recurring";
 import { dashboardCash } from "./dashboard-cash";
+import { lastConfirmedBalanceForAccount } from "./ledger";
 
 export type ForecastEventKind =
   "income" | "bill" | "debt" | "savings" | "expense" | "transfer" | "tax";
@@ -61,11 +62,23 @@ export function minReserveForAccount(state: FinanceState, accountId: string | nu
   return state.preferences.cashBufferTarget ?? 0;
 }
 
-/** The balance the forecast starts from. For a specific account this is that
- *  account's own balance; for "all accounts" it is the ledger's true available
- *  cash. */
+/** The balance the forecast starts from — "cash as of today".
+ *
+ *  For a specific account this is that account's ledger running balance (the
+ *  same figure the ledger's Running Balance column ends on), falling back to
+ *  `currentBalance` only when the account has no ledger rows yet. For "all
+ *  accounts" it is the ledger's net running balance.
+ *
+ *  Using the ledger rather than `currentBalance` is what keeps the dashboard's
+ *  Projected Balance consistent with its Running Balance card. `currentBalance`
+ *  is only updated on reconcile/adjust, so it drifts away from the ledger — a
+ *  stale -$1,032 there produced a projected balance of -$528 next to a ledger
+ *  running balance of +$3,063 for the same account.
+ */
 export function startingBalanceFor(state: FinanceState, accountId: string | null): number {
   if (accountId) {
+    const ledger = lastConfirmedBalanceForAccount(state, accountId);
+    if (ledger !== null) return ledger;
     const acct = state.accounts.find((a) => a.id === accountId);
     if (acct) return acct.currentBalance;
   }
@@ -78,6 +91,15 @@ export function startingBalanceFor(state: FinanceState, accountId: string | null
  * `includeExpectedIncome` false produces the conservative forecast: expected
  * income is dropped entirely, so affordability can be judged without relying on
  * money that may never arrive.
+ *
+ * Two rules keep this from double-counting the starting balance:
+ *
+ *  - Records dated today or earlier are already inside the starting balance
+ *    (the ledger counts them), so they are skipped here.
+ *  - Records that are settled but dated in the FUTURE — a bill confirmed with a
+ *    future paid date, a receipt dated later this month — are NOT in the
+ *    starting balance, so they are included on their real date. Skipping them
+ *    (as this used to) left that money unaccounted for anywhere.
  */
 export function collectAccountEvents(
   state: FinanceState,
@@ -88,30 +110,91 @@ export function collectAccountEvents(
 ): ForecastEvent[] {
   const target = accountId ?? defaultAccountId(state);
   const fallback = defaultAccountId(state);
+  return collectEvents(
+    state,
+    from,
+    to,
+    includeExpectedIncome,
+    (id) => (id ?? fallback) === target,
+    !fallback || target === fallback,
+  );
+}
+
+/** Same as `collectAccountEvents`, but across every account. Used by the
+ *  dashboard's "All accounts" scope so its projected balance covers exactly the
+ *  accounts its running balance covers. */
+export function collectAllAccountEvents(
+  state: FinanceState,
+  from: string,
+  to: string,
+  includeExpectedIncome: boolean,
+): ForecastEvent[] {
+  return collectEvents(state, from, to, includeExpectedIncome, () => true, true);
+}
+
+function collectEvents(
+  state: FinanceState,
+  from: string,
+  to: string,
+  includeExpectedIncome: boolean,
+  matches: (id: string | null | undefined) => boolean,
+  includeUnattributed: boolean,
+): ForecastEvent[] {
+  const today = todayISO();
   const inRange = (d: string) => d >= from && d <= to;
-  const matches = (id: string | null | undefined) => (id ?? fallback) === target;
+  // Settled money dated today or earlier is already inside the starting
+  // balance; only strictly-future settled money is a new movement.
+  const stillFuture = (d: string) => d > today && d <= to;
   const events: ForecastEvent[] = [];
 
-  // Expected income — not yet received, so it is a forecast inflow only.
+  // Income. Expected income is a forecast inflow; income already received but
+  // dated in the future is a real receipt that hasn't landed yet, so it is
+  // included on its actual date.
   for (const i of state.income) {
-    if (i.status === "canceled" || i.status === "received") continue;
-    if (!includeExpectedIncome) continue;
+    if (i.status === "canceled") continue;
     if (!matches(i.accountId)) continue;
+    const net = i.grossAmount - i.taxesWithheld - i.otherDeductions;
+    if (i.status === "received") {
+      const d = i.actualDate || i.expectedDate;
+      if (!stillFuture(d)) continue;
+      events.push({
+        id: `income-${i.id}`,
+        date: d,
+        label: i.source || "Income",
+        amount: net,
+        kind: "income",
+      });
+      continue;
+    }
+    if (!includeExpectedIncome) continue;
     if (!inRange(i.expectedDate)) continue;
     events.push({
       id: `income-${i.id}`,
       date: i.expectedDate,
       label: i.source || "Expected income",
-      amount: i.grossAmount - i.taxesWithheld - i.otherDeductions,
+      amount: net,
       kind: "income",
     });
   }
 
-  // Unpaid bills plus their future recurrences inside the window.
+  // Bills. Unpaid bills are obligations; a bill already paid with a future paid
+  // date is a real outflow that hasn't left the account yet.
   for (const b of state.bills) {
     const st = billStatus(b);
-    if (st === "paid" || st === "skipped") continue;
+    if (st === "skipped") continue;
     if (!matches(b.accountId)) continue;
+    if (st === "paid") {
+      const d = b.paidDate;
+      if (!d || !stillFuture(d)) continue;
+      events.push({
+        id: `bill-${b.id}`,
+        date: d,
+        label: b.name,
+        amount: -b.amountDue,
+        kind: "bill",
+      });
+      continue;
+    }
     if (inRange(b.dueDate)) {
       events.push({
         id: `bill-${b.id}`,
@@ -138,11 +221,12 @@ export function collectAccountEvents(
   }
 
   // Planned (future-dated) expenses. Bill-linked expenses are skipped because
-  // the bill row above already represents that money.
+  // the bill row above already represents that money, and expenses dated today
+  // or earlier are already inside the starting balance.
   for (const e of state.expenses) {
     if (e.billId) continue;
     if (!matches(e.accountId)) continue;
-    if (!inRange(e.date)) continue;
+    if (!stillFuture(e.date)) continue;
     events.push({
       id: `expense-${e.id}`,
       date: e.date,
@@ -153,7 +237,7 @@ export function collectAccountEvents(
   }
 
   // Debt minimum payments debit the primary checking account.
-  if (!fallback || target === fallback) {
+  if (includeUnattributed) {
     for (const d of state.debts) {
       if (d.currentBalance <= 0 || d.minimumPayment <= 0) continue;
       const label = `${d.nickname || d.creditor} minimum payment`;
@@ -198,10 +282,11 @@ export function collectAccountEvents(
     });
   }
 
-  // Transfers — only the leg that touches the evaluated account.
+  // Transfers — only the legs that touch the evaluated account, and only when
+  // they haven't already been counted in the starting balance.
   for (const t of state.transfers) {
-    if (!inRange(t.date)) continue;
-    if (t.fromAccountId === target) {
+    if (!stillFuture(t.date)) continue;
+    if (matches(t.fromAccountId)) {
       events.push({
         id: `transfer-out-${t.id}`,
         date: t.date,
@@ -210,7 +295,7 @@ export function collectAccountEvents(
         kind: "transfer",
       });
     }
-    if (t.toAccountId === target) {
+    if (matches(t.toAccountId)) {
       events.push({
         id: `transfer-in-${t.id}`,
         date: t.date,
@@ -222,9 +307,9 @@ export function collectAccountEvents(
   }
 
   // Estimated tax payments (attributed to the primary checking account).
-  if (!fallback || target === fallback) {
+  if (includeUnattributed) {
     for (const t of state.taxPayments) {
-      if (!inRange(t.date)) continue;
+      if (!stillFuture(t.date)) continue;
       events.push({
         id: `tax-${t.id}`,
         date: t.date,

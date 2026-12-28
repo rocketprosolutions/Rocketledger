@@ -11,6 +11,7 @@ import { addDays, todayISO } from "./money";
 import {
   buildDailySeries,
   collectAccountEvents,
+  collectAllAccountEvents,
   defaultAccountId,
   lowestOf,
   minReserveForAccount,
@@ -44,16 +45,23 @@ export function safeToSpend(
     // overridden the reserve.
     minReserve?: number | null;
     includeExpectedIncome?: boolean;
+    // Forecast across every account instead of one. The dashboard's "All
+    // accounts" scope sets this so its projected balance covers the same
+    // accounts as its running balance.
+    allAccounts?: boolean;
   } = {},
 ): SafeToSpendResult {
   const today = todayISO();
   const horizonDays = Math.min(365, Math.max(1, opts.horizonDays ?? 30));
-  const accountId = opts.accountId ?? defaultAccountId(state);
+  const allAccounts = opts.allAccounts ?? false;
+  const accountId = allAccounts ? null : (opts.accountId ?? defaultAccountId(state));
   const minReserve = opts.minReserve ?? minReserveForAccount(state, accountId);
   const includeExpectedIncome = opts.includeExpectedIncome ?? true;
   const windowEnd = addDays(today, horizonDays - 1);
   const starting = startingBalanceFor(state, accountId);
-  const events = collectAccountEvents(state, accountId, today, windowEnd, includeExpectedIncome);
+  const events = allAccounts
+    ? collectAllAccountEvents(state, today, windowEnd, includeExpectedIncome)
+    : collectAccountEvents(state, accountId, today, windowEnd, includeExpectedIncome);
   const series = buildDailySeries(starting, events, today, windowEnd, new Map());
   const lowest = lowestOf(series, "baseline");
   const account = accountId ? state.accounts.find((a) => a.id === accountId) : undefined;
@@ -64,7 +72,7 @@ export function safeToSpend(
     lowest: lowest.amount,
     lowestDate: lowest.date,
     accountId,
-    accountName: account?.name ?? null,
+    accountName: allAccounts ? "All accounts" : (account?.name ?? null),
     minReserve,
     horizonDays,
     series,
@@ -86,13 +94,16 @@ export interface NetPendingResult {
  *  outflows. `projected` is the running balance plus that movement. */
 export function netPendingMovement(
   state: FinanceState,
-  opts: { accountId?: string | null; horizonDays?: number } = {},
+  opts: { accountId?: string | null; horizonDays?: number; allAccounts?: boolean } = {},
 ): NetPendingResult {
   const today = todayISO();
   const horizonDays = Math.min(365, Math.max(1, opts.horizonDays ?? 30));
-  const accountId = opts.accountId ?? defaultAccountId(state);
+  const allAccounts = opts.allAccounts ?? false;
+  const accountId = allAccounts ? null : (opts.accountId ?? defaultAccountId(state));
   const windowEnd = addDays(today, horizonDays - 1);
-  const events = collectAccountEvents(state, accountId, today, windowEnd, true);
+  const events = allAccounts
+    ? collectAllAccountEvents(state, today, windowEnd, true)
+    : collectAccountEvents(state, accountId, today, windowEnd, true);
   const inflowItems = events.filter((e) => e.amount > 0);
   const outflowItems = events.filter((e) => e.amount < 0);
   const inflow = inflowItems.reduce((s, e) => s + e.amount, 0);

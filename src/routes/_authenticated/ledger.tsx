@@ -276,16 +276,13 @@ function LedgerPage() {
     if (!result.undo) return;
     const undo = result.undo;
     setState(() => result.state);
-    toast.success(
-      `${undo.count} transaction${undo.count === 1 ? "" : "s"} deleted`,
-      {
-        action: {
-          label: "Undo",
-          onClick: () => setState((s) => undoLedgerDelete(s, undo)),
-        },
-        duration: 10000,
+    toast.success(`${undo.count} transaction${undo.count === 1 ? "" : "s"} deleted`, {
+      action: {
+        label: "Undo",
+        onClick: () => setState((s) => undoLedgerDelete(s, undo)),
       },
-    );
+      duration: 10000,
+    });
   };
 
   const bulkDelete = () => {
