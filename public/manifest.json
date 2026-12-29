@@ -1,14 +1,22 @@
 {
+  "id": "/",
   "name": "RocketLedger — Personal Finance Manager",
   "short_name": "RocketLedger",
   "description": "Manage your money, budget, bills, debt, savings, taxes and forecasts in one private dashboard.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
   "orientation": "portrait",
+  "lang": "en-US",
+  "dir": "ltr",
   "background_color": "#0a0f1f",
   "theme_color": "#0a0f1f",
   "categories": ["finance", "productivity", "business"],
+  "prefer_related_applications": false,
+  "launch_handler": {
+    "client_mode": "navigate-existing"
+  },
   "icons": [
     {
       "src": "https://vibe.filesafe.space/1794182658360137575/attachments/27f8abec-b6e5-46b0-a737-ccaf8237b8fa.webp",
@@ -27,6 +35,32 @@
       "sizes": "512x512",
       "type": "image/webp",
       "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Transaction Ledger",
+      "short_name": "Ledger",
+      "description": "Confirm, edit and review every transaction",
+      "url": "/ledger"
+    },
+    {
+      "name": "Bills",
+      "short_name": "Bills",
+      "description": "See what is due and what is overdue",
+      "url": "/bills"
+    },
+    {
+      "name": "Budget",
+      "short_name": "Budget",
+      "description": "Check envelopes and category limits",
+      "url": "/budget"
+    },
+    {
+      "name": "Cash Flow Forecast",
+      "short_name": "Forecast",
+      "description": "Project your balance forward",
+      "url": "/forecast"
     }
   ]
 }
