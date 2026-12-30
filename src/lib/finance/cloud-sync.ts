@@ -29,6 +29,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { getFinanceState, setFinanceState } from "./finance.functions";
 import type { FinanceState } from "./types";
 import { hydrateState, emptyState, reconcileConfirmations } from "./hydrate";
+import { isNewer } from "./sync-time";
 import { toast } from "sonner";
 
 import {
@@ -62,7 +63,12 @@ export function useCloudSync(
   const [userId, setUserId] = useState<string | null>(null);
   const fetchState = useServerFn(getFinanceState);
   const saveState = useServerFn(setFinanceState);
-  const skipNextSave = useRef(true);
+  // The exact state object that came FROM the cloud (load / realtime / poll /
+  // merge). The save effect skips only that object, so an edit made while a
+  // slow load is still in flight is never skipped — a boolean flag set when the
+  // load STARTED used to swallow such an edit and then overwrite it with the
+  // remote copy ("I entered it and it vanished").
+  const adoptedStateRef = useRef<FinanceState | null>(null);
   // Always-current snapshot of state. The load effect and realtime handler
   // are async / long-lived and capture `state` in a stale closure: if the
   // user confirms a transaction WHILE the initial cloud load (or a realtime
@@ -122,7 +128,7 @@ export function useCloudSync(
       }
       if (res.merged && res.data) {
         const reconciled = reconcileConfirmations(hydrateState(res.data));
-        skipNextSave.current = true;
+        adoptedStateRef.current = reconciled;
         setRawState(() => reconciled);
         if (typeof window !== "undefined") {
           try {
@@ -195,7 +201,7 @@ export function useCloudSync(
           : null;
       if (!remote) return true;
       const reconciled = reconcileConfirmations(hydrateState(remote));
-      skipNextSave.current = true;
+      adoptedStateRef.current = reconciled;
       setRawState(() => reconciled);
       if (remoteAt) {
         lastWrittenAt.current = remoteAt;
@@ -250,7 +256,7 @@ export function useCloudSync(
               // own change. Only adopt when another device genuinely wrote a
               // newer row. This is what stops "I unconfirmed it then it
               // reverted back" on mobile.
-              if (newAt && lastWrittenAt.current && newAt <= lastWrittenAt.current) {
+              if (newAt && lastWrittenAt.current && !isNewer(newAt, lastWrittenAt.current)) {
                 return;
               }
               try {
@@ -265,7 +271,7 @@ export function useCloudSync(
                   const hydrated = hydrateState(remote);
                   const reconciled = reconcileConfirmations(hydrated);
                   // Skip the local-save that adopting remote state would trigger.
-                  skipNextSave.current = true;
+                  adoptedStateRef.current = reconciled;
                   setRawState(() => reconciled);
                   if (newAt) {
                     lastWrittenAt.current = newAt;
@@ -313,8 +319,9 @@ export function useCloudSync(
     }
     let active = true;
     setLoading(true);
-    // Skip the save triggered by adopting remote state / initial upload.
-    skipNextSave.current = true;
+    // Note: no "skip the next save" flag is set here. The save effect skips
+    // only the exact state object that came from the cloud, so an edit made
+    // while this (possibly slow, retrying) load is in flight still saves.
 
     // Does the local cache belong to THIS user? If the local data was written
     // by a different user (or is untagged leftover), it must not be uploaded
@@ -377,7 +384,7 @@ export function useCloudSync(
         // newer remote wins so this device cannot clobber it. A fresh edit
         // still wins, so nothing the user just did is lost.
         const remoteBeatsStaleLocal =
-          !!remoteAt && (!persistedWrite || remoteAt > persistedWrite) && !dirtyFresh;
+          !!remoteAt && isNewer(remoteAt, persistedWrite) && !dirtyFresh;
         if (
           remote &&
           localBelongsToUser &&
@@ -390,7 +397,9 @@ export function useCloudSync(
           // than local, so keep local as the source of truth and re-push it
           // instead of clobbering it with the stale remote (the cause of
           // "I made a change and refresh reverted it").
-          setRawState(() => hydrateState(live));
+          const kept = hydrateState(live);
+          adoptedStateRef.current = kept;
+          setRawState(() => kept);
           try {
             await pushState(live);
             writeDirty(false);
@@ -410,7 +419,7 @@ export function useCloudSync(
           // just-made unconfirm. Only adopt when the remote is strictly newer
           // (another device wrote after our last save) OR when local has no
           // data to keep.
-          const remoteIsNewer = !persistedWrite || !remoteAt || remoteAt > persistedWrite;
+          const remoteIsNewer = !persistedWrite || !remoteAt || isNewer(remoteAt, persistedWrite);
           if (remoteIsNewer || !hasLocalData(live)) {
             // Adopt the remote blob wholesale (last-writer-wins). No union
             // merge — a union would re-add a just-unconfirmed id and revert
@@ -418,6 +427,7 @@ export function useCloudSync(
             // whatever confirmed set the adopted blob carries.
             const hydrated = hydrateState(remote);
             const reconciled = reconcileConfirmations(hydrated);
+            adoptedStateRef.current = reconciled;
             setRawState(() => reconciled);
             if (typeof window !== "undefined") {
               try {
@@ -437,7 +447,9 @@ export function useCloudSync(
             // data — keep local as the source of truth so a stale remote read
             // can NEVER revert a just-made confirm/unconfirm. This is the
             // branch that makes unconfirm stick across a refresh.
-            setRawState(() => hydrateState(live));
+            const kept = hydrateState(live);
+            adoptedStateRef.current = kept;
+            setRawState(() => kept);
             if (persistedWrite) lastWrittenAt.current = persistedWrite;
           }
         } else if (localBelongsToUser && hasLocalData(live)) {
@@ -458,7 +470,9 @@ export function useCloudSync(
         } else {
           // Brand-new account (or local data belongs to someone else): start
           // with a clean, empty state. Never upload another user's data.
-          setRawState(() => emptyState());
+          const fresh = emptyState();
+          adoptedStateRef.current = fresh;
+          setRawState(() => fresh);
           clearLocal();
           writeOwner(userId);
         }
@@ -472,7 +486,9 @@ export function useCloudSync(
           const msg = err instanceof Error ? err.message : "Load failed";
           setError(msg);
           const fallback = localBelongsToUser ? stateRef.current : emptyState();
-          setRawState(() => hydrateState(fallback));
+          const hydratedFallback = hydrateState(fallback);
+          adoptedStateRef.current = hydratedFallback;
+          setRawState(() => hydratedFallback);
           toast.error("Couldn't load your cloud data — showing local data. Reload to retry.");
           setRemoteLoaded(true);
         }
@@ -522,12 +538,12 @@ export function useCloudSync(
         // write — it's a stale DB read (older than what we just saved) and
         // adopting it would revert our own unconfirm/confirm. This is the
         // fix for "I unconfirmed it and it reverted back" on mobile.
-        if (remoteAt && lastWrittenAt.current && remoteAt <= lastWrittenAt.current) return;
+        if (remoteAt && lastWrittenAt.current && !isNewer(remoteAt, lastWrittenAt.current)) return;
         // Last-writer-wins: adopt the genuinely-newer remote wholesale. No
         // union merge — a union would re-add a just-unconfirmed id.
         const hydrated = hydrateState(remote);
         const reconciled = reconcileConfirmations(hydrated);
-        skipNextSave.current = true;
+        adoptedStateRef.current = reconciled;
         setRawState(() => reconciled);
         if (remoteAt) {
           lastWrittenAt.current = remoteAt;
@@ -593,15 +609,13 @@ export function useCloudSync(
         // quota
       }
     }
-    if (skipNextSave.current) {
-      skipNextSave.current = false;
-      // Do NOT clear dirty here. The load effect's re-push branch (branch 1)
-      // sets skipNextSave=true AND keeps dirty=true until its own save
-      // confirms. If we cleared dirty here, a failed re-push (or a second
-      // refresh during the re-push) would fall through to branch 2 on the
-      // next load and adopt the stale remote — reverting the user's change.
-      // Dirty is cleared explicitly by branch 2 (adopt remote, already in
-      // sync) or by a confirmed save (line below), never by this skip path.
+    if (adoptedStateRef.current === state) {
+      // This exact state object came from the cloud (load / realtime / poll /
+      // merge), not from a user edit — don't echo it straight back. Matching
+      // the object identity (instead of a boolean set when the load STARTED)
+      // means an edit made while a slow load is still in flight is never
+      // skipped and then overwritten by the remote copy.
+      adoptedStateRef.current = null;
       return;
     }
     // A genuine user edit: mark dirty immediately so a refresh before the

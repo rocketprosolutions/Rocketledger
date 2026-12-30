@@ -218,6 +218,94 @@ function emptyState(): FinanceState {
   };
 }
 
+// Every FinanceState array that holds `{ id }` records. Diffing these on each
+// edit is how deletion tombstones are recorded: the cloud merge needs to know
+// that THIS device deliberately removed a record, otherwise it cannot tell a
+// delete apart from a device that simply never saw the record — and it used to
+// guess from timestamps, which silently dropped records when a device clock
+// drifted behind the server.
+const RECORD_ARRAY_KEYS = [
+  "accounts",
+  "income",
+  "expenses",
+  "categories",
+  "budgets",
+  "bills",
+  "billPayments",
+  "debts",
+  "debtPayments",
+  "goals",
+  "savingsContributions",
+  "taxPayments",
+  "transfers",
+  "refunds",
+  "kids",
+  "chores",
+  "allowancePayments",
+  "greenlightLoads",
+  "householdMembers",
+  "memberBudgets",
+  "monthlyCloses",
+  "savedLedgerViews",
+  "templates",
+  "favorites",
+  "affordabilityScenarios",
+] as const;
+
+function recordId(v: unknown): string | undefined {
+  if (!v || typeof v !== "object") return undefined;
+  const id = (v as { id?: unknown }).id;
+  return typeof id === "string" ? id : undefined;
+}
+
+/**
+ * Stamp whatever this edit removed so the cloud merge can honour it:
+ *  - a record that left one of the collections gets a `deletedIds` tombstone,
+ *  - a ledger id that left the confirmed set gets an `unconfirmedIds` stamp,
+ *  - a ledger id that entered it gets a `confirmedAt` stamp (so a later
+ *    unconfirm can be ordered against it).
+ */
+function withTombstones(prev: FinanceState, next: FinanceState): FinanceState {
+  const stamp = nowISO();
+
+  let deletedIds: Record<string, string> | null = null;
+  for (const key of RECORD_ARRAY_KEYS) {
+    const before = (prev as unknown as Record<string, unknown>)[key];
+    const after = (next as unknown as Record<string, unknown>)[key];
+    if (!Array.isArray(before) || !Array.isArray(after)) continue;
+    const afterIds = new Set(after.map(recordId).filter(Boolean));
+    for (const r of before) {
+      const id = recordId(r);
+      if (!id || afterIds.has(id)) continue;
+      deletedIds = deletedIds ?? { ...(next.deletedIds ?? {}) };
+      deletedIds[id] = stamp;
+    }
+  }
+
+  const prevConfirmed = new Set(prev.confirmedLedgerIds ?? []);
+  const nextConfirmed = new Set(next.confirmedLedgerIds ?? []);
+  let confirmedAt: Record<string, string> | null = null;
+  let unconfirmedIds: Record<string, string> | null = null;
+  for (const id of nextConfirmed) {
+    if (prevConfirmed.has(id)) continue;
+    confirmedAt = confirmedAt ?? { ...(next.confirmedAt ?? {}) };
+    confirmedAt[id] = stamp;
+  }
+  for (const id of prevConfirmed) {
+    if (nextConfirmed.has(id)) continue;
+    unconfirmedIds = unconfirmedIds ?? { ...(next.unconfirmedIds ?? {}) };
+    unconfirmedIds[id] = stamp;
+  }
+
+  if (!deletedIds && !confirmedAt && !unconfirmedIds) return next;
+  return {
+    ...next,
+    ...(deletedIds ? { deletedIds } : {}),
+    ...(confirmedAt ? { confirmedAt } : {}),
+    ...(unconfirmedIds ? { unconfirmedIds } : {}),
+  };
+}
+
 function load(): FinanceState {
   if (typeof window === "undefined") return emptyState();
   try {
@@ -307,7 +395,20 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
 
   const setState = useCallback((updater: (prev: FinanceState) => FinanceState) => {
     setRawState((prev) => {
-      const next = updater(prev);
+      // Record deletion / confirmation tombstones for whatever this edit
+      // removed, so the cloud merge can honour a real delete instead of
+      // guessing from timestamps.
+      const next = withTombstones(prev, updater(prev));
+      persistSync(next);
+      return next;
+    });
+  }, []);
+
+  // Wholesale replacement (demo data, imported backup). Deliberately does NOT
+  // record tombstones: loading the demo or restoring a backup must not
+  // permanently delete the account's real records in the cloud.
+  const replaceState = useCallback((next: FinanceState) => {
+    setRawState(() => {
       persistSync(next);
       return next;
     });
@@ -378,13 +479,15 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
     deleteGreenlightLoad: (id) => setState((s) => deleteGreenlightLoadOp(s, id)),
     updatePreferences: (patch) =>
       setState((s) => ({ ...s, preferences: { ...s.preferences, ...patch } })),
-    loadDemo: () => setState(() => demoState()),
+    loadDemo: () => replaceState(demoState()),
+    // Clear-all IS a delete, so it goes through setState and tombstones every
+    // record — otherwise another device's copy would resurrect everything.
     clearAll: () => setState(() => emptyState()),
     exportData: () => JSON.stringify(state, null, 2),
     importData: (json) => {
       try {
         const parsed = JSON.parse(json) as FinanceState;
-        setState(() => ({ ...emptyState(), ...parsed }));
+        replaceState({ ...emptyState(), ...parsed });
         return true;
       } catch {
         return false;

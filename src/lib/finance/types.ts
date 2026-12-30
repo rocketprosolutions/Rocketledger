@@ -324,6 +324,17 @@ export interface FinanceState {
   // Ledger-only: ids of ledger entries the user has marked "confirmed".
   // Only confirmed entries affect the running balance.
   confirmedLedgerIds?: string[];
+  // Deletion tombstones: record id -> ISO timestamp of the delete. The cloud
+  // merge uses these to tell "this device deleted it" apart from "this device
+  // never saw it", so a stale device's save can no longer silently drop
+  // records another device just added.
+  deletedIds?: Record<string, string>;
+  // Ledger confirmation bookkeeping: when each id was confirmed / unconfirmed.
+  // Lets the cloud merge UNION confirmations across devices (a confirm made on
+  // the web is never wiped by a phone's save) while still letting a newer
+  // unconfirm win.
+  confirmedAt?: Record<string, string>;
+  unconfirmedIds?: Record<string, string>;
   // Ledger-only: free-form notes attached to a derived ledger entry, keyed by
   // the stable ledger entry id (e.g. "income-<id>", "bill-<id>").
   ledgerNotes?: Record<string, string>;
