@@ -30,6 +30,7 @@ import { getFinanceState, setFinanceState } from "./finance.functions";
 import type { FinanceState } from "./types";
 import { hydrateState, emptyState, reconcileConfirmations } from "./hydrate";
 import { isNewer } from "./sync-time";
+import { hasUnpushedIntent } from "./sync-intent";
 import { toast } from "sonner";
 
 import {
@@ -69,6 +70,10 @@ export function useCloudSync(
   // load STARTED used to swallow such an edit and then overwrite it with the
   // remote copy ("I entered it and it vanished").
   const adoptedStateRef = useRef<FinanceState | null>(null);
+  // Ids whose delete has already been pushed to (or adopted from) the cloud.
+  // A NEW id here means a delete the row has not seen yet, which is pushed
+  // immediately instead of waiting out the save debounce.
+  const pushedDeletesRef = useRef<Set<string>>(new Set());
   // Always-current snapshot of state. The load effect and realtime handler
   // are async / long-lived and capture `state` in a stale closure: if the
   // user confirms a transaction WHILE the initial cloud load (or a realtime
@@ -259,8 +264,13 @@ export function useCloudSync(
               if (newAt && lastWrittenAt.current && !isNewer(newAt, lastWrittenAt.current)) {
                 return;
               }
+              const remotePayload = (payload.new as any)?.data as Partial<FinanceState> | undefined;
+              // A delete or unconfirm this device made that the row has not
+              // recorded yet must not be overwritten by adopting this payload —
+              // the poll flushes it within 15s and the merge then applies it.
+              if (remotePayload && hasUnpushedIntent(stateRef.current, remotePayload)) return;
               try {
-                const remote = (payload.new as any)?.data as Partial<FinanceState> | undefined;
+                const remote = remotePayload;
                 if (remote) {
                   // Last-writer-wins: adopt the genuinely-newer remote blob
                   // wholesale. We do NOT union confirmed ids — a union can
@@ -385,12 +395,16 @@ export function useCloudSync(
         // still wins, so nothing the user just did is lost.
         const remoteBeatsStaleLocal =
           !!remoteAt && isNewer(remoteAt, persistedWrite) && !dirtyFresh;
+        // A delete or unconfirm this device made that the cloud row has not
+        // recorded yet. Unlike an ordinary edit it cannot be recovered from a
+        // merge — dropping it resurrects the record — so it outranks the remote
+        // no matter how old the unsaved-changes marker is. This is the guard
+        // for "I removed it on my phone and the web still shows it".
+        const unpushed = hasUnpushedIntent(live, remote);
         if (
           remote &&
           localBelongsToUser &&
-          dirtyRaw &&
-          hasLocalData(live) &&
-          !remoteBeatsStaleLocal
+          ((dirtyRaw && hasLocalData(live) && !remoteBeatsStaleLocal) || unpushed)
         ) {
           // Local has unsaved changes (a refresh before the debounced cloud
           // save completed, or a prior save that failed). The remote is older
@@ -516,9 +530,13 @@ export function useCloudSync(
       // fails we keep local and skip this tick. Without this self-heal a
       // marker left behind by a failed save would block every future pull,
       // which is how a phone silently stops receiving ledger changes.
-      if (readDirty()) {
+      // Flush on ANY marker, not only a fresh one. A marker left behind by a
+      // save that failed (phone offline, app killed mid-debounce) still
+      // describes edits the cloud has not seen — most importantly a delete.
+      // Ignoring it here is how a row deleted on the phone came back on the web.
+      if (readDirtyRaw()) {
         await flushSave();
-        if (readDirty()) return;
+        if (readDirtyRaw()) return;
       }
       try {
         const res = (await fetchState()) as
@@ -621,19 +639,29 @@ export function useCloudSync(
     // A genuine user edit: mark dirty immediately so a refresh before the
     // debounced save completes keeps this data instead of reverting it.
     writeDirty(true);
-    const t = setTimeout(async () => {
-      try {
-        await pushState(state);
-        // Save confirmed in the cloud — local is no longer ahead of remote.
-        writeDirty(false);
-      } catch (err) {
-        const msg = err instanceof Error ? err.message : "Save failed";
-        setError(msg);
-        toast.error("Cloud save failed: " + msg);
-        // Stay dirty so the next load re-pushes this data instead of
-        // reverting to the stale remote.
-      }
-    }, 600);
+    // A delete is the one edit that cannot be reconstructed: if the app is
+    // backgrounded inside the debounce window, the record is gone locally but
+    // still in the cloud, and every other device keeps showing it. Push a new
+    // delete straight away instead of waiting out the debounce.
+    const deletedIds = Object.keys(state.deletedIds ?? {});
+    const urgent = deletedIds.some((id) => !pushedDeletesRef.current.has(id));
+    for (const id of deletedIds) pushedDeletesRef.current.add(id);
+    const t = setTimeout(
+      async () => {
+        try {
+          await pushState(state);
+          // Save confirmed in the cloud — local is no longer ahead of remote.
+          writeDirty(false);
+        } catch (err) {
+          const msg = err instanceof Error ? err.message : "Save failed";
+          setError(msg);
+          toast.error("Cloud save failed: " + msg);
+          // Stay dirty so the next load re-pushes this data instead of
+          // reverting to the stale remote.
+        }
+      },
+      urgent ? 0 : 600,
+    );
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state, remoteLoaded, userId]);

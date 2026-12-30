@@ -152,3 +152,20 @@ test("with no base version every stored record is kept", () => {
   const merged = mergeFinanceState(mine, theirs, null) as { expenses: { id: string }[] };
   expect(merged.expenses.map((e) => e.id)).toEqual(["b"]);
 });
+
+test("a delete carried by the saving device drops the stored record", () => {
+  // The phone deleted "b" and saved; the stored row (written by the web) still
+  // has it. The phone's tombstone must win, even with no base version.
+  const phone = {
+    expenses: [expense("a", "Rent", "2026-12-01T00:00:00.000Z")],
+    deletedIds: { b: "2026-12-30T21:17:02.294Z" },
+  };
+  const stored = {
+    expenses: [
+      expense("a", "Rent", "2026-12-01T00:00:00.000Z"),
+      expense("b", "Phone purchase", "2026-12-26T02:30:00.000Z"),
+    ],
+  };
+  const merged = mergeFinanceState(phone, stored, null) as { expenses: { id: string }[] };
+  expect(merged.expenses.map((e) => e.id)).toEqual(["a"]);
+});
